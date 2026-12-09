@@ -56,6 +56,17 @@ and diagrams survive. The short version:
 
 The full write-up is in [`tools/amc-importer/ALGORITHM.md`](tools/amc-importer/ALGORITHM.md).
 
+## Known gaps (an honest note)
+Some years are missing, and it's not because they're cursed. Parts of the AMC 10 source PDF are scanned images with no
+text underneath, so my cropper had nothing to grab onto: **AMC 10 for 2015, 2016 and 2019 is absent**, and 2014A, 2017A and
+2017B are only partly there. That's roughly 170 problems. Fixing them by hand, one screenshot at a time, was not happening.
+
+A few other things you might notice:
+- There is no AMC 8 for 2021 in my source, and the AMC 12 set starts at 2008 because that's where the source does.
+- One AMC 12 problem (2025A #25) is left out, because the official key says none of its answer choices was correct.
+- Everything else was checked: every complete exam has exactly 25 problems in order, and I solved 20 samples by hand
+  against their answer keys. If you do spot a wrong key, that is a bug worth reporting, not a feature.
+
 ## What the mod changes
 | File | Change |
 |---|---|
