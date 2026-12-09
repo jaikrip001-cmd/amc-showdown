@@ -4,7 +4,7 @@
 
 Pick a move and a problem from the AMC 8, 10 or 12 appears. Get it right and your move goes through. Get it wrong and
 a random move is used instead, and your opponent gets a stat boost. It started as a dumb idea and turned into a
-surprisingly good way to practice contest math.
+surprisingly good way to practice contest math. **THIS IS IN HEAVY ALPHA, EVERYTHING IS SUBJECT TO CHANGE**
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
@@ -55,7 +55,20 @@ and diagrams survive. The short version:
 3. For typeset booklets, find problems by their numbers (1., 2., 3., ...) accepted strictly in sequence.
 4. Read the answer keys by position and by order, never by trusting the printed digits.
 
-The full write-up is in [`tools/amc-importer/ALGORITHM.md`](tools/amc-importer/ALGORITHM.md).
+## Future Updates
+Updates that may come, organized from most to least likely
+1. Timer Changer, 45 seconds for an #25 AMC question from 2003 is way too little, either time scaling based of 
+   difficulty or custom time settings pre-match.
+2. Different Competitions, contrary to the namesake, the plan is to expand to FAMAT, MATHCOUNTS and maybe AIME.
+3. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
+   FAMAT team.
+4. Feedback System, feedback for bad crops, since it was largely automated, and maybe as a way to recommend updates.
+5. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or providing an override
+   on the random while the first move but giving a larger stat boost to opponent on incorrect, TBD I guess.
+6. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
+   currently not a priority.
+7. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully seperate from the client
+   don't be suprised if it never comes.
 
 ## Known gaps (an honest note)
 Some years are missing, and it's not because they're cursed. Parts of the AMC 10 source PDF are scanned images with no
