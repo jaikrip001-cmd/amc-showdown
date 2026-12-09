@@ -4,7 +4,7 @@
 
 Pick a move and a problem from the AMC 8, 10 or 12 appears. Get it right and your move goes through. Get it wrong and
 a random move is used instead, and your opponent gets a stat boost. It started as a dumb idea and turned into a
-surprisingly good way to practice contest math. **THIS IS IN HEAVY ALPHA, EVERYTHING IS SUBJECT TO CHANGE**
+surprisingly good way to practice contest math. 
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
@@ -59,15 +59,17 @@ and diagrams survive. The short version:
 Updates that may come, organized from most to least likely
 1. Timer Changer, 45 seconds for an #25 AMC question from 2003 is way too little, either time scaling based of 
    difficulty or custom time settings pre-match.
-2. Different Competitions, contrary to the namesake, the plan is to expand to FAMAT, MATHCOUNTS and maybe AIME.
-3. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
+2. Last Second Warning, allows you to toggle a warning before your timer runs out.
+3. Full-Screen Questions, very self-explanatory, click the question (while in game), fills the screen .
+4. Different Competitions, contrary to the namesake, the plan is to expand to FAMAT, MATHCOUNTS and maybe AIME.
+5. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
    FAMAT team.
-4. Feedback System, feedback for bad crops, since it was largely automated, and maybe as a way to recommend updates.
-5. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or providing an override
+6. Feedback System, feedback for bad crops, since it was largely automated, and maybe as a way to recommend updates.
+7. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or providing an override
    on the random while the first move but giving a larger stat boost to opponent on incorrect, TBD I guess.
-6. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
+8. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
    currently not a priority.
-7. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully seperate from the client
+9. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully seperate from the client
    don't be suprised if it never comes.
 
 ## Known gaps (an honest note)
@@ -95,3 +97,5 @@ Showdown's original README is kept as [README-showdown.md](README-showdown.md).
 Code: MIT, same as Pokémon Showdown (see `LICENSE`). Problems: © MAA (AMC contests); solutions are on the AoPS Wiki;
 the source compendiums are by Gerard Romo Garrido (Toomates Colección, CC BY-NC 4.0). Keep this project
 **non-commercial**.
+
+> THIS IS IN HEAVY ALPHA, EVERYTHING IS SUBJECT TO CHANGE
