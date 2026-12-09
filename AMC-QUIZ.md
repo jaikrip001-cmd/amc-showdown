@@ -12,6 +12,7 @@ real AMC 8 / 10 / 12 problem (shown as an image). Players use the normal Showdow
 Switching Pokémon is never gated. Re-picking a move while a problem is open keeps the same problem.
 
 ## Commands
+Every problem card has clickable buttons for these (A-E, Skip, and AMC 8 / 10 / 12 / Mix); typing works too.
 - `/answer A-E`, `/skip`
 - `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest)
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.

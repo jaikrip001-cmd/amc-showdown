@@ -21,6 +21,7 @@ Switching Pokémon is never gated, only moves. You get 45 seconds per problem (c
 ## Features
 - **Real contest problems**: about 3,100 from AMC 8 (1985-2026), AMC 10 (2000-2025, with gaps) and AMC 12 (2008-2025),
   shown as images so the math and diagrams look exactly as published.
+- **Click to answer**: each problem card has A-E buttons, a Skip button and difficulty buttons (typing `/answer C` still works). Once answered, the card collapses into a one-line result.
 - **Pick your difficulty**: `/quizlevel 8|10|12|mix`, per player, so a friend on AMC 8 can battle you on AMC 12.
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).

@@ -678,8 +678,15 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			choice, rqid, question,
 			timeout: setTimeout(() => this.resolveQuiz(player, ''), seconds * 1000),
 		};
-		player.sendRoom(`|html|${html}`);
+		player.sendRoom(`|uhtml|quiz${rqid}|${html}`);
 		return true;
+	}
+	/** A request moved on without an answer (e.g. the turn timer fired): collapse the card and drop the pending quiz. */
+	expireQuiz(player: RoomBattlePlayer) {
+		const quiz = player.quiz;
+		if (!quiz) return;
+		this.clearQuiz(player);
+		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, '', 'expired')}`);
 	}
 	clearQuiz(player: RoomBattlePlayer) {
 		if (player.quiz?.timeout) clearTimeout(player.quiz.timeout);
@@ -692,7 +699,13 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			player.sendRoom(`|error|You don't have a question pending. Pick a move first!`);
 			return;
 		}
-		const letter = QuizGate.parseAnswer(data);
+		// Typed: "/answer C". From a button: "/answer C <questionId>" or "/answer skip <questionId>".
+		const [first = '', qid = ''] = data.trim().split(/\s+/);
+		if (qid && player.quiz.question.id !== qid) {
+			player.sendRoom(`|error|That question is already over. Answer the current one!`);
+			return;
+		}
+		const letter = first.toLowerCase() === 'skip' ? '' : QuizGate.parseAnswer(first);
 		if (letter === null) {
 			player.sendRoom(`|error|Answer with a letter A-E, like /answer C (or /skip).`);
 			return;
@@ -709,11 +722,10 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (this.players.every(p => !!p.request.isWait)) return; // too late
 
 		let finalChoice = quiz.choice;
-		if (letter && QuizGate.isCorrect(quiz.question, letter)) {
-			player.quizLog.push({ q: quiz.question, picked: letter, outcome: 'correct' });
-			player.sendRoom(`|html|<b>✅ Correct!</b> Your move goes through.`);
-		} else {
-			player.quizLog.push({ q: quiz.question, picked: letter, outcome: letter ? 'wrong' : 'blank' });
+		const outcome = letter && QuizGate.isCorrect(quiz.question, letter) ? 'correct' : letter ? 'wrong' : 'blank';
+		player.quizLog.push({ q: quiz.question, picked: letter, outcome });
+		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, letter, outcome)}`);
+		if (outcome !== 'correct') {
 			finalChoice = QuizGate.randomMoveChoice(request.request) || quiz.choice;
 			if (letter) {
 				const stat = QuizGate.pickBoostStat();
@@ -734,7 +746,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	sendQuizReviews() {
 		if (!this.quizEnabled()) return;
 		for (const player of this.players) {
-			this.clearQuiz(player);
+			this.expireQuiz(player);
 			if (player.quizLog.length) player.sendRoom(`|html|${QuizGate.renderReview(player.quizLog)}`);
 		}
 	}
@@ -921,7 +933,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				request.choice = '';
 			} else if (lines[2].startsWith(`|request|`)) {
 				this.rqid++;
-				if (player) this.clearQuiz(player);
+				if (player) this.expireQuiz(player);
 				const request = JSON.parse(lines[2].slice(9));
 				request.rqid = this.rqid;
 				const requestJSON = JSON.stringify(request);

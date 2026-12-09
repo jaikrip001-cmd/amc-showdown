@@ -208,11 +208,31 @@ export function imageDataUri(q: QuizQuestion): string {
 const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
 
 export function renderQuestion(q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10'): string {
+	const answerButtons = LETTERS.map(l =>
+		`<button class="button" name="send" value="/answer ${l} ${q.id}" style="min-width:36px"><b>${l}</b></button>`).join(' ');
+	const skip = `<button class="button" name="send" value="/answer skip ${q.id}">Skip</button>`;
+	const levelButtons = LEVELS.map(l => l === level ?
+		`<b>[${l === 'mix' ? 'Mix' : 'AMC ' + l}]</b>` :
+		`<button class="button" name="send" value="/quizlevel ${l}">${l === 'mix' ? 'Mix' : 'AMC ' + l}</button>`).join(' ');
 	return `<div class="infobox"><b>📐 Answer to move!</b> <small>${esc(q.exam)} #${q.num} &middot; ` +
 		`${level === 'mix' ? 'mixed levels' : 'AMC ' + level} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		`<small>Right: your move goes through. Wrong: random move + the opponent gets a boost. ` +
-		`<code>/skip</code> or timeout: random move, no boost.<br>Reply with <code>/answer C</code> &middot; change difficulty with <code>/quizlevel 8|10|12|mix</code></small></div>`;
+		`<div style="margin:4px 0">${answerButtons} &nbsp; ${skip}</div>` +
+		`<div style="margin:4px 0"><small>Next problems from: ${levelButtons}</small></div>` +
+		`<small>Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. ` +
+		`You can also type <code>/answer C</code>.</small></div>`;
+}
+
+export type Outcome = 'correct' | 'wrong' | 'blank' | 'expired';
+
+/** The compact line a problem card collapses into once it's resolved (no buttons, so stale clicks can't happen). */
+export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome): string {
+	const ans = esc(q.ans.split('').join(' or '));
+	const head = `📐 <small>${esc(q.exam)} #${q.num}</small> &mdash; `;
+	if (outcome === 'correct') return `<div class="infobox">${head}✅ <b>Correct!</b> (${letter}) Your move goes through.</div>`;
+	if (outcome === 'wrong') return `<div class="infobox">${head}❌ <b>Not quite.</b> You said ${letter}; the answer was <b>${ans}</b>. A random move was used.</div>`;
+	if (outcome === 'blank') return `<div class="infobox">${head}⏭️ <b>No answer.</b> It was <b>${ans}</b>. A random move was used.</div>`;
+	return `<div class="infobox">${head}⌛ <b>Expired.</b> The answer was <b>${ans}</b>.</div>`;
 }
 
 /** End-of-battle (or /quizreview) summary: every problem asked, what you answered, and a worked-solution link. */
