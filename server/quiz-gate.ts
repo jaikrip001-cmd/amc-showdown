@@ -63,6 +63,9 @@ export interface PendingQuiz {
 	timeout: NodeJS.Timeout | null;
 	/** once-a-second countdown updater */
 	ticker?: NodeJS.Timeout | null;
+	/** when the question expires (ms since epoch) and its total allowed seconds, for the fullscreen page */
+	endAt?: number;
+	total?: number;
 }
 
 export interface QuizLogEntry {
@@ -229,13 +232,14 @@ export function renderQuestion(q: QuizQuestion, seconds = QUIZ_SECONDS, level: L
 	const answerButtons = LETTERS.map(l =>
 		`<button class="button" name="send" value="/answer ${l} ${q.id}" style="min-width:36px"><b>${l}</b></button>`).join(' ');
 	const skip = `<button class="button" name="send" value="/answer skip ${q.id}">Skip</button>`;
+	const full = `<button class="button" name="joinRoom" value="view-amcquiz">&#128421; Fullscreen</button>`;
 	const levelButtons = LEVELS.map(l => l === level ?
 		`<b>[${l === 'mix' ? 'Mix' : 'AMC ' + l}]</b>` :
 		`<button class="button" name="send" value="/quizlevel ${l}">${l === 'mix' ? 'Mix' : 'AMC ' + l}</button>`).join(' ');
 	return `<div class="infobox"><b>📐 Answer to move!</b> <small>${esc(q.exam)} #${q.num} &middot; ` +
 		`${level === 'mix' ? 'mixed levels' : 'AMC ' + level} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		`<div style="margin:4px 0">${answerButtons} &nbsp; ${skip}</div>` +
+		`<div style="margin:4px 0">${answerButtons} &nbsp; ${skip} &nbsp; ${full}</div>` +
 		`<div style="margin:4px 0"><small>Next problems from: ${levelButtons}</small></div>` +
 		`<small>Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. ` +
 		`You can also type <code>/answer C</code>.</small></div>`;
@@ -245,12 +249,33 @@ export type Outcome = 'correct' | 'wrong' | 'blank' | 'expired';
 
 /** The compact line a problem card collapses into once it's resolved (no buttons, so stale clicks can't happen). */
 /** Countdown bar shown under the problem card; updated once a second while the question is open. */
-export function renderTimer(left: number, total: number): string {
+export function renderTimer(left: number, total: number, maxWidth = 420): string {
 	const pct = Math.max(0, Math.min(100, Math.round(100 * left / total)));
 	const color = pct > 50 ? '#3a9a5b' : pct > 20 ? '#d9a21b' : '#d34a3a';
 	return `<div style="margin:2px 0"><b style="color:${color}">&#9201; ${left}s</b>` +
-		`<div style="background:#888;height:6px;width:100%;max-width:420px;border-radius:3px;margin-top:2px">` +
+		`<div style="background:#888;height:6px;width:100%;max-width:${maxWidth}px;border-radius:3px;margin-top:2px">` +
 		`<div style="background:${color};height:6px;width:${pct}%;border-radius:3px"></div></div></div>`;
+}
+
+/** The wide "fullscreen" tab: big problem image, big answer buttons, and the time left as of this refresh. */
+export function renderFullPage(q: QuizQuestion, left: number, total: number, roomid: string): string {
+	const send = (a: string) => `/msgroom ${roomid},/answer ${a} ${q.id}`;
+	const answerButtons = LETTERS.map(l =>
+		`<button class="button" name="send" value="${send(l)}" style="font-size:22px;padding:10px 26px;margin:4px"><b>${l}</b></button>`).join(' ');
+	return `<div class="pad" style="max-width:1100px;margin:0 auto">` +
+		`<h2 style="margin:0 0 6px">&#128208; ${esc(q.exam)} #${q.num}</h2>` +
+		`${renderTimer(left, total, 1000)}` +
+		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` +
+		`<div style="margin:8px 0">${answerButtons} &nbsp; ` +
+		`<button class="button" name="send" value="${send('skip')}" style="font-size:16px;padding:10px 18px;margin:4px">Skip</button></div>` +
+		`<div style="margin:12px 0"><button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button> ` +
+		`<small>The time shown here refreshes every few seconds; the exact live bar is in the battle chat.</small></div></div>`;
+}
+
+export function renderFullPageEmpty(roomid: string | null): string {
+	return `<div class="pad" style="max-width:700px;margin:0 auto"><h2>&#128208; No question right now</h2>` +
+		`<p>Your next problem appears here when you pick a move in a battle.</p>` +
+		(roomid ? `<button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button>` : ``) + `</div>`;
 }
 
 export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome): string {

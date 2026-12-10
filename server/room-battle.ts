@@ -680,12 +680,16 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			choice, rqid, question,
 			timeout: setTimeout(() => this.resolveQuiz(player, ''), seconds * 1000),
 		};
+		const endAt = Date.now() + seconds * 1000;
+		const total = seconds;
+		quiz.endAt = endAt;
+		quiz.total = total;
 		player.quiz = quiz;
 		player.sendRoom(`|uhtml|quiz${rqid}|${html}`);
 		// live countdown under the card (only this small line is re-sent each second, not the image)
-		const endAt = Date.now() + seconds * 1000;
-		const total = seconds;
 		player.sendRoom(`|uhtml|quiztime${rqid}|${QuizGate.renderTimer(total, total)}`);
+		this.refreshFullPage();
+		let ticks = 0;
 		quiz.ticker = setInterval(() => {
 			if (player.quiz !== quiz || this.ended) {
 				if (quiz.ticker) clearInterval(quiz.ticker);
@@ -694,6 +698,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			}
 			const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
 			player.sendRoom(`|uhtmlchange|quiztime${rqid}|${QuizGate.renderTimer(left, total)}`);
+			if (++ticks % 3 === 0) this.refreshFullPage();
 		}, 1000);
 		return true;
 	}
@@ -713,6 +718,13 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			player.sendRoom(`|uhtmlchange|quiztime${quiz.rqid}|<div></div>`);
 		}
 		player.quiz = null;
+		this.refreshFullPage();
+	}
+	/** Redraw the "fullscreen" problem tab for anyone who has it open in this battle. */
+	refreshFullPage() {
+		try {
+			Chat.refreshPageFor('amcquiz', this.room);
+		} catch {}
 	}
 	override answer(user: User, data: string) {
 		const player = this.playerTable[user.id];
