@@ -778,5 +778,6 @@ exports.grouplist = [
 // Quiz Gate (AMC edition): answer a real AMC problem before each move goes through.
 // Needs the problem data in data/amc/ (problems.idx + images/).
 exports.quizgate = true;      // set false to turn the whole mod off
-exports.quizseconds = 45;     // seconds to answer each problem
+// exports.quizseconds = 45;  // uncomment for one flat limit per problem; by default time scales with level and problem number
+// exports.quiztimescale = 1; // multiplier for the automatic timer (1.5 = 50% more time)
 exports.quizlevel = '10';     // default difficulty: '8', '10', '12' or 'mix' (players change theirs with /quizlevel)

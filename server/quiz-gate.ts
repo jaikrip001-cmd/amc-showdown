@@ -17,6 +17,22 @@ import * as path from 'path';
  */
 
 export const QUIZ_SECONDS = 45;
+/**
+ * Auto timer: seconds allowed for problem #1 and problem #25 of each exam, interpolated in between.
+ * Later problems are harder, so they get more time. AMC 12's top end matches Showdown's 150s ladder turn cap.
+ */
+export const TIME_RANGES: Record<number, [number, number]> = {
+	8: [30, 75],
+	10: [45, 120],
+	12: [60, 150],
+};
+/** Seconds for this problem: scales with exam level and problem number, rounded to 5s. `scale` is a host multiplier. */
+export function secondsFor(q: QuizQuestion, scale = 1): number {
+	const [lo, hi] = TIME_RANGES[q.level] || [QUIZ_SECONDS, QUIZ_SECONDS];
+	const t = Math.min(Math.max((q.num - 1) / 24, 0), 1);
+	const secs = (lo + (hi - lo) * t) * (scale > 0 ? scale : 1);
+	return Math.max(10, Math.round(secs / 5) * 5);
+}
 export const BOOST_STATS = ['atk', 'def', 'spa', 'spd'] as const;
 export type BoostStat = typeof BOOST_STATS[number];
 export const STAT_NAMES: Record<BoostStat, string> = {

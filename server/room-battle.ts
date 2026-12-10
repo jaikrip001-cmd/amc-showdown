@@ -664,10 +664,12 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			player.sendRoom(`|error|You already have a question pending! Use /answer [A-E] or /skip.`);
 			return true;
 		}
-		let question, html;
-		const seconds = Number((Config as any).quizseconds) || QuizGate.QUIZ_SECONDS;
+		let question, html, seconds;
 		try {
 			question = QuizGate.pickQuestion(player.id, player.quizAsked);
+			// A positive quizseconds is a flat limit for every problem; otherwise the time scales with level and problem number.
+			const flat = Number((Config as any).quizseconds);
+			seconds = flat > 0 ? flat : QuizGate.secondsFor(question, Number((Config as any).quiztimescale) || 1);
 			html = QuizGate.renderQuestion(question, seconds, QuizGate.getLevel(player.id));
 		} catch (err: any) {
 			console.error(`[quizgate] could not load a question: ${err.message}`);
