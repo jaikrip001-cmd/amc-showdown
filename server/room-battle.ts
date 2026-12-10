@@ -676,11 +676,25 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			player.sendRoom(`|error|Quiz data is missing on this server (data/amc), so your move goes through. Tell the host.`);
 			return false;
 		}
-		player.quiz = {
+		const quiz: QuizGate.PendingQuiz = {
 			choice, rqid, question,
 			timeout: setTimeout(() => this.resolveQuiz(player, ''), seconds * 1000),
 		};
+		player.quiz = quiz;
 		player.sendRoom(`|uhtml|quiz${rqid}|${html}`);
+		// live countdown under the card (only this small line is re-sent each second, not the image)
+		const endAt = Date.now() + seconds * 1000;
+		const total = seconds;
+		player.sendRoom(`|uhtml|quiztime${rqid}|${QuizGate.renderTimer(total, total)}`);
+		quiz.ticker = setInterval(() => {
+			if (player.quiz !== quiz || this.ended) {
+				if (quiz.ticker) clearInterval(quiz.ticker);
+				quiz.ticker = null;
+				return;
+			}
+			const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+			player.sendRoom(`|uhtmlchange|quiztime${rqid}|${QuizGate.renderTimer(left, total)}`);
+		}, 1000);
 		return true;
 	}
 	/** A request moved on without an answer (e.g. the turn timer fired): collapse the card and drop the pending quiz. */
@@ -691,7 +705,13 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, '', 'expired')}`);
 	}
 	clearQuiz(player: RoomBattlePlayer) {
-		if (player.quiz?.timeout) clearTimeout(player.quiz.timeout);
+		const quiz = player.quiz;
+		if (quiz?.timeout) clearTimeout(quiz.timeout);
+		if (quiz?.ticker) {
+			clearInterval(quiz.ticker);
+			quiz.ticker = null;
+			player.sendRoom(`|uhtmlchange|quiztime${quiz.rqid}|<div></div>`);
+		}
 		player.quiz = null;
 	}
 	override answer(user: User, data: string) {

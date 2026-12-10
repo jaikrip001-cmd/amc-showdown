@@ -61,6 +61,8 @@ export interface PendingQuiz {
 	rqid: number;
 	question: QuizQuestion;
 	timeout: NodeJS.Timeout | null;
+	/** once-a-second countdown updater */
+	ticker?: NodeJS.Timeout | null;
 }
 
 export interface QuizLogEntry {
@@ -242,6 +244,15 @@ export function renderQuestion(q: QuizQuestion, seconds = QUIZ_SECONDS, level: L
 export type Outcome = 'correct' | 'wrong' | 'blank' | 'expired';
 
 /** The compact line a problem card collapses into once it's resolved (no buttons, so stale clicks can't happen). */
+/** Countdown bar shown under the problem card; updated once a second while the question is open. */
+export function renderTimer(left: number, total: number): string {
+	const pct = Math.max(0, Math.min(100, Math.round(100 * left / total)));
+	const color = pct > 50 ? '#3a9a5b' : pct > 20 ? '#d9a21b' : '#d34a3a';
+	return `<div style="margin:2px 0"><b style="color:${color}">&#9201; ${left}s</b>` +
+		`<div style="background:#888;height:6px;width:100%;max-width:420px;border-radius:3px;margin-top:2px">` +
+		`<div style="background:${color};height:6px;width:${pct}%;border-radius:3px"></div></div></div>`;
+}
+
 export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome): string {
 	const ans = esc(q.ans.split('').join(' or '));
 	const head = `📐 <small>${esc(q.exam)} #${q.num}</small> &mdash; `;
