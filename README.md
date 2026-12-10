@@ -58,30 +58,32 @@ and diagrams survive. The short version:
 ## Future Updates
 Updates that may come, organized from most to least likely
 1. Timer Changer, 45 seconds for an #25 AMC question from 2003 is way too little, either time scaling based of 
-   difficulty or custom time settings pre-match.
-2. Last Second Warning, allows you to toggle a warning before your timer runs out.
-3. Full-Screen Questions, very self-explanatory, click the question (while in game), fills the screen .
-4. Different Competitions, contrary to the namesake, the plan is to expand to FAMAT, MATHCOUNTS and maybe AIME.
-5. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
+   difficulty or custom time settings pre-match. (Update 1.1.1)
+2. An Actual Domain, my GitHub education account just went through, so expect a set domain soon. (Update 1.1.1)
+3. Timer View, currently you can't see how much time is left, so to be added as a slider. (Update 1.1.1)
+4. Last Second Warning, allows you to toggle a warning before your timer runs out. 
+5. Full-Screen Questions, very self-explanatory, click the question (while in game), fills the screen .
+6. Different Competitions, contrary to the namesake, the plan is to expand to FAMAT, MATHCOUNTS and maybe AIME.
+7. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
    FAMAT team.
-6. Feedback System, feedback for bad crops, since it was largely automated, and maybe as a way to recommend updates.
-7. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or providing an override
+8. Feedback System, feedback for bad crops, since it was largely automated, and maybe as a way to recommend updates.
+9. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or providing an override
    on the random while the first move but giving a larger stat boost to opponent on incorrect, TBD I guess.
-8. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
+10. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
    currently not a priority.
-9. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully seperate from the client
+11. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully seperate from the client
    don't be suprised if it never comes.
 
-## Known gaps (an honest note)
+## Known gaps 
 Some years are missing, and it's not because they're cursed. Parts of the AMC 10 source PDF are scanned images with no
 text underneath, so my cropper had nothing to grab onto: **AMC 10 for 2015, 2016 and 2019 is absent**, and 2014A, 2017A and
-2017B are only partly there. That's roughly 170 problems. Fixing them by hand, one screenshot at a time, was not happening.
+2017B are only partly there. That's roughly 170 problems. Fixing them by hand, one screenshot at a time, was not gonna happen.
 
 A few other things you might notice:
-- There is no AMC 8 for 2021 in my source, and the AMC 12 set starts at 2008 because that's where the source does.
+- There is no AMC 8 for 2021 in the source, and the AMC 12 set starts at 2008 because that's where the source does.
 - One AMC 12 problem (2025A #25) is left out, because the official key says none of its answer choices was correct.
 - Everything else was checked: every complete exam has exactly 25 problems in order, and I solved 20 samples by hand
-  against their answer keys. If you do spot a wrong key, that is a bug worth reporting, not a feature.
+  against their answer keys. If you do spot a wrong key, that is a bug worth reporting to me directly, not a feature.
 
 ## What the mod changes
 | File | Change |
