@@ -4,9 +4,17 @@
 
 Pick a move and a problem from the AMC 8, 10 or 12 appears. Get it right and your move goes through. Get it wrong and
 a random move is used instead, and your opponent gets a stat boost. It started as a dumb idea and turned into a
-surprisingly good way to practice contest math. 
+surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
+
+**Current version: 1.1.1** (see [Updates](#updates))
+
+## Play it
+
+The server is hosted at **amc-showdown.tech**. Open
+[`https://play.pokemonshowdown.com/~~amc-showdown.tech:443`](https://play.pokemonshowdown.com/~~amc-showdown.tech:443),
+pick a name, and challenge a friend. Nothing to install: the normal Showdown client works.
 
 ## How a turn works
 
@@ -16,18 +24,37 @@ surprisingly good way to practice contest math.
 | Answer wrong                                    | A random legal move is used, and **your opponent** gets +1 to a random Atk / Def / SpA / SpD |
 | `/skip`, an empty `/answer`, or time runs out   | Random legal move, no boost                                                               |
 
-Switching Pokémon is never gated, only moves. You get 45 seconds per problem (configurable).
+Switching Pokémon is never gated, only moves. The time you get depends on the exam and the problem number: harder
+problems get more time (see [Timer](#timer)). A countdown bar under each problem shows what is left.
 
 ## Features
 - **Real contest problems**: about 3,100 from AMC 8 (1985-2026), AMC 10 (2000-2025, with gaps) and AMC 12 (2008-2025),
   shown as images so the math and diagrams look exactly as published.
 - **Click to answer**: each problem card has A-E buttons, a Skip button and difficulty buttons (typing `/answer C` still works). Once answered, the card collapses into a one-line result.
+- **Scaled timer with a live countdown**: more time for later, harder problems, and a bar that goes green, yellow, then red.
+- **Fullscreen questions**: a **Fullscreen** button on each card opens a wide tab with a much bigger problem and large answer buttons.
 - **Pick your difficulty**: `/quizlevel 8|10|12|mix`, per player, so a friend on AMC 8 can battle you on AMC 12.
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
   supplies all the sprites.
 - **Fails safe**: if the problem data is missing, the server logs an error and lets moves through.
+
+## Timer
+
+Each problem gets a time limit that rises steadily from problem 1 to problem 25 of its exam, rounded to 5 seconds.
+
+| Exam   | Problem #1 | Problem #25 |
+|--------|-----------:|------------:|
+| AMC 8  | 30s        | 75s         |
+| AMC 10 | 45s        | 120s        |
+| AMC 12 | 60s        | 150s        |
+
+In `mix` mode each problem uses its own exam's range. The AMC 12 maximum matches Showdown's 150-second cap on a ladder
+turn. Hosts can change this in `config/config.js`:
+
+- `quizseconds`: leave it out for the scaled timer, or set a number for one flat limit on every problem.
+- `quiztimescale`: a multiplier for the scaled timer (for example, `1.5` gives 50% more time).
 
 ## Quick start
     git clone <this repo> && cd <repo>
@@ -36,7 +63,19 @@ Switching Pokémon is never gated, only moves. You get 45 seconds per problem (c
     # add the problem data (next section), then:
     node pokemon-showdown start --no-security          # --no-security is for local play only
 Open `https://play.pokemonshowdown.com/~~localhost:8000`, challenge a second window, and pick a move.
-Needs Node.js 22.18 or newer. Settings (`quizgate`, `quizseconds`, `quizlevel`) are in `config/config-example.js`.
+Needs Node.js 22.18 or newer.
+
+Settings in `config/config-example.js`:
+
+| Setting         | What it does                                                                  |
+|-----------------|-------------------------------------------------------------------------------|
+| `quizgate`      | Set to `false` to turn the whole mod off                                       |
+| `quizlevel`     | Default difficulty: `'8'`, `'10'`, `'12'` or `'mix'`                           |
+| `quizseconds`   | Optional flat time limit per problem (omit it for the scaled timer)            |
+| `quiztimescale` | Optional multiplier for the scaled timer                                       |
+| `quizdata`      | Optional path to the problem data folder (defaults to `data/amc`)              |
+
+Never use `--no-security` on a server other people can reach, because it gives everyone admin rights.
 
 ## About the problem data
 The AMC problems are © the Mathematical Association of America, so **the images are not in this repo**. They are
@@ -55,26 +94,43 @@ and diagrams survive. The short version:
 3. For typeset booklets, find problems by their numbers (1., 2., 3., ...) accepted strictly in sequence.
 4. Read the answer keys by position and by order, never by trusting the printed digits.
 
+## Updates
+
+Newest first.
+
+### 1.1.1: Timer, countdown, fullscreen, and a real address
+- **Scaled timer**: time per problem now depends on the exam and the problem number instead of a flat 45 seconds
+  (see [Timer](#timer)). Late AMC problems finally get a fair amount of time.
+- **Timer view**: a live countdown bar under every problem shows the seconds left and shifts from green to yellow to red
+  as time runs out.
+- **Fullscreen questions**: each problem card has a **Fullscreen** button that opens a wide tab with a much bigger
+  problem and large answer buttons. It refreshes every few seconds; the exact live bar stays in the battle chat.
+- **A real domain**: the server now lives at `amc-showdown.tech` instead of a throwaway tunnel address.
+- **New settings**: `quizseconds` is now optional, and `quiztimescale` multiplies the scaled timer.
+
+### Before 1.1.1
+- Click-to-answer problem cards with A-E, Skip and difficulty buttons.
+- Per-player difficulty (`/quizlevel 8|10|12|mix`), no repeats within a battle, and an end-of-battle review with AoPS
+  solution links.
+- About 3,100 problems from AMC 8, 10 and 12, cropped from the source PDFs.
+
 ## Future Updates
 Updates that may come, organized from most to least likely
-1. Timer Changer, 45 seconds for an #25 AMC question from 2003 is way too little, either time scaling based of 
-   difficulty or custom time settings pre-match. (Update 1.1.1)
-2. An Actual Domain, my GitHub education account just went through, so expect a set domain soon. (Update 1.1.1)
-3. Timer View, currently you can't see how much time is left, so to be added as a slider. (Update 1.1.1)
-4. Last Second Warning, allows you to toggle a warning before your timer runs out. 
-5. Full-Screen Questions, very self-explanatory, click the question (while in game), fills the screen .
-6. Different Competitions, contrary to the namesake, the plan is to expand to FAMAT, MATHCOUNTS and maybe AIME.
-7. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
+1. Last Second Warning, allows you to toggle a warning before your timer runs out.
+2. Custom Time Settings, pick your own time limit or multiplier before a match instead of relying on the host's settings.
+3. Different Competitions, contrary to the namesake, the plan is to expand to FAMAT, MATHCOUNTS and maybe AIME.
+4. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
    FAMAT team.
-8. Feedback System, feedback for bad crops, since it was largely automated, and maybe as a way to recommend updates.
-9. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or providing an override
+5. Feedback System, feedback for bad crops, since it was largely automated, and maybe as a way to recommend updates.
+6. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or providing an override
    on the random while the first move but giving a larger stat boost to opponent on incorrect, TBD I guess.
-10. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
+7. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
    currently not a priority.
-11. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully seperate from the client
-   don't be suprised if it never comes.
+8. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
+   so don't be surprised if it never comes. It would also allow a true click-the-question-to-fill-the-screen mode, since
+   the current Fullscreen tab is a workaround within the official client.
 
-## Known gaps 
+## Known gaps
 Some years are missing, and it's not because they're cursed. Parts of the AMC 10 source PDF are scanned images with no
 text underneath, so my cropper had nothing to grab onto: **AMC 10 for 2015, 2016 and 2019 is absent**, and 2014A, 2017A and
 2017B are only partly there. That's roughly 170 problems. Fixing them by hand, one screenshot at a time, was not gonna happen.
@@ -88,16 +144,10 @@ A few other things you might notice:
 ## What the mod changes
 | File | Change |
 |---|---|
-| `server/quiz-gate.ts` | New: problem bank, levels, picking, answer parsing, random-legal-move builder, rendering |
-| `server/room-battle.ts` | The gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook |
+| `server/quiz-gate.ts` | New: problem bank, levels, picking, answer parsing, random-legal-move builder, rendering, scaled timer, countdown and fullscreen page rendering |
+| `server/room-battle.ts` | The gate in `choose()`, `/answer`, per-player history, timeout, countdown ticker, review, turn-timer hook |
+| `server/chat-plugins/amc-quiz.ts` | New: the Fullscreen problem tab (`/join view-amcquiz`) |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe) |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview` |
 
 Showdown's original README is kept as [README-showdown.md](README-showdown.md).
-
-## Credits and license
-Code: MIT, same as Pokémon Showdown (see `LICENSE`). Problems: © MAA (AMC contests); solutions are on the AoPS Wiki;
-the source compendiums are by Gerard Romo Garrido (Toomates Colección, CC BY-NC 4.0). Keep this project
-**non-commercial**.
-
-> THIS IS IN HEAVY ALPHA, EVERYTHING IS SUBJECT TO CHANGE
