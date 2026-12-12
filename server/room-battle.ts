@@ -22,6 +22,7 @@ import type { BestOfGame } from './room-battle-bestof';
 import type { GameTimerSettings } from '../sim/dex-formats';
 import type { LadderRating } from './ladders';
 import * as QuizGate from './quiz-gate';
+import * as TeamRaid from './team-raid';
 
 type ChannelIndex = 0 | 1 | 2 | 3 | 4;
 export type PlayerIndex = 1 | 2 | 3 | 4;
@@ -121,6 +122,8 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	/** Quiz Gate: problems already asked this battle (no repeats) and the running log for the review */
 	quizAsked = new Set<string>();
 	quizLog: QuizGate.QuizLogEntry[] = [];
+	/** Team Raid: this slot is the raid boss, played by the server */
+	isRaidBoss = false;
 	constructor(user: User | string | null, game: RoomBattle, num: PlayerIndex) {
 		super(user, game, num);
 		if (typeof user === 'string') user = null;
@@ -505,10 +508,16 @@ export interface RoomBattleOptions {
 	 * rather than a battle.
 	 */
 	isBestOfSubBattle?: boolean;
+	/** Team Raid: the bot that fills the last slot */
+	raidBoss?: { name: string, team: string };
+	/** Team Raid: FAMAT division for the questions ('' = any) */
+	raidDivision?: string;
 }
 
 export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	override readonly gameid = 'battle' as ID;
+	/** Team Raid controller (only in raid battles) */
+	raid: TeamRaid.RaidController | null = null;
 	override readonly room!: GameRoom;
 	override readonly title: string;
 	override readonly allowRenames: boolean;
@@ -596,6 +605,19 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		}
 		for (let i = 0; i < this.playerCap; i++) {
 			const p = options.players[i];
+			if (TeamRaid.isRaidFormat(this.format) && i === this.playerCap - 1) {
+				// Team Raid: the last slot is the boss bot, always with a random set
+				const bossOpts = options.raidBoss || { name: TeamRaid.BOSS_NAME, team: TeamRaid.makeBoss() };
+				const boss = this.addPlayer(bossOpts.name, { team: bossOpts.team } as RoomBattlePlayerOptions);
+				if (!boss) throw new Error(`failed to create the raid boss in ${room.roomid}`);
+				boss.isRaidBoss = true;
+				boss.active = true;
+				boss.knownActive = true;
+				boss.hasTeam = true;
+				const host = options.players[0]?.user;
+				this.raid = new TeamRaid.RaidController(this, options.raidDivision ?? (host ? TeamRaid.getDivision(host.id) : ''));
+				continue;
+			}
 			const player = this.addPlayer(p?.user || null, p || null);
 			if (!player) throw new Error(`failed to create player ${i + 1} in ${room.roomid}`);
 		}
@@ -640,6 +662,10 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (allPlayersWait || // too late
 			(rqid && rqid !== `${request.rqid}`)) { // WAY too late
 			player.sendRoom(`|error|[Invalid choice] Sorry, too late to make a different move; the next turn has already started`);
+			return;
+		}
+		if (this.raid && QuizGate.isMoveRequest(request.request)) {
+			this.raid.choose(player, choice, request.rqid);
 			return;
 		}
 		if (this.quizEnabled() && QuizGate.isMoveRequest(request.request) && QuizGate.choiceHasMove(choice)) {
@@ -729,6 +755,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	override answer(user: User, data: string) {
 		const player = this.playerTable[user.id];
 		if (!player) return;
+		if (this.raid) return this.raid.answer(player, data);
 		if (!player.quiz) {
 			player.sendRoom(`|error|You don't have a question pending. Pick a move first!`);
 			return;
@@ -773,11 +800,17 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		void this.stream.write(`>${player.slot} ${finalChoice}`);
 	}
 	override quizReview(user: User) {
+		if (this.raid) {
+			const p = this.playerTable[user.id];
+			if (p) this.raid.review(p);
+			return;
+		}
 		const player = this.playerTable[user.id];
 		if (!player) return;
 		player.sendRoom(`|html|${QuizGate.renderReview(player.quizLog)}`);
 	}
 	sendQuizReviews() {
+		if (this.raid) return this.raid.end();
 		if (!this.quizEnabled()) return;
 		for (const player of this.players) {
 			this.expireQuiz(player);
@@ -789,6 +822,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	 * Timeout = random move, no boost.
 	 */
 	quizTimeout(player: RoomBattlePlayer): boolean {
+		if (this.raid) return this.raid.timeout(player);
 		if (!this.quizEnabled()) return false;
 		if (player.quiz) {
 			this.resolveQuiz(player, '');
@@ -819,6 +853,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			player.sendRoom(`|error|[Invalid choice] Sorry, too late to cancel; the next turn has already started`);
 			return;
 		}
+		if (this.raid?.refuseUndo(player)) return;
 		request.isWait = false;
 		request.choice = '';
 
@@ -830,7 +865,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return false;
 		}
 
-		const validSlots = this.players.filter(player => !player.id && !player.eliminated).map(player => player.slot);
+		const validSlots = this.players.filter(player => !player.id && !player.eliminated && !player.isRaidBoss)
+			.map(player => player.slot);
 
 		if (slot && !validSlots.includes(slot)) {
 			if (this[slot]?.eliminated) {
@@ -968,6 +1004,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			} else if (lines[2].startsWith(`|request|`)) {
 				this.rqid++;
 				if (player) this.expireQuiz(player);
+				if (player && this.raid && !player.isRaidBoss) this.raid.onRequest(player);
 				const request = JSON.parse(lines[2].slice(9));
 				request.rqid = this.rqid;
 				const requestJSON = JSON.stringify(request);
@@ -980,6 +1017,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				this.requestCount++;
 				player?.sendRoom(`|request|${requestJSON}`);
 				if (!request.update) this.timer.nextRequest(player);
+				if (player?.isRaidBoss) this.raid?.bossRequest(player);
 				break;
 			}
 			player?.sendRoom(lines[2]);
@@ -1359,6 +1397,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	start() {
 		if (this.gameType === 'multi') {
 			this.room.title = `Team ${this.p1.name} vs. Team ${this.p2.name}`;
+		} else if (this.raid) {
+			this.room.title = `Team Raid: ${this.players.filter(p => !p.isRaidBoss).map(p => p.name).join(', ')}`;
 		} else if (this.gameType === 'freeforall') {
 			// p1 vs. p2 vs. p3 vs. p4 is too long of a title
 			this.room.title = `${this.p1.name} and friends`;
@@ -1383,7 +1423,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			this.started = true;
 		}
 		const delayStart = this.options.delayedStart || !!this.options.inputLog;
-		const users = this.players.map(player => {
+		const users = this.players.filter(player => !player.isRaidBoss).map(player => {
 			const user = player.getUser();
 			if (!user && !delayStart) {
 				throw new Error(`User ${player.id} not found on ${this.roomid} battle creation`);
@@ -1399,7 +1439,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	}
 
 	invitesFull() {
-		return this.players.every(player => player.id || player.invite);
+		return this.players.every(player => player.id || player.invite || player.isRaidBoss);
 	}
 	/** true = send to every player; falsy = send to no one */
 	sendInviteForm(connection: Connection | User | null | boolean) {
@@ -1410,7 +1450,9 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (!connection) return;
 
 		const playerForms = this.players.map(player => (
-			player.id ? (
+			player.isRaidBoss ? (
+				`<form><label>Player ${player.num}: <strong>${player.name}</strong> (bot)</label></form>`
+			) : player.id ? (
 				`<form><label>Player ${player.num}: <strong>${player.name}</strong></label></form>`
 			) : player.invite ? (
 				`<form data-submitsend="/msgroom ${this.roomid},/uninvitebattle ${player.invite}"><label>Player ${player.num}: <strong>${player.invite}</strong> (invited) <button type="submit">Uninvite</button></label></form>`

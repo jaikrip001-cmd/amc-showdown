@@ -1,0 +1,896 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import * as QuizGate from './quiz-gate';
+import type { RoomBattle, RoomBattlePlayer } from './room-battle';
+
+/**
+ * Team Raid (FAMAT Team edition)
+ *
+ * Three players (p1-p3) fight one raid boss bot (p4) that attacks back. Every turn is a round:
+ *  - Each player who picks a move first answers their own part of a FAMAT Team question (A, B or C,
+ *    rotating each round). Time depends on division and question number.
+ *    Right: the move goes through. Wrong: random legal move and the boss gets +1 in a random stat.
+ *    Skip or timeout: random legal move, no boost.
+ *  - If the question has a part D, all three players then get 15 seconds to answer it ("Team Meteor").
+ *    How many got it right sets the party's damage against the boss for that turn:
+ *    0: 1x, 1: 1.25x, 2: 1.5x, 3: 3x. Questions without a D skip Team Meteor.
+ *  - Questions without answers for parts A-C are used whole: like the base format, each player gets
+ *    their own Team question (graded on its final answer), and there is no Team Meteor that round.
+ * The moves are held by the server until the round ends, then sent to the simulator together.
+ *
+ * Problem data (built by tools/famat-importer, see AMC-QUIZ.md), in data/famat/:
+ *   team.idx  JSON {problems: [{ id, division, exam, year, num, of, ans, parts: {A, B, C, D?}, sol }]}
+ *             ans and each part are free-response answers; "|" separates accepted alternatives
+ *   images/<id>.png  the whole question, as published
+ */
+
+export const PART_LABELS = ['A', 'B', 'C'] as const;
+export type PartLabel = 'A' | 'B' | 'C' | 'D';
+/** '' = the whole question (graded on its final answer) */
+export type Label = PartLabel | '';
+export const METEOR_SECONDS = 15;
+/** damage multiplier by how many players got Team Meteor right */
+export const METEOR_MULT = [1, 1.25, 1.5, 3];
+export const BOSS_NAME = 'Raid Boss';
+/** the base format (players bring their own teams) and the random-teams format */
+export const FORMAT_ID = 'gen9amcteamraid';
+export const RANDOM_FORMAT_ID = 'gen9amcrandomteamraid';
+export function isRaidFormat(formatid: string) {
+	const id = toID(formatid);
+	return id === FORMAT_ID || id === RANDOM_FORMAT_ID;
+}
+export const PARTY_TEAM_SIZE = 3;
+
+/** Base seconds per division: harder divisions get more time. Scaled further by question number. */
+export const DIVISION_SECONDS: Record<string, number> = {
+	'algebrai': 45,
+	'geometry': 60,
+	'algebraii': 60,
+	'statistics': 60,
+	'precalculus': 75,
+	'calculus': 90,
+	'calculusab': 90,
+	'calculusbc': 90,
+	'mu': 90,
+};
+export const DEFAULT_DIVISION_SECONDS = 60;
+
+export interface TeamQuestion {
+	id: string;
+	division: string;
+	exam: string;
+	year?: number;
+	num: number;
+	/** questions in that test (for scaling time by question number) */
+	of?: number;
+	/** final answer of the whole question */
+	ans?: string;
+	/** answers to the lettered parts */
+	parts?: Partial<Record<PartLabel, string>>;
+	sol?: string;
+}
+
+export interface RaidLogEntry {
+	q: TeamQuestion;
+	label: Label;
+	picked: string;
+	outcome: 'correct' | 'wrong' | 'blank';
+}
+
+// ---- question bank ----------------------------------------------------------
+
+let bank: TeamQuestion[] | null = null;
+
+export function dataDir(): string {
+	const configured = (globalThis as any).Config?.famatdata;
+	if (configured) return configured;
+	for (const rel of ['../../data/famat', '../data/famat']) {
+		const dir = path.resolve(__dirname, rel);
+		if (fs.existsSync(path.join(dir, 'team.idx'))) return dir;
+	}
+	return path.resolve(__dirname, '../../data/famat');
+}
+
+/** Has answers for parts A, B and C (so it can be split between the three players). */
+export function hasParts(q: TeamQuestion) {
+	return !!q.parts && PART_LABELS.every(l => typeof q.parts![l] === 'string' && !!q.parts![l]!.trim());
+}
+function hasAnswer(q: TeamQuestion) {
+	return typeof q.ans === 'string' && !!q.ans.trim();
+}
+/** A question is usable when it has an image and either part answers (A-C) or a final answer. */
+export function loadTeamQuestions(dir = dataDir()): TeamQuestion[] {
+	const raw = JSON.parse(fs.readFileSync(path.join(dir, 'team.idx'), 'utf8')).problems as TeamQuestion[];
+	return raw.filter(q => typeof q.id === 'string' && (hasParts(q) || hasAnswer(q)) &&
+		fs.existsSync(path.join(dir, 'images', `${q.id}.png`)));
+}
+/** The accepted answer(s) for a part, or for the whole question when label is ''. */
+export function answerKey(q: TeamQuestion, label: Label) {
+	return (label ? q.parts?.[label] : q.ans) || '';
+}
+export function reloadBank() {
+	bank = null;
+}
+function getBank() {
+	if (!bank) bank = loadTeamQuestions();
+	return bank;
+}
+
+export function divisionId(division: string) {
+	return division.toLowerCase().replace(/[^a-z]/g, '');
+}
+export function divisions(): string[] {
+	return [...new Set(getBank().map(q => q.division))].sort();
+}
+/** Match a typed division ("alg 2", "Algebra II", "calc") to one in the bank; '' means any. */
+export function parseDivision(text: string): string | null {
+	const t = divisionId(text.replace(/\b2\b/, 'ii').replace(/\b1\b/, 'i'));
+	if (!t || t === 'any' || t === 'all' || t === 'mix' || t === 'mixed') return '';
+	const all = divisions();
+	return all.find(d => divisionId(d) === t) ||
+		all.find(d => divisionId(d).startsWith(t)) ||
+		all.find(d => divisionId(d).replace('algebra', 'alg').startsWith(t)) || null;
+}
+/** Division each user wants for raids they start ('' = any). */
+const divisionPrefs = new Map<string, string>();
+export function getDivision(userid: string) {
+	return divisionPrefs.get(userid) || '';
+}
+export function setDivision(userid: string, division: string) {
+	divisionPrefs.set(userid, division);
+}
+export function questionCount(division: string) {
+	return getBank().filter(q => !division || q.division === division).length;
+}
+
+export function pickTeamQuestion(
+	division: string, asked: Set<string>, rng: () => number = Math.random, wholeOnly = false
+): TeamQuestion {
+	const pool = getBank().filter(q => (!division || q.division === division) && (!wholeOnly || hasAnswer(q)));
+	if (!pool.length) throw new Error(`No FAMAT Team questions${division ? ` for ${division}` : ``} in ${dataDir()}`);
+	let fresh = pool.filter(q => !asked.has(q.id));
+	if (!fresh.length) {
+		asked.clear();
+		fresh = pool;
+	}
+	const q = fresh[Math.floor(rng() * fresh.length)];
+	asked.add(q.id);
+	return q;
+}
+
+/** Seconds for a part: division base, from 0.8x (first question of a test) to 1.4x (last), rounded to 5s. */
+export function secondsFor(q: TeamQuestion, scale = 1): number {
+	const base = DIVISION_SECONDS[divisionId(q.division)] || DEFAULT_DIVISION_SECONDS;
+	const of = q.of && q.of > 1 ? q.of : 15;
+	const t = Math.min(Math.max((q.num - 1) / (of - 1), 0), 1);
+	const secs = base * (0.8 + 0.6 * t) * (scale > 0 ? scale : 1);
+	return Math.max(10, Math.round(secs / 5) * 5);
+}
+
+// ---- free-response answers ---------------------------------------------------
+
+/** Lowercase, drop spaces/$/\ and trailing period, unify minus signs, roots and pi. */
+export function normalizeAnswer(text: string): string {
+	return text.toLowerCase()
+		.replace(/[−–—]/g, '-')
+		.replace(/√/g, 'sqrt')
+		.replace(/π/g, 'pi')
+		.replace(/\\(d?frac)\{([^}]*)\}\{([^}]*)\}/g, '($2)/($3)')
+		.replace(/\\sqrt\{([^}]*)\}/g, 'sqrt($1)')
+		.replace(/[\s$\\{}]/g, '')
+		.replace(/\.$/, '')
+		.replace(/^\+/, '');
+}
+
+/**
+ * Evaluate a plain numeric answer: integers, decimals, fractions, + - * / ^, parentheses,
+ * sqrt(...) or sqrt3, pi, and implied multiplication like 2sqrt3 or 3pi. Returns null otherwise.
+ */
+export function evalNumeric(text: string): number | null {
+	const s = normalizeAnswer(text).replace(/,(?=\d{3}(\D|$))/g, '');
+	if (!s || s.length > 60 || !/^[0-9.+\-*/^()a-z]+$/.test(s)) return null;
+	let i = 0;
+	const peek = () => s[i];
+	function number(): number | null {
+		const m = /^\d*\.?\d+/.exec(s.slice(i));
+		if (!m) return null;
+		i += m[0].length;
+		return parseFloat(m[0]);
+	}
+	function atom(): number | null {
+		if (peek() === '(') {
+			i++;
+			const v = expr();
+			if (v === null || peek() !== ')') return null;
+			i++;
+			return v;
+		}
+		if (s.startsWith('sqrt', i)) {
+			i += 4;
+			const v = peek() === '(' ? atom() : number();
+			return v === null || v < 0 ? null : Math.sqrt(v);
+		}
+		if (s.startsWith('pi', i)) {
+			i += 2;
+			return Math.PI;
+		}
+		if (peek() === 'e' && !/[a-z]/.test(s[i + 1] || '')) {
+			i++;
+			return Math.E;
+		}
+		return number();
+	}
+	function power(): number | null {
+		const b = atom();
+		if (b === null) return null;
+		if (peek() === '^') {
+			i++;
+			const e = unary();
+			return e === null ? null : b ** e;
+		}
+		return b;
+	}
+	function unary(): number | null {
+		if (peek() === '-') {
+			i++;
+			const v = unary();
+			return v === null ? null : -v;
+		}
+		if (peek() === '+') {
+			i++;
+			return unary();
+		}
+		return power();
+	}
+	function term(): number | null {
+		let v = unary();
+		if (v === null) return null;
+		for (;;) {
+			const c = peek();
+			if (c === '*' || c === '/') {
+				i++;
+				const r = unary();
+				if (r === null) return null;
+				v = c === '*' ? v * r : v / r;
+			} else if (c === '(' || c === 's' || c === 'p' || (c && /\d/.test(c))) {
+				// implied multiplication: 2sqrt3, 3pi, 2(5)
+				const r = power();
+				if (r === null) return null;
+				v *= r;
+			} else {
+				return v;
+			}
+		}
+	}
+	function expr(): number | null {
+		let v = term();
+		if (v === null) return null;
+		while (peek() === '+' || peek() === '-') {
+			const c = s[i++];
+			const r = term();
+			if (r === null) return null;
+			v = c === '+' ? v + r : v - r;
+		}
+		return v;
+	}
+	const v = expr();
+	return v !== null && i === s.length && Number.isFinite(v) ? v : null;
+}
+
+/** Is a typed answer right? Matches any "|"-separated alternative, as text or numerically. */
+export function isCorrectAnswer(key: string, typed: string): boolean {
+	const t = normalizeAnswer(typed);
+	if (!t) return false;
+	const tv = evalNumeric(typed);
+	for (const alt of key.split('|')) {
+		if (normalizeAnswer(alt) === t) return true;
+		const av = evalNumeric(alt);
+		if (av !== null && tv !== null && Math.abs(av - tv) <= 1e-6 * Math.max(1, Math.abs(av))) return true;
+	}
+	return false;
+}
+
+// ---- rendering -----------------------------------------------------------------
+
+function esc(str: string) {
+	return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+export function imageDataUri(q: TeamQuestion): string {
+	const buf = fs.readFileSync(path.join(dataDir(), 'images', `${q.id}.png`));
+	return `data:image/png;base64,${buf.toString('base64')}`;
+}
+const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
+function answerForm(roomid: string, qid: string, label: Label) {
+	const tag = `${qid}:${label || 'Q'}`;
+	return `<form data-submitsend="/msgroom ${roomid},/answer {raidanswer} ${tag}" style="margin:4px 0">` +
+		`<input name="raidanswer" placeholder="${label ? `Answer to part ${label}` : `Your answer`}" style="width:180px" autocomplete="off" /> ` +
+		`<button class="button" type="submit"><b>Submit</b></button> ` +
+		`<button class="button" name="send" value="/msgroom ${roomid},/answer skip ${tag}">Skip</button></form>`;
+}
+function partName(label: Label) {
+	return label ? `part ${label}` : `the question`;
+}
+function title(q: TeamQuestion) {
+	return `${esc(q.exam)} #${q.num}`;
+}
+
+export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomid: string): string {
+	return `<div class="infobox"><b>&#9876;&#65039; Raid round: you answer ${partName(label)}!</b> ` +
+		`<small>${title(q)} &middot; ${esc(q.division)} Team &middot; ${seconds}s</small>` +
+		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
+		answerForm(roomid, q.id, label) +
+		`<small>${label ? `Only part ${label} counts for you. ` : ``}` +
+		`Right: your move goes through. Wrong: random move and the boss gets a boost. ` +
+		`Skip or timeout: random move. You can also type <code>/answer 12</code>.</small></div>`;
+}
+
+export function renderMeteor(q: TeamQuestion, roomid: string): string {
+	return `<div class="infobox"><b>&#9732;&#65039; Team Meteor! Everyone answers part D (${METEOR_SECONDS}s)</b> ` +
+		`<small>${title(q)}</small>` +
+		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
+		answerForm(roomid, q.id, 'D') +
+		`<small>1 right: 1.25x damage to the boss this turn &middot; 2 right: 1.5x &middot; all 3 right: 3x.</small></div>`;
+}
+
+export function renderPartResolved(
+	q: TeamQuestion, label: Label, typed: string, outcome: RaidLogEntry['outcome'] | 'expired'
+) {
+	const key = esc((answerKey(q, label) || '?').split('|')[0]);
+	const head = `&#9876;&#65039; <small>${title(q)}${label ? ` part ${label}` : ``}</small> &mdash; `;
+	const was = `${label ? `Part ${label}` : `The answer`} was <b>${key}</b>.`;
+	if (outcome === 'correct') {
+		return `<div class="infobox">${head}&#9989; <b>Correct!</b> (${esc(typed)}) Your move goes through.</div>`;
+	}
+	if (outcome === 'wrong') {
+		return `<div class="infobox">${head}&#10060; <b>Not quite.</b> You said ${esc(typed)}. ${was} A random move was used.</div>`;
+	}
+	if (outcome === 'blank') {
+		return `<div class="infobox">${head}&#9197;&#65039; <b>No answer.</b> ${was} A random move was used.</div>`;
+	}
+	return `<div class="infobox">${head}&#8987; <b>Expired.</b> ${was}</div>`;
+}
+
+export function renderMeteorResolved(q: TeamQuestion, typed: string | undefined, right: boolean) {
+	const key = esc((q.parts?.D || '?').split('|')[0]);
+	let verdict = `&#10060; You said ${esc(typed || '(skip)')}. `;
+	if (typed === undefined) verdict = `&#8987; <b>Time's up.</b> `;
+	if (right) verdict = `&#9989; <b>Correct!</b> `;
+	return `<div class="infobox">&#9732;&#65039; <small>${title(q)} part D</small> &mdash; ${verdict}Part D was <b>${key}</b>.</div>`;
+}
+
+export function renderReview(log: RaidLogEntry[], maxImages = 4): string {
+	if (!log.length) return `<div class="infobox">No raid questions yet.</div>`;
+	const right = log.filter(e => e.outcome === 'correct').length;
+	let images = 0;
+	const rows = log.map((e, i) => {
+		const icon = e.outcome === 'correct' ? '&#9989;' : e.outcome === 'wrong' ? '&#10060;' : '&#9197;&#65039;';
+		let row = `<div style="margin-top:6px">${icon} <b>${i + 1}.</b> ${title(e.q)}${e.label ? ` part ${e.label}` : ``} ` +
+			`&mdash; you: <b>${esc(e.picked || 'no answer')}</b>, ` +
+			`answer: <b>${esc((answerKey(e.q, e.label) || '?').split('|')[0])}</b>` +
+			(e.q.sol ? ` &mdash; <a href="${esc(e.q.sol)}" target="_blank" rel="noopener">solutions</a>` : ``);
+		if (e.outcome !== 'correct' && images < maxImages) {
+			images++;
+			row += `<div><img src="${imageDataUri(e.q)}" style="${IMG_STYLE};max-width:90%"></div>`;
+		}
+		return row + `</div>`;
+	});
+	return `<div class="infobox"><b>&#128218; Raid review: ${right}/${log.length} correct</b>${rows.join('')}</div>`;
+}
+
+// ---- the boss's moves ------------------------------------------------------------
+
+/** Pick the boss's move: mostly its strongest attack (STAB, spread moves favored), sometimes something else. */
+export function bossChoice(requestJSON: string, rng: () => number = Math.random): string | null {
+	let r;
+	try {
+		r = JSON.parse(requestJSON);
+	} catch {
+		return null;
+	}
+	if (r.forceSwitch || r.teamPreview) return 'default';
+	if (!r.active?.[0]) return null;
+	const mon = r.side?.pokemon?.[0];
+	const species = Dex.species.get(String(mon?.details || '').split(',')[0]);
+	const types = mon?.terastallized ? [mon.terastallized] : species.types || [];
+	const moves: any[] = r.active[0].moves || [];
+	let best = -1;
+	let bestScore = -1;
+	moves.forEach((m, idx) => {
+		if (m.disabled) return;
+		const move = Dex.moves.get(m.id);
+		let score = move.category === 'Status' ? 30 : (move.basePower || 60);
+		if (types.includes(move.type)) score *= 1.5;
+		if (['allAdjacent', 'allAdjacentFoes'].includes(move.target)) score *= 1.6;
+		if (move.flags?.['charge'] || move.flags?.['recharge'] || move.self?.volatileStatus === 'mustrecharge') score *= 0.5;
+		score *= 0.6 + 0.8 * rng();
+		if (score > bestScore) {
+			bestScore = score;
+			best = idx;
+		}
+	});
+	const tera = r.active[0].canTerastallize && String(mon?.ident || '').includes(': Tera ') ? ' terastallize' : '';
+	return best < 0 ? 'move 1' : `move ${best + 1}${tera}`;
+}
+
+// ---- per-battle controller -------------------------------------------------------------
+
+interface PartQuestion {
+	q: TeamQuestion;
+	label: Label;
+	choice: string;
+	rqid: number;
+	timeout: NodeJS.Timeout | null;
+	ticker: NodeJS.Timeout | null;
+	endAt: number;
+	total: number;
+}
+
+interface Round {
+	num: number;
+	/** 'parts': the players split one question's parts A-C; 'whole': each player gets their own question */
+	kind: 'parts' | 'whole';
+	/** the question (in a 'whole' round, the first player's) */
+	q: TeamQuestion;
+	/** slot -> the question and part they answer */
+	assign: Map<string, { q: TeamQuestion, label: Label }>;
+	open: Map<string, PartQuestion>;
+	/** slot -> final choice, held until the round ends */
+	held: Map<string, string>;
+	results: Map<string, RaidLogEntry['outcome']>;
+	meteor: {
+		answers: Map<string, string>,
+		timeout: NodeJS.Timeout | null,
+		ticker: NodeJS.Timeout | null,
+		endAt: number,
+	} | null;
+	done: boolean;
+}
+
+export class RaidController {
+	readonly battle: RoomBattle;
+	division: string;
+	asked = new Set<string>();
+	logs = new Map<string, RaidLogEntry[]>();
+	round: Round | null = null;
+	roundCount = 0;
+	constructor(battle: RoomBattle, division = '') {
+		this.battle = battle;
+		this.division = division;
+	}
+
+	party() {
+		return this.battle.players.filter(p => !p.isRaidBoss);
+	}
+	boss() {
+		return this.battle.players.find(p => p.isRaidBoss) || null;
+	}
+	log(player: RoomBattlePlayer) {
+		let log = this.logs.get(player.slot);
+		if (!log) this.logs.set(player.slot, log = []);
+		return log;
+	}
+
+	/** The boss got a request: answer it straight away. */
+	bossRequest(player: RoomBattlePlayer) {
+		const request = player.request;
+		if (request.isWait !== false) return;
+		const choice = bossChoice(request.request) || 'default';
+		request.isWait = true;
+		request.choice = choice;
+		void this.battle.stream.write(`>${player.slot} ${choice}`);
+	}
+
+	/** Players who must lock in a move this round: party members holding an open move request. */
+	participants() {
+		return this.party().filter(p => p.request.isWait === false && QuizGate.isMoveRequest(p.request.request));
+	}
+
+	startRound(): Round | null {
+		let q: TeamQuestion;
+		try {
+			q = pickTeamQuestion(this.division, this.asked);
+		} catch (err: any) {
+			console.error(`[teamraid] could not load a question: ${err.message}`);
+			this.battle.room.add(`|error|FAMAT Team data is missing on this server (data/famat/team.idx), so moves go through without questions. Tell the host.`).update();
+			return null;
+		}
+		const num = ++this.roundCount;
+		const players = this.participants().sort((a, b) => a.num - b.num);
+		const kind = hasParts(q) ? 'parts' : 'whole';
+		const assign: Round['assign'] = new Map();
+		players.forEach((p, i) => {
+			if (kind === 'parts') {
+				assign.set(p.slot, { q, label: PART_LABELS[(i + num - 1) % PART_LABELS.length] });
+			} else {
+				assign.set(p.slot, { q: i ? pickTeamQuestion(this.division, this.asked, Math.random, true) : q, label: '' });
+			}
+		});
+		this.round = { num, kind, q, assign, open: new Map(), held: new Map(), results: new Map(), meteor: null, done: false };
+		return this.round;
+	}
+
+	/** A party member chose something on a move request. Always handled here (the choice is held). */
+	choose(player: RoomBattlePlayer, choice: string, rqid: number) {
+		let round = this.round;
+		if (!round || round.done) round = this.startRound();
+		if (!round) {
+			// no data: behave like a normal battle
+			player.request.isWait = true;
+			player.request.choice = choice;
+			void this.battle.stream.write(`>${player.slot} ${choice}`);
+			return;
+		}
+		if (round.held.has(player.slot) || round.meteor) {
+			player.sendRoom(`|error|Your move is locked in for this raid round.`);
+			return;
+		}
+		const assigned = round.assign.get(player.slot);
+		const open = round.open.get(player.slot);
+		if (open) {
+			// re-picking while the question is up keeps the same question
+			open.choice = choice;
+			return;
+		}
+		if (!assigned || !QuizGate.choiceHasMove(choice)) {
+			this.hold(player, choice);
+			return;
+		}
+		const { q, label } = assigned;
+		const flat = Number((Config as any).raidseconds);
+		const seconds = flat > 0 ? flat : secondsFor(q, Number((Config as any).raidtimescale) || 1);
+		let html;
+		try {
+			html = renderPart(q, label, seconds, this.battle.roomid);
+		} catch (err: any) {
+			console.error(`[teamraid] could not render ${q.id}: ${err.message}`);
+			this.hold(player, choice);
+			return;
+		}
+		const pq: PartQuestion = {
+			q, label, choice, rqid,
+			timeout: setTimeout(() => this.resolvePart(player, ''), seconds * 1000),
+			ticker: null,
+			endAt: Date.now() + seconds * 1000,
+			total: seconds,
+		};
+		round.open.set(player.slot, pq);
+		const id = `raidq${round.num}`;
+		player.sendRoom(`|uhtml|${id}|${html}`);
+		player.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(seconds, seconds)}`);
+		pq.ticker = setInterval(() => {
+			if (round.open.get(player.slot) !== pq || this.battle.ended) return this.stopTicker(pq);
+			const left = Math.max(0, Math.ceil((pq.endAt - Date.now()) / 1000));
+			player.sendRoom(`|uhtmlchange|${id}t|${QuizGate.renderTimer(left, seconds)}`);
+		}, 1000);
+	}
+
+	stopTicker(t: { ticker: NodeJS.Timeout | null }) {
+		if (t.ticker) clearInterval(t.ticker);
+		t.ticker = null;
+	}
+
+	/** typed: the answer text, '' for skip/timeout */
+	resolvePart(player: RoomBattlePlayer, typed: string) {
+		const round = this.round;
+		const pq = round?.open.get(player.slot);
+		if (!round || !pq) return;
+		round.open.delete(player.slot);
+		if (pq.timeout) clearTimeout(pq.timeout);
+		this.stopTicker(pq);
+		const id = `raidq${round.num}`;
+		player.sendRoom(`|uhtmlchange|${id}t|<div></div>`);
+		const key = answerKey(pq.q, pq.label);
+		const outcome: RaidLogEntry['outcome'] = !typed ? 'blank' : isCorrectAnswer(key, typed) ? 'correct' : 'wrong';
+		round.results.set(player.slot, outcome);
+		this.log(player).push({ q: pq.q, label: pq.label, picked: typed, outcome });
+		player.sendRoom(`|uhtmlchange|${id}|${renderPartResolved(pq.q, pq.label, typed, outcome)}`);
+		let choice = pq.choice;
+		const request = player.request;
+		if (outcome !== 'correct' && request.rqid === pq.rqid) {
+			choice = QuizGate.randomMoveChoice(request.request) || choice;
+			const boss = this.boss();
+			if (outcome === 'wrong' && boss) {
+				void this.battle.stream.write(`>quizresult ${player.slot} wrong ${QuizGate.pickBoostStat()} ${boss.slot}`);
+			} else {
+				void this.battle.stream.write(`>quizresult ${player.slot} blank`);
+			}
+		}
+		if (this.battle.ended || request.rqid !== pq.rqid || request.isWait !== false) return;
+		this.hold(player, choice);
+	}
+
+	hold(player: RoomBattlePlayer, choice: string) {
+		const round = this.round!;
+		player.request.isWait = true;
+		player.request.choice = choice;
+		round.held.set(player.slot, choice);
+		this.checkRound();
+	}
+
+	/** Everyone who had to choose has a held choice: run Team Meteor (if the question has a D), then send the turn. */
+	checkRound() {
+		const round = this.round;
+		if (!round || round.done || round.meteor) return;
+		if (round.open.size || this.participants().length) return;
+		const hasD = round.kind === 'parts' && !!round.q.parts?.D?.trim();
+		if (hasD && !(Config as any).raidnometeor) {
+			this.startMeteor(round);
+		} else {
+			this.finishRound(round, null);
+		}
+	}
+
+	startMeteor(round: Round) {
+		let html;
+		try {
+			html = renderMeteor(round.q, this.battle.roomid);
+		} catch {
+			return this.finishRound(round, null);
+		}
+		const seconds = METEOR_SECONDS;
+		const meteor: NonNullable<Round['meteor']> = {
+			answers: new Map(),
+			timeout: setTimeout(() => this.finishRound(round, meteor), seconds * 1000),
+			ticker: null,
+			endAt: Date.now() + seconds * 1000,
+		};
+		round.meteor = meteor;
+		const id = `raidm${round.num}`;
+		this.battle.room.add(`|-message|Team Meteor! The party has ${seconds} seconds to answer part D.`).update();
+		for (const p of this.party()) {
+			p.sendRoom(`|uhtml|${id}|${html}`);
+			p.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(seconds, seconds)}`);
+		}
+		meteor.ticker = setInterval(() => {
+			if (round.meteor !== meteor || round.done || this.battle.ended) return this.stopTicker(meteor);
+			const left = Math.max(0, Math.ceil((meteor.endAt - Date.now()) / 1000));
+			for (const p of this.party()) p.sendRoom(`|uhtmlchange|${id}t|${QuizGate.renderTimer(left, seconds)}`);
+		}, 1000);
+	}
+
+	answerMeteor(player: RoomBattlePlayer, typed: string) {
+		const round = this.round!;
+		const meteor = round.meteor!;
+		if (meteor.answers.has(player.slot)) {
+			player.sendRoom(`|error|You already answered Team Meteor. Waiting for your teammates...`);
+			return;
+		}
+		meteor.answers.set(player.slot, typed);
+		const id = `raidm${round.num}`;
+		player.sendRoom(`|uhtmlchange|${id}|<div class="infobox">&#9732;&#65039; Answer locked in: <b>${typed ? typed.replace(/</g, '&lt;') : '(skip)'}</b>. Waiting for your teammates...</div>`);
+		if (this.party().every(p => meteor.answers.has(p.slot))) this.finishRound(round, meteor);
+	}
+
+	finishRound(round: Round, meteor: Round['meteor']) {
+		if (round.done || this.battle.ended) return;
+		round.done = true;
+		let mult = 1;
+		let right = 0;
+		if (meteor) {
+			if (meteor.timeout) clearTimeout(meteor.timeout);
+			this.stopTicker(meteor);
+			const id = `raidm${round.num}`;
+			const key = round.q.parts?.D || '';
+			for (const p of this.party()) {
+				const typed = meteor.answers.get(p.slot);
+				const ok = !!typed && isCorrectAnswer(key, typed);
+				if (ok) right++;
+				this.log(p).push({ q: round.q, label: 'D', picked: typed || '', outcome: ok ? 'correct' : typed ? 'wrong' : 'blank' });
+				p.sendRoom(`|uhtmlchange|${id}t|<div></div>`);
+				p.sendRoom(`|uhtmlchange|${id}|${renderMeteorResolved(round.q, typed, ok)}`);
+			}
+			mult = METEOR_MULT[Math.min(right, METEOR_MULT.length - 1)];
+		}
+		const icons: Record<string, string> = { correct: '&#9989;', wrong: '&#10060;', blank: '&#9197;&#65039;' };
+		const parts = [...round.assign].map(([slot, { q, label }]) => {
+			const p = this.battle[slot as 'p1'];
+			const res = round.results.get(slot);
+			const what = label || `${q.exam} #${q.num}`;
+			return `${esc(p ? p.name : slot)} ${res ? icons[res] : '&#128260;'} (${esc(what)})`;
+		});
+		if (parts.length) {
+			const head = round.kind === 'parts' ? `, ${esc(round.q.exam)} #${round.q.num}` : ``;
+			this.battle.room.add(`|html|<div class="infobox"><small>Raid round ${round.num}${head}: ${parts.join(', ')}</small></div>`);
+		}
+		void this.battle.stream.write(meteor ? `>raidmult ${mult} ${right}` : `>raidmult 1`);
+		for (const [slot, choice] of round.held) {
+			const player = this.battle[slot as 'p1'];
+			if (player?.request.isWait === true) void this.battle.stream.write(`>${slot} ${choice}`);
+		}
+		this.battle.room.update();
+	}
+
+	/** The battle timer ran out for this player: skip their question / lock in a random move. Returns true if handled. */
+	timeout(player: RoomBattlePlayer): boolean {
+		const round = this.round;
+		if (round && !round.done && round.open.has(player.slot)) {
+			this.resolvePart(player, '');
+			return true;
+		}
+		if (!QuizGate.isMoveRequest(player.request.request) || player.request.isWait !== false) return false;
+		const choice = QuizGate.randomMoveChoice(player.request.request) || 'default';
+		void this.battle.stream.write(`>quizresult ${player.slot} blank`);
+		if (!round || round.done) this.startRound();
+		if (!this.round) return false;
+		this.hold(player, choice);
+		return true;
+	}
+
+	/** /answer from a party member: their open part, or Team Meteor. */
+	answer(player: RoomBattlePlayer, data: string) {
+		const round = this.round;
+		// From a button: "/answer <text> <questionId>:<part>"; typed: "/answer <text>"
+		let text = data.trim();
+		let tag = '';
+		const m = /\s+(\S+:[A-DQ])$/.exec(text);
+		if (m) {
+			tag = m[1];
+			text = text.slice(0, m.index).trim();
+		}
+		if (text.toLowerCase() === 'skip') text = '';
+		if (!round || round.done) {
+			player.sendRoom(`|error|You don't have a raid question right now. Pick a move first!`);
+			return;
+		}
+		const pq = round.open.get(player.slot);
+		if (pq && (!tag || tag === `${pq.q.id}:${pq.label || 'Q'}`)) return this.resolvePart(player, text);
+		if (tag && !(round.meteor && tag === `${round.q.id}:D`)) {
+			player.sendRoom(`|error|That question is already over. Answer the current one!`);
+			return;
+		}
+		if (round.meteor && (!tag || tag.endsWith(':D'))) return this.answerMeteor(player, text);
+		player.sendRoom(`|error|You don't have a raid question right now${round.assign.size ? ` (waiting for your teammates)` : ``}.`);
+	}
+
+	/** A new request arrived for this player: anything still open from an older request is stale. */
+	onRequest(player: RoomBattlePlayer) {
+		const round = this.round;
+		if (!round || round.done) return;
+		const pq = round.open.get(player.slot);
+		if (pq) {
+			round.open.delete(player.slot);
+			if (pq.timeout) clearTimeout(pq.timeout);
+			this.stopTicker(pq);
+			player.sendRoom(`|uhtmlchange|raidq${round.num}t|<div></div>`);
+			player.sendRoom(`|uhtmlchange|raidq${round.num}|${renderPartResolved(pq.q, pq.label, '', 'expired')}`);
+		}
+		// e.g. a teammate was knocked out of the battle mid-round: the round may now be complete
+		setImmediate(() => this.checkRound());
+	}
+
+	/** Undo is not allowed once a raid move is held. Returns true if the undo was refused. */
+	refuseUndo(player: RoomBattlePlayer) {
+		if (this.round && !this.round.done && this.round.held.has(player.slot)) {
+			player.sendRoom(`|error|[Invalid choice] Your move is locked in for this raid round.`);
+			return true;
+		}
+		return false;
+	}
+
+	end() {
+		const round = this.round;
+		if (round) {
+			for (const [slot, pq] of round.open) {
+				if (pq.timeout) clearTimeout(pq.timeout);
+				this.stopTicker(pq);
+				const p = this.battle[slot as 'p1'];
+				p?.sendRoom(`|uhtmlchange|raidq${round.num}t|<div></div>`);
+			}
+			round.open.clear();
+			if (round.meteor) {
+				if (round.meteor.timeout) clearTimeout(round.meteor.timeout);
+				this.stopTicker(round.meteor);
+			}
+			round.done = true;
+		}
+		for (const p of this.party()) {
+			const log = this.logs.get(p.slot);
+			if (log?.length) {
+				try {
+					p.sendRoom(`|html|${renderReview(log)}`);
+				} catch {}
+			}
+		}
+	}
+	review(player: RoomBattlePlayer) {
+		player.sendRoom(`|html|${renderReview(this.logs.get(player.slot) || [])}`);
+	}
+}
+
+// ---- lobbies: /raid new, /raid join ------------------------------------------------------
+
+export interface RaidLobby {
+	host: ID;
+	roomid: RoomID;
+	division: string;
+	members: ID[];
+}
+export const lobbies = new Map<ID, RaidLobby>();
+
+export function findLobby(userid: ID) {
+	for (const lobby of lobbies.values()) if (lobby.members.includes(userid)) return lobby;
+	return null;
+}
+
+export function renderLobby(lobby: RaidLobby, closed = '') {
+	const names = lobby.members.map(id => Users.get(id)?.name || id).map(n => n.replace(/</g, '&lt;'));
+	const div = lobby.division || 'all divisions';
+	if (closed) {
+		return `<div class="infobox">&#9876;&#65039; Team Raid (${div}) by ${names[0] || lobby.host}: ${closed}</div>`;
+	}
+	return `<div class="infobox"><b>&#9876;&#65039; Team Raid</b> <small>FAMAT ${div} Team questions</small><br />` +
+		`3 players vs. a raid boss. Players (${lobby.members.length}/3): <b>${names.join(', ')}</b><br />` +
+		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button> ` +
+		`<button class="button" name="send" value="/raid leave">Leave</button></div>`;
+}
+
+export type BossKind = 'legendary' | 'tera' | 'mega' | 'dynamax' | 'eternamax';
+export const BOSS_KINDS: [BossKind, number][] = [
+	['legendary', 35], ['tera', 25], ['mega', 20], ['dynamax', 12], ['eternamax', 8],
+];
+function pick<T>(list: T[], rng: () => number): T {
+	return list[Math.floor(rng() * list.length)];
+}
+/**
+ * A random boss at level 100: a legendary, a Terastallizing Pokemon, a Mega, a "Dynamax" Pokemon
+ * (nicknamed "Dynamax ...": the format doubles its HP; Gen 9 has no Max Moves) or Eternamax Eternatus.
+ * Moves come from the Gen 9 Random Battle sets.
+ */
+export function makeBoss(kind?: BossKind, rng: () => number = Math.random): string {
+	if (!kind) {
+		let roll = rng() * BOSS_KINDS.reduce((sum, [, w]) => sum + w, 0);
+		kind = BOSS_KINDS.find(([, w]) => (roll -= w) < 0)?.[0] || 'legendary';
+	}
+	const gen: any = Teams.getGenerator(RANDOM_FORMAT_ID);
+	const ids = Object.keys(gen.randomSets as object);
+	const species = ids.map(id => Dex.species.get(id)).filter(sp => sp.exists);
+	const bst = (sp: Species) => Object.values(sp.baseStats).reduce((a, b) => a + b, 0);
+	let base: Species;
+	let forme: Species | null = null;
+	if (kind === 'eternamax' && ids.includes('eternatus')) {
+		base = Dex.species.get('eternatus');
+		forme = Dex.species.get('eternatuseternamax');
+	} else if (kind === 'mega') {
+		const megas = Dex.species.all()
+			.filter(sp => (sp.isMega || sp.forme === 'Primal') && ids.includes(toID(sp.baseSpecies)));
+		forme = pick(megas, rng);
+		base = Dex.species.get(forme.baseSpecies);
+	} else if (kind === 'legendary' || kind === 'eternamax') {
+		kind = 'legendary';
+		const legendTags = ['Restricted Legendary', 'Sub-Legendary', 'Mythical'];
+		base = pick(species.filter(sp => sp.tags.some(t => legendTags.includes(t))), rng);
+	} else {
+		base = pick(species.filter(sp => bst(sp) >= 480), rng);
+	}
+	const set: PokemonSet = gen.randomSet(base, {}, false, false);
+	set.level = 100;
+	if (forme) {
+		set.species = forme.name;
+		set.name = forme.baseSpecies;
+		set.ability = forme.abilities[0];
+		if (set.item && Dex.items.get(set.item).megaStone) set.item = 'Leftovers';
+	}
+	if (kind === 'dynamax') set.name = `Dynamax ${base.baseSpecies}`;
+	// only a Tera boss Terastallizes (see bossChoice)
+	set.name = kind === 'tera' ? `Tera ${set.name || base.baseSpecies}` : set.name || base.baseSpecies;
+	return Teams.pack([set]);
+}
+export function makePartyTeam(): string {
+	return Teams.pack(Teams.generate('gen9freeforallrandombattle').slice(0, PARTY_TEAM_SIZE));
+}
+
+export function startRaid(lobby: RaidLobby) {
+	const users = lobby.members.map(id => Users.get(id));
+	const missing = lobby.members.filter((id, i) => !users[i]?.connected);
+	if (missing.length) return `${missing.join(', ')} went offline.`;
+	lobbies.delete(lobby.host);
+	const room = Rooms.createBattle({
+		format: RANDOM_FORMAT_ID,
+		players: users.map(user => ({ user: user!, team: makePartyTeam() })),
+		raidBoss: { name: BOSS_NAME, team: makeBoss() },
+		raidDivision: lobby.division,
+		challengeType: 'challenge',
+		rated: 0,
+	} as any);
+	return room ? null : `The server couldn't start the battle.`;
+}

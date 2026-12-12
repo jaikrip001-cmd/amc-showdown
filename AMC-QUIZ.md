@@ -18,6 +18,34 @@ Every problem card has clickable buttons for these (A-E, Skip, and AMC 8 / 10 / 
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
   It also appears automatically when a battle ends.
 
+## Team Raid (3 players vs. a raid boss, FAMAT Team questions)
+Two formats: **[Gen 9] AMC Random Team Raid** (random teams) and **[Gen 9] AMC Team Raid** (your own teams:
+Doubles Ubers rules, exactly 3 Pokémon). Players p1-p3 are the party; p4 is always a server-run boss with a random
+set at level 100: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Pokémon (double HP; Gen 9 has no Max
+Moves) or Eternamax Eternatus. The boss has 5x HP and +1 in every stat, attacks back, and gets a +1 boost whenever a
+player answers wrong. Status conditions (and confusion, Taunt, Encore, etc.) and percentage-based moves (Super Fang,
+Ruination, Nature's Madness, Endeavor, Pain Split, Final Gambit) don't work on it. The party's attacks always go to
+the boss, never to a teammate. The party wins by knocking the boss out.
+
+Each turn is a round built from one FAMAT Team question:
+- Each player who picks a move answers their own lettered part (A, B or C; the letters rotate every round) by typing
+  the answer. Time depends on the division (Algebra I 45s ... Calculus 90s) and grows for later questions in the test.
+  Right: the move goes through. Wrong: random move and the boss gets +1. Skip or timeout: random move.
+- If the question has a part D, all three players then get 15 seconds for **Team Meteor**: 1 right gives the party
+  1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x. No part D: no Team Meteor.
+- Questions with no per-part answers are used whole: each player gets their own Team question, graded on its final answer.
+- Answers are free response: `11`, `-3/4`, `2sqrt3`, `2√3`, `3pi` and equivalent forms (like `0.75` for `3/4`) are accepted.
+
+Starting one:
+- Random teams: `/raid new [division]` in a chat room, two others click **Join**; the battle starts at 3.
+- Your own teams: challenge a player in [Gen 9] AMC Team Raid, then `/addplayer name, p3` (the boss fills p4).
+- `/raid division Algebra II` (or `any`) picks the division for raids you start; `/raid divisions` lists them.
+
+Data: `data/famat/team.idx` (JSON `{problems: [{id, division, exam, year, num, of, ans, parts: {A, B, C, D}, sol}]}`;
+`ans` and each part are free-response text, `|` separates accepted alternatives) plus `data/famat/images/<id>.png`.
+Settings: `exports.raidseconds` (flat seconds per part), `exports.raidtimescale` (multiplies the scaled time),
+`exports.raidnometeor` (true turns Team Meteor off), `exports.famatdata` (another data folder).
+
 ## Install
     git clone <this repo> && cd <repo>
     npm install
@@ -49,6 +77,8 @@ Or copy an existing `data/amc/` folder from another install. Results: about 3,10
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
 - `sim/battle-stream.ts`: `>quizresult` command (public battle-log message + the boost; replay-safe)
 - `server/chat-commands/core.ts`: `/answer`, `/skip`, `/quizlevel`, `/quizreview`
+- `server/team-raid.ts` (new), `server/chat-plugins/team-raid.ts` (new), the two Team Raid formats in
+  `config/formats.ts`, `>raidmult` in `sim/battle-stream.ts`, and raid hooks in `server/room-battle.ts`
 - `tools/amc-importer/`: scripts that crop the PDFs into problem images and parse the answer keys
 
 ## License and credits

@@ -17,6 +17,109 @@ New sections will be added to the bottom of the specified column.
 The column value will be ignored for repeat sections.
 */
 
+/**
+ * Team Raid (see server/team-raid.ts): p1-p3 are the raid party, p4 is the boss bot.
+ * Shared by the base and random formats.
+ * Status conditions and percentage-based moves don't work on the boss, and the party can't hit each other.
+ */
+const RAID_PERCENT_MOVES = [
+	'superfang', 'ruination', 'naturesmadness', 'guardianofalola', 'endeavor', 'painsplit', 'finalgambit',
+	'fissure', 'sheercold', 'guillotine', 'horndrill',
+];
+const RAID_PARTY_TEAM_SIZE = 3;
+const RAID_BOSS_HP_MULT = 5;
+const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
+	gameType: 'freeforall',
+	rated: false,
+	tournamentShow: false,
+	searchShow: false,
+	onBegin() {
+		const boss = this.sides[3]!;
+		for (const side of this.sides.slice(0, 3)) {
+			// random teams come with 6 Pokemon; the party brings 3 each
+			if (side.pokemon.length > RAID_PARTY_TEAM_SIZE) {
+				side.pokemon = side.pokemon.slice(0, RAID_PARTY_TEAM_SIZE);
+				side.team = side.team.slice(0, RAID_PARTY_TEAM_SIZE);
+				side.pokemonLeft = side.pokemon.length;
+			}
+		}
+		for (const pokemon of boss.pokemon) {
+			// a "Dynamax" boss (see server/team-raid.ts makeBoss) gets double HP on top of the raid multiplier
+			const dynamax = pokemon.name.startsWith('Dynamax ');
+			pokemon.baseMaxhp = Math.floor(pokemon.baseMaxhp * RAID_BOSS_HP_MULT * (dynamax ? 2 : 1));
+			pokemon.maxhp = pokemon.baseMaxhp;
+			pokemon.hp = pokemon.maxhp;
+		}
+		(this as any).raidDamageMod = 1;
+		this.add('-message', `A raid boss appears! The raid party wins by knocking it out.`);
+		this.add('-message', `Status conditions and percentage-based moves don't work on the boss.`);
+	},
+	onSwitchIn(pokemon) {
+		if (pokemon.side === this.sides[3]) {
+			if (pokemon.name.startsWith('Dynamax ')) this.add('-message', `The boss is Dynamaxed and has double HP!`);
+			if (pokemon.species.isMega || pokemon.species.forme === 'Primal') this.add('-message', `It's ${pokemon.species.name}!`);
+			if (pokemon.species.id === 'eternatuseternamax') this.add('-message', `Eternamax Eternatus is here!`);
+			this.boost({ atk: 1, def: 1, spa: 1, spd: 1, spe: 1 }, pokemon, pokemon, null, true);
+		}
+	},
+	// The party's single-target attacks always go to the boss, never to a teammate.
+	onRedirectTargetPriority: 99,
+	onRedirectTarget(target, source, source2, move) {
+		const boss = this.sides[3]!;
+		if (!source || source.side === boss || target?.side === boss) return;
+		if (!['normal', 'any', 'adjacentFoe', 'randomNormal'].includes(move.target)) return;
+		const bossMon = boss.active[0];
+		if (bossMon && !bossMon.fainted) return bossMon;
+	},
+	onTryHitPriority: 99,
+	onTryHit(target, source, move) {
+		const boss = this.sides[3]!;
+		if (!source || source === target) return;
+		if (target.side === boss && source.side !== boss && RAID_PERCENT_MOVES.includes(move.id)) {
+			this.add('-immune', target);
+			this.hint(`Percentage-based moves don't work on the raid boss.`);
+			return null;
+		}
+		// spread moves from the party skip their teammates
+		if (source.side !== boss && target.side !== boss && ['allAdjacent', 'allAdjacentFoes'].includes(move.target)) {
+			return null;
+		}
+	},
+	onSetStatus(status, target, source, effect) {
+		if (target.side !== this.sides[3]) return;
+		if ((effect as any)?.status || effect?.effectType === 'Move') this.add('-immune', target);
+		return false;
+	},
+	onTryAddVolatile(status, target) {
+		const blocked = ['confusion', 'yawn', 'attract', 'taunt', 'encore', 'torment', 'disable'];
+		if (target.side === this.sides[3] && blocked.includes(status.id)) {
+			this.add('-immune', target);
+			return null;
+		}
+	},
+	onModifyDamage(damage, source, target, move) {
+		const boss = this.sides[3]!;
+		const mod = (this as any).raidDamageMod || 1;
+		if (source && source.side !== boss && target.side === boss && mod !== 1) {
+			return this.chainModify(mod);
+		}
+	},
+	onFaint(pokemon) {
+		const boss = this.sides[3]!;
+		if (pokemon.side !== boss || boss.pokemon.some(p => p !== pokemon && !p.fainted)) return;
+		const names = this.sides.slice(0, 3).map(s => s.name).filter(Boolean);
+		this.add('-message', `The raid boss is defeated!`);
+		this.winner = this.sides[0]!.name;
+		this.add('');
+		this.add('win', names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names[0]);
+		this.ended = true;
+		this.requestState = '';
+		for (const s of this.sides) {
+			if (s) s.activeRequest = null;
+		}
+	},
+};
+
 export const Formats: import('../sim/dex-formats').FormatList = [
 
 	// Featured Tiers
@@ -110,6 +213,24 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 		tournamentShow: false,
 		rated: false,
 		ruleset: ['Obtainable', 'Species Clause', 'HP Percentage Mod', 'Cancel Mod', 'Sleep Clause Mod', 'Illusion Level Mod'],
+	},
+	{
+		name: "[Gen 9] AMC Team Raid",
+		desc: `Three players (3 Pok&eacute;mon each, Doubles Ubers rules) team up against a random raid boss bot that attacks back, ` +
+			`answering FAMAT Team questions to land their moves. Challenge a player, then <code>/addplayer</code> the third.`,
+		mod: 'gen9',
+		...teamRaidRules,
+		// player teams follow Doubles Ubers rules, 3 Pokemon each
+		ruleset: ['Standard Doubles', '!Gravity Sleep Clause', 'Min Team Size = 3', 'Max Team Size = 3'],
+		banlist: ['Super Fang', 'Ruination', 'Nature\'s Madness', 'Endeavor', 'Pain Split', 'Final Gambit'],
+	},
+	{
+		name: "[Gen 9] AMC Random Team Raid",
+		desc: `Team Raid with random teams (3 Pok&eacute;mon each). Quick start: <code>/raid new</code> in a chat room.`,
+		mod: 'gen9',
+		team: 'random',
+		...teamRaidRules,
+		ruleset: ['Obtainable', 'HP Percentage Mod', 'Cancel Mod', 'Sleep Clause Mod', 'Illusion Level Mod'],
 	},
 	{
 		name: "[Gen 9] Random Battle (Blitz)",

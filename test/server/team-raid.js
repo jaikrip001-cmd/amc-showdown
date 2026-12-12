@@ -1,0 +1,234 @@
+'use strict';
+
+const assert = require('assert').strict;
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const { makeUser } = require('../users-utils');
+const TeamRaid = require('../../dist/server/team-raid');
+
+// 1x1 white PNG
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC', 'base64');
+
+function makeBank(problems) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'famat-'));
+	fs.mkdirSync(path.join(dir, 'images'));
+	for (const q of problems) fs.writeFileSync(path.join(dir, 'images', `${q.id}.png`), PNG);
+	fs.writeFileSync(path.join(dir, 'team.idx'), JSON.stringify({ problems }));
+	return dir;
+}
+
+const sleep = ms => new Promise(resolve => { setTimeout(resolve, ms); });
+
+describe('Team Raid', () => {
+	describe('free-response answers', () => {
+		const cases = [
+			['11', '11', true], ['11', ' 11. ', true], ['11', '12', false],
+			['1/30', '1/30', true], ['1/30', '0.033', false], ['1/30', '2/60', true],
+			['-3/4', '-0.75', true], ['-3/4', '−3/4', true],
+			['2sqrt3', '2√3', true], ['2sqrt3', 'sqrt(12)', true], ['2\\sqrt{3}', '2 sqrt 3', true],
+			['3pi', '3π', true], ['DNE|no solution', 'dne', true], ['DNE|no solution', 'No Solution', true],
+			['(2,3)', '(2, 3)', true], ['(2,3)', '(3,2)', false], ['1,000', '1000', true],
+			['5', '', false], ['2^10', '1024', true],
+		];
+		for (const [key, typed, ok] of cases) {
+			it(`${JSON.stringify(typed)} ${ok ? 'matches' : 'does not match'} ${JSON.stringify(key)}`, () => {
+				assert.equal(TeamRaid.isCorrectAnswer(key, typed), ok);
+			});
+		}
+	});
+
+	describe('timing and divisions', () => {
+		it('gives later questions and harder divisions more time', () => {
+			const a1 = TeamRaid.secondsFor({ division: 'Algebra I', num: 1, of: 15 });
+			const a15 = TeamRaid.secondsFor({ division: 'Algebra I', num: 15, of: 15 });
+			const c1 = TeamRaid.secondsFor({ division: 'Calculus', num: 1, of: 15 });
+			assert(a1 < a15);
+			assert(a1 < c1);
+		});
+	});
+
+	describe('battle', () => {
+		const party = 'Weavile||lifeorb||swordsdance,knockoff,iceshard,iciclecrash|Jolly|,252,,,4,252|||||';
+		const boss = 'Snorlax||leftovers||bodyslam,earthquake,curse,rest|Adamant|252,252,4,,,|||||100';
+		let users, room, battle, oldData;
+
+		beforeEach(() => {
+			oldData = Config.famatdata;
+			const parts = { A: '11', B: '1/30', C: '55', D: '11/5' };
+			Config.famatdata = makeBank([
+				{ id: 'famat-test-1', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', num: 1, of: 15, parts },
+				{ id: 'famat-test-2', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', num: 2, of: 15, parts },
+				{ id: 'famat-test-nod', division: 'Geometry', exam: 'Test Geometry Team', num: 3, of: 15, parts: { A: '1', B: '2', C: '3' } },
+				// no part answers: used whole
+				{ id: 'famat-test-w1', division: 'Calculus', exam: 'Test Calculus Team', num: 5, of: 15, ans: '7' },
+				{ id: 'famat-test-w2', division: 'Calculus', exam: 'Test Calculus Team', num: 6, of: 15, ans: '8' },
+				{ id: 'famat-test-w3', division: 'Calculus', exam: 'Test Calculus Team', num: 7, of: 15, ans: '9' },
+				// not usable: no answers at all
+				{ id: 'famat-test-bad', division: 'Statistics', exam: 'x', num: 4 },
+			]);
+			TeamRaid.reloadBank();
+			users = [1, 2, 3].map(n => makeUser(`Raider ${n}`));
+		});
+		afterEach(() => {
+			room?.destroy();
+			for (const user of users) {
+				user.disconnectAll();
+				user.destroy();
+			}
+			Config.famatdata = oldData;
+			TeamRaid.reloadBank();
+		});
+
+		function create(division) {
+			room = Rooms.createBattle({
+				format: TeamRaid.RANDOM_FORMAT_ID,
+				players: users.map(user => ({ user, team: party })),
+				raidBoss: { name: TeamRaid.BOSS_NAME, team: boss },
+				raidDivision: division,
+				challengeType: 'challenge',
+			});
+			battle = room.battle;
+		}
+		function log() {
+			return room.log.log.join('\n');
+		}
+
+		it('only lists questions with answers', () => {
+			assert.deepEqual(TeamRaid.divisions(), ['Algebra I', 'Calculus', 'Geometry']);
+			assert.equal(TeamRaid.questionCount('Algebra I'), 2);
+			assert.equal(TeamRaid.parseDivision('alg 1'), 'Algebra I');
+		});
+
+		it('creates a 3 vs. 1 battle where the boss moves by itself', async () => {
+			create('Algebra I');
+			assert(battle.raid);
+			assert.equal(battle.players.length, 4);
+			assert(battle.p4.isRaidBoss);
+			assert.equal(battle.p4.name, TeamRaid.BOSS_NAME);
+			await sleep(50);
+			assert.equal(battle.p4.request.isWait, true, 'the boss should have chosen already');
+			for (const p of [battle.p1, battle.p2, battle.p3]) assert.equal(p.request.isWait, false);
+			assert.equal(battle.joinGame(makeUser('Intruder'), 'p4'), false);
+		});
+
+		it('runs a round: parts A-C gate the moves, then Team Meteor sets the damage multiplier', async () => {
+			create('Algebra I');
+			await sleep(50);
+			for (const user of users) battle.choose(user, 'move 4');
+			const round = battle.raid.round;
+			assert(round);
+			assert.equal(round.kind, 'parts');
+			assert.equal(round.assign.size, 3);
+			assert.deepEqual([...round.assign.values()].map(a => a.label).sort((a, b) => a.localeCompare(b)), ['A', 'B', 'C']);
+			assert.equal(round.open.size, 3);
+			const key = { A: '11', B: '1/30', C: '55' };
+			const [u1, u2, u3] = users;
+			battle.answer(u1, key[round.assign.get('p1').label]); // right
+			battle.answer(u2, '999'); // wrong: random move, boss boost
+			battle.answer(u3, 'skip');
+			assert.equal(round.open.size, 0);
+			assert(round.meteor, 'Team Meteor should start');
+			assert.equal(battle.turn, 1, 'the turn waits for Team Meteor');
+			battle.answer(u1, '2.2');
+			battle.answer(u2, '11/5');
+			battle.answer(u3, '3');
+			await sleep(100);
+			assert(round.done);
+			assert.match(log(), /Team Meteor! 2 players got it right: the party deals 1\.5x damage/);
+			assert.match(log(), /Raider 2 got the answer wrong!.*Raid Boss's Snorlax gets \+1/);
+			assert.equal(battle.turn, 2);
+			const review = battle.raid.logs.get('p1');
+			assert.equal(review.length, 2);
+		});
+
+		it('skips Team Meteor for questions without a part D', async () => {
+			create('Geometry');
+			await sleep(50);
+			for (const user of users) battle.choose(user, 'move 4');
+			const round = battle.raid.round;
+			for (const [i, user] of users.entries()) battle.answer(user, String({ A: 1, B: 2, C: 3 }[round.assign.get(`p${i + 1}`).label]));
+			await sleep(100);
+			assert.equal(round.meteor, null);
+			assert(round.done);
+			assert.equal(battle.turn, 2);
+			assert.doesNotMatch(log(), /Team Meteor/);
+		});
+
+		it('rotates the parts each round', async () => {
+			create('Geometry');
+			await sleep(50);
+			for (const user of users) battle.choose(user, 'move 4');
+			const first = battle.raid.round.assign.get('p1').label;
+			for (const user of users) battle.answer(user, 'skip');
+			await sleep(100);
+			for (const user of users) battle.choose(user, 'move 4');
+			assert.notEqual(battle.raid.round.assign.get('p1').label, first);
+		});
+
+		it('gives each player a whole question when part answers are missing', async () => {
+			create('Calculus');
+			await sleep(50);
+			for (const user of users) battle.choose(user, 'move 4');
+			const round = battle.raid.round;
+			assert.equal(round.kind, 'whole');
+			const qs = [...round.assign.values()];
+			assert.equal(new Set(qs.map(a => a.q.id)).size, 3, 'everyone gets their own question');
+			assert(qs.every(a => a.label === ''));
+			for (const [i, user] of users.entries()) battle.answer(user, round.assign.get(`p${i + 1}`).q.ans);
+			await sleep(100);
+			assert(round.done);
+			assert.equal(round.meteor, null);
+			assert.equal(battle.turn, 2);
+			assert.equal(battle.raid.logs.get('p2')[0].outcome, 'correct');
+		});
+
+		it('fills the 4th slot with a random boss in challenge battles of the base format', async () => {
+			const team3 = [party, party.replace('Weavile', 'Garchomp'), party.replace('Weavile', 'Kingambit')].join(']');
+			room = Rooms.createBattle({
+				format: TeamRaid.FORMAT_ID,
+				players: users.slice(0, 2).map(user => ({ user, team: team3 })),
+				delayedStart: 'multi',
+				challengeType: 'challenge',
+			});
+			battle = room.battle;
+			assert(battle.raid);
+			assert(battle.p4.isRaidBoss);
+			assert.equal(battle.invitesFull(), false);
+			room.auth.set(users[2].id, Users.PLAYER_SYMBOL);
+			assert(battle.joinGame(users[2], 'p3', { team: team3 }));
+			assert(battle.started);
+			await sleep(100);
+			const request = JSON.parse(battle.p1.request.request);
+			assert.equal(request.side.pokemon.length, 3);
+		});
+
+		it('trims random teams to 3 Pokemon and makes status fail on the boss', async () => {
+			room = Rooms.createBattle({
+				format: TeamRaid.RANDOM_FORMAT_ID,
+				players: users.map(user => ({ user })),
+				raidBoss: { name: TeamRaid.BOSS_NAME, team: boss },
+				challengeType: 'challenge',
+			});
+			battle = room.battle;
+			await sleep(100);
+			assert.equal(JSON.parse(battle.p1.request.request).side.pokemon.length, 3);
+			void battle.stream.write(`>eval battle.sides[3].active[0].trySetStatus('brn', battle.sides[0].active[0])`);
+			await sleep(50);
+			assert.match(log(), /\|-message\|Status conditions and percentage-based moves don't work on the boss/);
+		});
+
+		it('does not gate switches', async () => {
+			create('Algebra I');
+			await sleep(50);
+			battle.choose(users[0], 'move 4');
+			const round = battle.raid.round;
+			assert.equal(round.open.size, 1);
+			// p2 and p3 have only one Pokemon, so "move" is all they can do; a held choice can't be undone
+			battle.answer(users[0], 'skip');
+			battle.undo(users[0], '');
+			assert.equal(battle.p1.request.isWait, true);
+		});
+	});
+});

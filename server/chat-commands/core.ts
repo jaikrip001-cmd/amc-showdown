@@ -1140,6 +1140,7 @@ export const commands: Chat.ChatCommands = {
 	},
 	answerhelp: [
 		`/answer [A-E] - Answer the quiz question blocking your move. /skip (or an empty /answer) gives up: random move, no penalty boost for the opponent.`,
+		`In a Team Raid, /answer [your answer] answers your FAMAT Team part (free response, e.g. /answer 3/4).`,
 	],
 	quizlevel(target, room, user) {
 		const level = QuizGate.parseLevel(target);

@@ -194,6 +194,10 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 			this.quizresult(message);
 			this.battle!.inputLog.push(`>quizresult ${message}`);
 			break;
+		case 'raidmult':
+			this.raidmult(message);
+			this.battle!.inputLog.push(`>raidmult ${message}`);
+			break;
 		case 'requestlog':
 			this.push(`requesteddata\n${this.battle!.inputLog.join('\n')}`);
 			break;
@@ -223,10 +227,11 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 	/**
 	 * Quiz Gate: `>quizresult p1 wrong atk` / `>quizresult p1 blank`
 	 * p1 is the player who answered. On "wrong", their opponent's active Pokemon gets +1 in the given stat.
+	 * An optional 4th word names the side that gets the boost (Team Raid: `>quizresult p2 wrong atk p4`).
 	 */
 	quizresult(message: string) {
 		const battle = this.battle!;
-		const [slot, outcome, stat] = message.trim().split(/\s+/);
+		const [slot, outcome, stat, foeSlot] = message.trim().split(/\s+/);
 		const sideIndex = parseInt(slot.slice(1)) - 1;
 		const side = battle.sides[sideIndex];
 		if (!side) return;
@@ -240,7 +245,8 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 			battle.add(`||<<< Error: Invalid quizresult stat "${stat}" (only atk, def, spa, spd)`);
 			return;
 		}
-		const foe = battle.sides[sideIndex % 2 === 0 ? 1 : 0];
+		const foe = foeSlot && /^p[1-4]$/.test(foeSlot) ?
+			battle.sides[parseInt(foeSlot.slice(1)) - 1] : battle.sides[sideIndex % 2 === 0 ? 1 : 0];
 		const target = foe?.active.find(p => p && !p.fainted);
 		if (!target) {
 			battle.add('-message', `${side.name} got the answer wrong! A random move was used.`);
@@ -248,6 +254,22 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 		}
 		battle.add('-message', `${side.name} got the answer wrong! A random move was used, and ${foe.name}'s ${target.name} gets +1 ${names[stat]}!`);
 		battle.boost({ [stat]: 1 } as SparseBoostsTable, target);
+	}
+	/**
+	 * Team Raid: `>raidmult 1.5 2` sets the party's damage multiplier against the boss for this turn
+	 * (the second number is how many players got the Team Meteor question right, for the message).
+	 */
+	raidmult(message: string) {
+		const battle = this.battle!;
+		const [multStr, rightStr] = message.trim().split(/\s+/);
+		const mult = parseFloat(multStr);
+		if (!(mult > 0 && mult <= 10)) return;
+		(battle as any).raidDamageMod = mult;
+		if (rightStr !== undefined && mult !== 1) {
+			battle.add('-message', `Team Meteor! ${rightStr} player${rightStr === '1' ? '' : 's'} got it right: the party deals ${mult}x damage to the boss this turn.`);
+		} else if (rightStr !== undefined) {
+			battle.add('-message', `Team Meteor missed: nobody got it right, so no damage bonus this turn.`);
+		}
 	}
 	editbattle(target: string) {
 		const battle = this.battle!;
