@@ -1145,17 +1145,48 @@ export const commands: Chat.ChatCommands = {
 	quizlevel(target, room, user) {
 		const level = QuizGate.parseLevel(target);
 		if (!level) {
-			return this.sendReply(`Your quiz difficulty is ${QuizGate.levelName(QuizGate.getLevel(user.id))}. Usage: /quizlevel 8, 10, 12, or mix`);
+			return this.sendReply(`Your quiz problems come from ${QuizGate.levelName(QuizGate.getLevel(user.id), user.id)}. Usage: /quizlevel 8, 10, 12, mix, or famat`);
 		}
 		let n = 0;
 		try {
-			n = QuizGate.questionCount(level);
+			n = QuizGate.questionCount(level, user.id);
 		} catch {}
 		QuizGate.setLevel(user.id, level);
-		this.sendReply(`Quiz difficulty set to ${QuizGate.levelName(level)}${n ? ` (${n} problems)` : ``}. It applies from your next question.`);
+		this.sendReply(`Quiz problems now come from ${QuizGate.levelName(level, user.id)}${n ? ` (${n} problems)` : ``}. It applies from your next question.` +
+			(level === 'famat' ? ` Narrow it with /famatdivision and /famattest.` : ``));
 	},
 	quizlevelhelp: [
-		`/quizlevel [8|10|12|mix] - Choose which AMC contest your battle questions come from. AMC 8 is the easiest, AMC 12 the hardest.`,
+		`/quizlevel [8|10|12|mix|famat] - Choose which contest your battle questions come from. AMC 8 is the easiest, AMC 12 the hardest. FAMAT uses Florida Mu Alpha Theta Individual tests; see /famatdivision and /famattest.`,
+	],
+	famatdiv: 'famatdivision',
+	famatdivision(target, room, user) {
+		const division = QuizGate.parseDivision(target);
+		if (division === null || !target.trim()) {
+			const have = QuizGate.famatDivisions();
+			return this.sendReply(`Your FAMAT division: ${QuizGate.getFamat(user.id).division || 'all'}. Usage: /famatdivision [${[...have, 'all'].join(' | ')}]`);
+		}
+		QuizGate.setFamat(user.id, { division });
+		QuizGate.setLevel(user.id, 'famat');
+		const n = QuizGate.questionCount('famat', user.id);
+		this.sendReply(`Quiz problems now come from ${QuizGate.levelName('famat', user.id)} (${n} problems).` +
+			(n ? `` : ` Nothing matches yet: try /famattest any.`));
+	},
+	famatdivisionhelp: [
+		`/famatdivision [Algebra I | Geometry | Algebra II | Theta | Precalculus | Calculus | Statistics | all] - Pick the FAMAT division your problems come from (switches you to FAMAT mode). Short forms like "alg 2" or "calc" work.`,
+	],
+	famattest(target, room, user) {
+		const test = QuizGate.parseTest(target);
+		if (test === null || !target.trim()) {
+			return this.sendReply(`Your FAMAT test type: ${QuizGate.getFamat(user.id).test || 'any'}. Usage: /famattest [${QuizGate.FAMAT_TESTS.join(' | ')} | regional | invitational | any]. Short forms like "feb reg" or "march inv" work.`);
+		}
+		QuizGate.setFamat(user.id, { test });
+		QuizGate.setLevel(user.id, 'famat');
+		const n = QuizGate.questionCount('famat', user.id);
+		this.sendReply(`Quiz problems now come from ${QuizGate.levelName('famat', user.id)} (${n} problems).` +
+			(n ? `` : ` Nothing matches yet: try another test type, or /famatdivision all.`));
+	},
+	famattesthelp: [
+		`/famattest [January Regional | February Regional | March Regional | January/February/March Invitational | State | National | regional | invitational | any] - Pick which FAMAT test type your problems come from (switches you to FAMAT mode).`,
 	],
 	quizreview(target, room, user) {
 		room = this.requireRoom();

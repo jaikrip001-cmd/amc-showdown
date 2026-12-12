@@ -14,6 +14,9 @@ import * as path from 'path';
  *   problems.idx  (JSON) {problems: [{ id, level, exam, year, num, ans, sol }]   ans = accepted letter(s), sol = AoPS solution link }]}
  *   images/<id>.png
  * Each player picks a difficulty with /quizlevel 8|10|12|mix, and gets a review (with solution links) after the battle.
+ *
+ * FAMAT mode (/quizlevel famat) uses FAMAT Individual test problems instead, from data/famat/ (same layout; entries
+ * also carry contest: 'famat', division, round, of). Players narrow it with /famatdivision and /famattest.
  */
 
 export const QUIZ_SECONDS = 45;
@@ -26,10 +29,13 @@ export const TIME_RANGES: Record<number, [number, number]> = {
 	10: [45, 120],
 	12: [60, 150],
 };
+/** FAMAT Individual: 30 questions in 60 minutes, later ones harder. Same idea, spread over the test's length. */
+export const FAMAT_TIME_RANGE: [number, number] = [45, 150];
 /** Seconds for this problem: scales with exam level and problem number, rounded to 5s. `scale` is a host multiplier. */
 export function secondsFor(q: QuizQuestion, scale = 1): number {
-	const [lo, hi] = TIME_RANGES[q.level] || [QUIZ_SECONDS, QUIZ_SECONDS];
-	const t = Math.min(Math.max((q.num - 1) / 24, 0), 1);
+	const famat = q.contest === 'famat';
+	const [lo, hi] = famat ? FAMAT_TIME_RANGE : TIME_RANGES[q.level] || [QUIZ_SECONDS, QUIZ_SECONDS];
+	const t = Math.min(Math.max((q.num - 1) / ((famat ? q.of || 30 : 25) - 1), 0), 1);
 	const secs = (lo + (hi - lo) * t) * (scale > 0 ? scale : 1);
 	return Math.max(10, Math.round(secs / 5) * 5);
 }
@@ -40,8 +46,8 @@ export const STAT_NAMES: Record<BoostStat, string> = {
 };
 export const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
-export type Level = '8' | '10' | '12' | 'mix';
-export const LEVELS: Level[] = ['8', '10', '12', 'mix'];
+export type Level = '8' | '10' | '12' | 'mix' | 'famat';
+export const LEVELS: Level[] = ['8', '10', '12', 'mix', 'famat'];
 
 export interface QuizQuestion {
 	id: string;
@@ -51,8 +57,15 @@ export interface QuizQuestion {
 	num: number;
 	/** accepted answer letter(s); almost always one, e.g. "C" (or "DE" when two were accepted) */
 	ans: string;
-	/** link to the worked solutions on the AoPS Wiki */
+	/** link to the worked solutions on the AoPS Wiki ('' when there is none, as for FAMAT) */
 	sol: string;
+	/** 'famat' for FAMAT problems; AMC problems leave it out */
+	contest?: 'amc' | 'famat';
+	/** FAMAT: division ("Algebra I" ... "Calculus"), test type ("February Regional"), host, questions on the test */
+	division?: string;
+	round?: string;
+	host?: string;
+	of?: number;
 }
 
 export interface PendingQuiz {
@@ -80,6 +93,7 @@ const prefs = new Map<string, Level>();
 
 export function parseLevel(text: string): Level | null {
 	const t = text.trim().toLowerCase().replace(/^amc\s*/, '');
+	if (t === 'famat' || t === 'mat' || t === 'mu alpha theta') return 'famat';
 	if (t === 'mix' || t === 'mixed' || t === 'all' || t === 'random') return 'mix';
 	return (t === '8' || t === '10' || t === '12') ? t : null;
 }
@@ -90,23 +104,118 @@ export function getLevel(userid: string): Level {
 export function setLevel(userid: string, level: Level) {
 	prefs.set(userid, level);
 }
-export function levelName(level: Level): string {
+export function levelName(level: Level, userid?: string): string {
+	if (level === 'famat') return `FAMAT (${famatFilterName(userid ? getFamat(userid) : defaultFamat())})`;
 	return level === 'mix' ? 'a mix of AMC 8, 10 and 12' : `AMC ${level}`;
+}
+function levelLabel(l: Level) {
+	return l === 'mix' ? 'Mix' : l === 'famat' ? 'FAMAT' : 'AMC ' + l;
+}
+
+// ---- FAMAT filters (per user, in memory): division and test type -------------------------------
+
+/** FAMAT divisions in order of difficulty, and the test types of the season. '' means any. */
+export const FAMAT_DIVISIONS = ['Algebra I', 'Geometry', 'Algebra II', 'Theta', 'Precalculus', 'Calculus', 'Statistics'];
+export const FAMAT_TESTS = [
+	'January Regional', 'February Regional', 'March Regional',
+	'January Invitational', 'February Invitational', 'March Invitational', 'April Invitational', 'November Invitational',
+	'State', 'National',
+];
+export interface FamatFilter { division: string; test: string }
+const famatPrefs = new Map<string, FamatFilter>();
+
+function squash(s: string) {
+	return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+/** "alg 2", "algebra ii", "Algebra2", "calc", "precalc", "geo", "stats", "all" -> canonical division ('' = any) */
+export function parseDivision(text: string): string | null {
+	const t = squash(text).replace(/two$|2$/, 'ii').replace(/one$|1$/, 'i');
+	if (!t || t === 'all' || t === 'any') return '';
+	const alias: Record<string, string> = {
+		algi: 'Algebra I', algebrai: 'Algebra I', algii: 'Algebra II', algebraii: 'Algebra II',
+		geo: 'Geometry', geom: 'Geometry', geometry: 'Geometry',
+		precalc: 'Precalculus', precalculus: 'Precalculus', pc: 'Precalculus',
+		calc: 'Calculus', calculus: 'Calculus', mu: 'Calculus', calculusmu: 'Calculus', calcab: 'Calculus', calcbc: 'Calculus',
+		stat: 'Statistics', stats: 'Statistics', statistics: 'Statistics', theta: 'Theta',
+	};
+	if (alias[t]) return alias[t];
+	for (const d of famatDivisions()) if (squash(d) === t) return d;
+	return null;
+}
+/** "feb reg", "february regional", "march inv", "state", "any" -> canonical test type ('' = any) */
+export function parseTest(text: string): string | null {
+	const t = text.trim().toLowerCase();
+	if (!t || t === 'all' || t === 'any') return '';
+	if (/^states?$/.test(t)) return 'State';
+	if (/^nat(ionals?)?$/.test(t)) return 'National';
+	const m = /^(jan|feb|mar|apr|nov)[a-z]*\.?\s*(reg|inv)[a-z]*\.?$/.exec(t.replace(/\s+/g, ' '));
+	if (m) {
+		const month = { jan: 'January', feb: 'February', mar: 'March', apr: 'April', nov: 'November' }[m[1]]!;
+		const name = `${month} ${m[2] === 'reg' ? 'Regional' : 'Invitational'}`;
+		return FAMAT_TESTS.includes(name) ? name : null;
+	}
+	if (/^reg(ionals?)?$/.test(t)) return 'Regional';
+	if (/^inv(itationals?)?$/.test(t)) return 'Invitational';
+	return null;
+}
+function defaultFamat(): FamatFilter {
+	const C = (globalThis as any).Config || {};
+	return { division: parseDivision(String(C.famatdivision ?? '')) ?? '', test: parseTest(String(C.famattest ?? '')) ?? '' };
+}
+export function getFamat(userid: string): FamatFilter {
+	return famatPrefs.get(userid) || defaultFamat();
+}
+export function setFamat(userid: string, change: Partial<FamatFilter>) {
+	famatPrefs.set(userid, { ...getFamat(userid), ...change });
+}
+export function famatFilterName(f: FamatFilter): string {
+	return `${f.division || 'all divisions'}, ${f.test ? (/^(Regional|Invitational)$/.test(f.test) ? `all ${f.test}s` : f.test) : 'any test'}`;
+}
+function matchesFamat(q: QuizQuestion, f: FamatFilter) {
+	if (q.contest !== 'famat') return false;
+	if (f.division && q.division !== f.division) return false;
+	if (f.test && q.round !== f.test && !(q.round || '').endsWith(' ' + f.test)) return false;
+	return true;
+}
+/** Divisions present in the data, in FAMAT order, then any others. */
+export function famatDivisions(): string[] {
+	const have = new Set(famatBank().map(q => q.division || ''));
+	return [...FAMAT_DIVISIONS.filter(d => have.has(d)), ...[...have].filter(d => d && !FAMAT_DIVISIONS.includes(d)).sort()];
+}
+export function famatTests(division = ''): string[] {
+	const have = new Set(famatBank().filter(q => !division || q.division === division).map(q => q.round || ''));
+	return FAMAT_TESTS.filter(t => have.has(t));
+}
+export function famatCount(f: FamatFilter): number {
+	return famatBank().filter(q => matchesFamat(q, f)).length;
 }
 
 // ---- question bank ----------------------------------------------------------
 
 let bank: QuizQuestion[] | null = null;
+let fbank: QuizQuestion[] | null = null;
 
-export function dataDir(): string {
-	const configured = (globalThis as any).Config?.quizdata;
+export function dataDir(contest: 'amc' | 'famat' = 'amc'): string {
+	const configured = (globalThis as any).Config?.[contest === 'famat' ? 'famatdata' : 'quizdata'];
 	if (configured) return configured;
-	// the server may run from dist/server or straight from source; find data/amc relative to either
-	for (const rel of ['../../data/amc', '../data/amc']) {
+	// the server may run from dist/server or straight from source; find data/<contest> relative to either
+	for (const rel of [`../../data/${contest}`, `../data/${contest}`]) {
 		const dir = path.resolve(__dirname, rel);
 		if (fs.existsSync(path.join(dir, 'problems.idx'))) return dir;
 	}
-	return path.resolve(__dirname, '../../data/amc');
+	return path.resolve(__dirname, `../../data/${contest}`);
+}
+
+/** FAMAT problems (empty if data/famat is missing). */
+export function famatBank(): QuizQuestion[] {
+	if (!fbank) {
+		try {
+			fbank = loadQuestions(dataDir('famat')).map(q => ({ ...q, contest: 'famat' as const }));
+		} catch {
+			fbank = [];
+		}
+	}
+	return fbank;
 }
 
 export function loadQuestions(dir = dataDir()): QuizQuestion[] {
@@ -115,17 +224,25 @@ export function loadQuestions(dir = dataDir()): QuizQuestion[] {
 		fs.existsSync(path.join(dir, 'images', `${q.id}.png`)));
 }
 
-export function questionCount(level: Level): number {
+export function questionCount(level: Level, userid?: string): number {
+	if (level === 'famat') return famatCount(userid ? getFamat(userid) : defaultFamat());
 	if (!bank) bank = loadQuestions();
 	return bank.filter(q => level === 'mix' || String(q.level) === level).length;
 }
 
 /** Random question at the player's level that they haven't seen this battle (resets once they've seen them all). */
 export function pickQuestion(userid: string, asked: Set<string>, rng: () => number = Math.random): QuizQuestion {
-	if (!bank) bank = loadQuestions();
 	const level = getLevel(userid);
-	const pool = bank.filter(q => level === 'mix' || String(q.level) === level);
-	if (!pool.length) throw new Error(`No questions for level ${level} in ${dataDir()}`);
+	let pool: QuizQuestion[];
+	if (level === 'famat') {
+		const f = getFamat(userid);
+		pool = famatBank().filter(q => matchesFamat(q, f));
+		if (!pool.length) throw new Error(`No FAMAT questions for ${famatFilterName(f)} in ${dataDir('famat')}`);
+	} else {
+		if (!bank) bank = loadQuestions();
+		pool = bank.filter(q => level === 'mix' || String(q.level) === level);
+		if (!pool.length) throw new Error(`No questions for level ${level} in ${dataDir()}`);
+	}
 	let fresh = pool.filter(q => !asked.has(q.id));
 	if (!fresh.length) {
 		asked.clear();
@@ -222,25 +339,39 @@ function esc(str: string) {
 }
 
 export function imageDataUri(q: QuizQuestion): string {
-	const buf = fs.readFileSync(path.join(dataDir(), 'images', `${q.id}.png`));
+	const buf = fs.readFileSync(path.join(dataDir(q.contest === 'famat' ? 'famat' : 'amc'), 'images', `${q.id}.png`));
 	return `data:image/png;base64,${buf.toString('base64')}`;
 }
 
 const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
 
-export function renderQuestion(q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10'): string {
+/** Two rows of buttons for FAMAT mode: division, then test type (only the ones the data has). */
+export function renderFamatButtons(f: FamatFilter): string {
+	const btn = (label: string, cmd: string, on: boolean) => on ? `<b>[${esc(label)}]</b>` :
+		`<button class="button" name="send" value="${esc(cmd)}">${esc(label)}</button>`;
+	const divs = [btn('All', '/famatdivision all', !f.division),
+		...famatDivisions().map(d => btn(d, `/famatdivision ${d}`, f.division === d))].join(' ');
+	const tests = [btn('Any', '/famattest any', !f.test),
+		...famatTests(f.division).map(t => btn(t.includes(' ') ? t.slice(0, 3) + ' ' + t.split(' ')[1].slice(0, 3) : t,
+			`/famattest ${t}`, f.test === t))].join(' ');
+	return `<div style="margin:4px 0"><small>Division: ${divs}</small></div><div style="margin:4px 0"><small>Test: ${tests}</small></div>`;
+}
+
+export function renderQuestion(q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10', famat?: FamatFilter): string {
 	const answerButtons = LETTERS.map(l =>
 		`<button class="button" name="send" value="/answer ${l} ${q.id}" style="min-width:36px"><b>${l}</b></button>`).join(' ');
 	const skip = `<button class="button" name="send" value="/answer skip ${q.id}">Skip</button>`;
 	const full = `<button class="button" name="joinRoom" value="view-amcquiz">&#128421; Fullscreen</button>`;
 	const levelButtons = LEVELS.map(l => l === level ?
-		`<b>[${l === 'mix' ? 'Mix' : 'AMC ' + l}]</b>` :
-		`<button class="button" name="send" value="/quizlevel ${l}">${l === 'mix' ? 'Mix' : 'AMC ' + l}</button>`).join(' ');
+		`<b>[${levelLabel(l)}]</b>` :
+		`<button class="button" name="send" value="/quizlevel ${l}">${levelLabel(l)}</button>`).join(' ');
+	const famatRows = level === 'famat' && famat ? renderFamatButtons(famat) : '';
+	const mode = level === 'famat' && famat ? `FAMAT: ${esc(famatFilterName(famat))}` : level === 'mix' ? 'mixed levels' : 'AMC ' + level;
 	return `<div class="infobox"><b>📐 Answer to move!</b> <small>${esc(q.exam)} #${q.num} &middot; ` +
-		`${level === 'mix' ? 'mixed levels' : 'AMC ' + level} &middot; ${seconds}s</small>` +
+		`${mode} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		`<div style="margin:4px 0">${answerButtons} &nbsp; ${skip} &nbsp; ${full}</div>` +
-		`<div style="margin:4px 0"><small>Next problems from: ${levelButtons}</small></div>` +
+		`<div style="margin:4px 0"><small>Next problems from: ${levelButtons}</small></div>${famatRows}` +
 		`<small>Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. ` +
 		`You can also type <code>/answer C</code>.</small></div>`;
 }
@@ -296,7 +427,7 @@ export function renderReview(log: QuizLogEntry[], maxImages = 6): string {
 		const icon = e.outcome === 'correct' ? '✅' : e.outcome === 'wrong' ? '❌' : '⏭️';
 		const you = e.picked || 'no answer';
 		let row = `<div style="margin-top:6px">${icon} <b>${i + 1}.</b> ${esc(e.q.exam)} #${e.q.num} &mdash; you: <b>${you}</b>, answer: <b>${esc(e.q.ans.split('').join(' or '))}</b> ` +
-			`&mdash; <a href="${esc(e.q.sol)}" target="_blank" rel="noopener">worked solutions</a>`;
+			(e.q.sol ? `&mdash; <a href="${esc(e.q.sol)}" target="_blank" rel="noopener">worked solutions</a>` : ``);
 		if (e.outcome !== 'correct' && images < maxImages) {
 			images++;
 			row += `<div><img src="${imageDataUri(e.q)}" style="${IMG_STYLE};max-width:90%"></div>`;
@@ -304,5 +435,5 @@ export function renderReview(log: QuizLogEntry[], maxImages = 6): string {
 		return row + `</div>`;
 	});
 	return `<div class="infobox"><b>📚 Quiz review: ${right}/${log.length} correct</b>` +
-		`<div><small>Problems you missed are shown below; every entry links to the AoPS solutions.</small></div>${rows.join('')}</div>`;
+		`<div><small>Problems you missed are shown below; AMC entries link to the AoPS solutions.</small></div>${rows.join('')}</div>`;
 }

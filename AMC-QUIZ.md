@@ -72,6 +72,25 @@ Gerard Romo Garrido, CC BY-NC 4.0):
 Or copy an existing `data/amc/` folder from another install. Results: about 3,100 problems (AMC 8 1985-2026, AMC 10
 2000-2025 with some gaps, AMC 12 2008-2025).
 
+## FAMAT mode
+`/quizlevel famat` swaps the AMC problems for FAMAT (Florida Mu Alpha Theta) **Individual** test problems: 30-question,
+A-E (E = NOTA) tests from the January/February/March Regionals, the Invitationals, State and Nationals.
+- `/famatdivision Algebra I | Geometry | Algebra II | Theta | Precalculus | Calculus | Statistics | all` (short forms: `alg 2`, `calc`, `geo`)
+- `/famattest February Regional | March Invitational | State | regional | invitational | any` (short forms: `feb reg`, `mar inv`)
+Both switch you into FAMAT mode, and the problem card shows buttons for them. Timer: 45s for #1 rising to 150s for #30.
+Server defaults (config/config.js, optional): `exports.quizlevel = 'famat'`, `exports.famatdivision = 'Algebra II'`,
+`exports.famattest = 'February Regional'`, `exports.famatdata = '/other/folder'` (default `data/famat/`).
+
+The FAMAT data is not committed either. Build it from the merged FAMAT PDFs (each `X.pdf` with its `X.map.csv`):
+
+    pip install -r tools/famat-importer/requirements.txt          # plus the tesseract program, for scanned tests
+    FAMAT_DIR=/folder/FAMAT_Merged python3 tools/famat-importer/build_famat.py famat-out
+    python3 tools/amc-importer/merge.py famat-out
+    mkdir -p data/famat && cp famat-out/problems.idx data/famat/ && cp -r famat-out/images data/famat/
+
+PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\build_famat.py famat-out` (and
+`$env:FAMAT_OCR='0'` to skip scanned tests if tesseract is not installed). How it works: `tools/famat-importer/README.md`.
+
 ## What the mod changes
 - `server/quiz-gate.ts` (new): problem bank, levels, picking, answer parsing, random-legal-move builder, rendering
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
@@ -80,6 +99,7 @@ Or copy an existing `data/amc/` folder from another install. Results: about 3,10
 - `server/team-raid.ts` (new), `server/chat-plugins/team-raid.ts` (new), the two Team Raid formats in
   `config/formats.ts`, `>raidmult` in `sim/battle-stream.ts`, and raid hooks in `server/room-battle.ts`
 - `tools/amc-importer/`: scripts that crop the PDFs into problem images and parse the answer keys
+- `tools/famat-importer/`: the same for FAMAT Individual tests (text PDFs, and scans through Tesseract OCR)
 
 ## License and credits
 Showdown's code is MIT-licensed (see LICENSE). Keep this project **non-commercial**: the AMC problems belong to the

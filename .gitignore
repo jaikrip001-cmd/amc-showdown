@@ -76,5 +76,7 @@ pip-log.txt
 
 # AMC quiz mod: problem data and release files are not committed (see AMC-QUIZ.md)
 /data/amc/
+/data/famat/
+/famat-data.zip
 /amc-data.zip
 /*.patch
