@@ -345,33 +345,45 @@ export function imageDataUri(q: QuizQuestion): string {
 
 const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
 
-/** Two rows of buttons for FAMAT mode: division, then test type (only the ones the data has). */
-export function renderFamatButtons(f: FamatFilter): string {
-	const btn = (label: string, cmd: string, on: boolean) => on ? `<b>[${esc(label)}]</b>` :
-		`<button class="button" name="send" value="${esc(cmd)}">${esc(label)}</button>`;
-	const divs = [btn('All', '/famatdivision all', !f.division),
-		...famatDivisions().map(d => btn(d, `/famatdivision ${d}`, f.division === d))].join(' ');
-	const tests = [btn('Any', '/famattest any', !f.test),
-		...famatTests(f.division).map(t => btn(t.includes(' ') ? t.slice(0, 3) + ' ' + t.split(' ')[1].slice(0, 3) : t,
-			`/famattest ${t}`, f.test === t))].join(' ');
-	return `<div style="margin:4px 0"><small>Division: ${divs}</small></div><div style="margin:4px 0"><small>Test: ${tests}</small></div>`;
+/**
+ * A dropdown menu plus a Go button that sends `cmd` with the picked value (chat HTML has no onchange).
+ * With a roomid, the command goes through /msgroom so its reply shows up in that room (the battle).
+ */
+function dropdown(label: string, field: string, cmd: string, options: [value: string, text: string][], current: string,
+	roomid = '') {
+	if (roomid) cmd = `/msgroom ${roomid},${cmd}`;
+	const opts = options.map(([v, t]) =>
+		`<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(t)}</option>`).join('');
+	return `<form data-submitsend="${esc(cmd)} {${field}}" style="display:inline-block;margin:2px 8px 2px 0">` +
+		`<small>${esc(label)}:</small> <select name="${field}">${opts}</select> ` +
+		`<button class="button" type="submit">Go</button></form>`;
 }
 
-export function renderQuestion(q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10', famat?: FamatFilter): string {
+/** Dropdown menus for FAMAT mode: division, then test type (only the ones the data has). */
+export function renderFamatMenus(f: FamatFilter, roomid = ''): string {
+	const division = dropdown('Division', 'famatdiv', '/famatdivision',
+		[['all', 'All divisions'], ...famatDivisions().map(d => [d, d] as [string, string])], f.division || 'all', roomid);
+	const test = dropdown('Test', 'famattest', '/famattest',
+		[['any', 'Any test'], ...famatTests(f.division).map(t => [t, t] as [string, string])], f.test || 'any', roomid);
+	return `<div style="margin:4px 0">${division}${test}</div>`;
+}
+
+export function renderQuestion(
+	q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10', famat?: FamatFilter, roomid = ''
+): string {
 	const answerButtons = LETTERS.map(l =>
 		`<button class="button" name="send" value="/answer ${l} ${q.id}" style="min-width:36px"><b>${l}</b></button>`).join(' ');
 	const skip = `<button class="button" name="send" value="/answer skip ${q.id}">Skip</button>`;
 	const full = `<button class="button" name="joinRoom" value="view-amcquiz">&#128421; Fullscreen</button>`;
-	const levelButtons = LEVELS.map(l => l === level ?
-		`<b>[${levelLabel(l)}]</b>` :
-		`<button class="button" name="send" value="/quizlevel ${l}">${levelLabel(l)}</button>`).join(' ');
-	const famatRows = level === 'famat' && famat ? renderFamatButtons(famat) : '';
+	const levelMenu = dropdown('Next problems from', 'quizlevel', '/quizlevel',
+		LEVELS.map(l => [l, levelLabel(l)] as [string, string]), level, roomid);
+	const famatRows = level === 'famat' && famat ? renderFamatMenus(famat, roomid) : '';
 	const mode = level === 'famat' && famat ? `FAMAT: ${esc(famatFilterName(famat))}` : level === 'mix' ? 'mixed levels' : 'AMC ' + level;
 	return `<div class="infobox"><b>📐 Answer to move!</b> <small>${esc(q.exam)} #${q.num} &middot; ` +
 		`${mode} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		`<div style="margin:4px 0">${answerButtons} &nbsp; ${skip} &nbsp; ${full}</div>` +
-		`<div style="margin:4px 0"><small>Next problems from: ${levelButtons}</small></div>${famatRows}` +
+		`<div style="margin:4px 0">${levelMenu}</div>${famatRows}` +
 		`<small>Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. ` +
 		`You can also type <code>/answer C</code>.</small></div>`;
 }

@@ -12,7 +12,7 @@ real AMC 8 / 10 / 12 problem (shown as an image). Players use the normal Showdow
 Switching Pokémon is never gated. Re-picking a move while a problem is open keeps the same problem.
 
 ## Commands
-Every problem card has clickable buttons for these (A-E, Skip, and AMC 8 / 10 / 12 / Mix); typing works too.
+Every problem card has clickable buttons for these (A-E and Skip, plus a dropdown for AMC 8 / 10 / 12 / Mix / FAMAT); typing works too.
 - `/answer A-E`, `/skip`
 - `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest)
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
@@ -77,7 +77,7 @@ Or copy an existing `data/amc/` folder from another install. Results: about 3,10
 A-E (E = NOTA) tests from the January/February/March Regionals, the Invitationals, State and Nationals.
 - `/famatdivision Algebra I | Geometry | Algebra II | Theta | Precalculus | Calculus | Statistics | all` (short forms: `alg 2`, `calc`, `geo`)
 - `/famattest February Regional | March Invitational | State | regional | invitational | any` (short forms: `feb reg`, `mar inv`)
-Both switch you into FAMAT mode, and the problem card shows buttons for them. Timer: 45s for #1 rising to 150s for #30.
+Both switch you into FAMAT mode, and the problem card shows dropdown menus for them. Timer: 45s for #1 rising to 150s for #30.
 Server defaults (config/config.js, optional): `exports.quizlevel = 'famat'`, `exports.famatdivision = 'Algebra II'`,
 `exports.famattest = 'February Regional'`, `exports.famatdata = '/other/folder'` (default `data/famat/`).
 
