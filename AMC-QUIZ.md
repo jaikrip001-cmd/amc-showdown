@@ -25,7 +25,8 @@ set at level 100: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Po
 Moves) or Eternamax Eternatus. The boss has 5x HP and +1 in every stat, attacks back, and gets a +1 boost whenever a
 player answers wrong. Status conditions (and confusion, Taunt, Encore, etc.) and percentage-based moves (Super Fang,
 Ruination, Nature's Madness, Endeavor, Pain Split, Final Gambit) don't work on it. The party's attacks always go to
-the boss, never to a teammate. The party wins by knocking the boss out.
+the boss, never to a teammate, and support moves (Helping Hand, Coaching, Heal Pulse, etc.) only work on teammates,
+never on the boss. The party wins by knocking the boss out.
 
 Each turn is a round built from one FAMAT Team question:
 - Each player who picks a move answers their own lettered part (A, B or C; the letters rotate every round) by typing
