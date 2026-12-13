@@ -6,7 +6,9 @@ Only Individual tests are used: <Division>_Individual_Test.pdf with <Division>_I
 <Division>_Individual_Combined.pdf (test and solutions in one file). Tests and their keys are paired by the T#### id.
 
 Usage:  FAMAT_DIR=/path/to/FAMAT_Merged python3 build_famat.py OUTDIR [Division,Division...]
-Then:   mkdir -p data/famat && cp OUTDIR/problems.idx data/famat/ && cp -r OUTDIR/images data/famat/
+Then:   mkdir -p data/famat && cp OUTDIR/problems.idx data/famat/ && cp -r OUTDIR/images OUTDIR/solutions data/famat/
+Worked solutions, where the test has a readable "Solutions" document, go to OUTDIR/solutions/<id>.png (FAMAT_SOLUTIONS=0
+skips them; build_solutions.py adds them to an existing dataset).
 Needs:  pip install pymupdf pillow, and the tesseract binary for scanned pages (set FAMAT_OCR=0 to skip scans).
 """
 import csv, glob, json, os, re, sys
@@ -18,11 +20,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from crop import crop_test, CHOICE_E, EMPTY_CHOICES
 from keys import read_key, reading_order, merge_keys
 from lines import page_lines
+from solutions import crop_solutions
 
 SRC = os.environ.get('FAMAT_DIR', '.')
 OCR = os.environ.get('FAMAT_OCR', '1') != '0'
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'famat-out'
 ONLY = set(sys.argv[2].split(',')) if len(sys.argv) > 2 else None
+SOLS = os.environ.get('FAMAT_SOLUTIONS', '1') != '0'
 MAX_H = 1500          # px at 150 dpi: a taller crop almost certainly swallowed more than one problem
 
 TITLE = re.compile(r'^(T\d+) (D\d+) (\d{4}) (.+?) - (.+?) - (.+) - (Test|Condensed Test|Solutions|Answers|Combined Test\+Solutions)\.pdf$')
@@ -69,6 +73,34 @@ def key_lines(file, p0, p1):
     return reading_order(pages, doc[0].rect.width)
 
 
+def solution_images(t, sols, key, n):
+    """Worked-solution crops for test t ({num: image}) and a log note. Tries the combined file itself, then each
+    Solutions document (an Answers document is only a key)."""
+    notes = []
+    srcs = [(t, True)] if t['kind'].startswith('Combined') else []
+    srcs += [(s, False) for s in sols if s['kind'] == 'Solutions']
+    for s, combined in srcs:
+        try:
+            doc = pymupdf.open(os.path.join(SRC, s['file'] + '.pdf'))
+            ims, note = crop_solutions(doc, s['p0'], s['p1'], key, n, doc_key=s['file'], ocr=OCR, combined=combined)
+        except Exception as e:
+            ims, note = {}, f'failed: {e!r}'
+        if ims: return ims, note
+        notes.append(note)
+    return {}, '; '.join(notes) or 'no Solutions document'
+
+
+def save_solutions(t, sols, key, n, pids):
+    """pids: {num: problem id} of the problems kept. Writes OUT/solutions/<id>.png; returns (count, log note)."""
+    ims, note = solution_images(t, sols, key, n)
+    os.makedirs(os.path.join(OUT, 'solutions'), exist_ok=True)
+    c = 0
+    for num, pid in pids.items():
+        if num in ims:
+            save_png(ims[num], os.path.join(OUT, 'solutions', pid + '.png')); c += 1
+    return c, note
+
+
 def do_test(job):
     """job: (division, test entry, [solution entries]) -> (problems, log lines)"""
     div, t, sols = job
@@ -113,7 +145,11 @@ def do_test(job):
         out.append({'id': pid, 'contest': 'famat', 'level': 0, 'division': div, 'round': t['round'], 'host': t['host'],
                     'exam': name, 'year': t['year'], 'num': num, 'of': n, 'ans': ans, 'sol': '',
                     'scan': bool(info['scanned'])})
-    log.append(f'{t["tid"]} {name}: {len(out)}/{n} kept ({"scan" if info["scanned"] else "text"}, key {len(key)})')
+    sol_note = ''
+    if SOLS and out:
+        c, note = save_solutions(t, sols, key, n, {p['num']: p['id'] for p in out})
+        sol_note = f', solutions {c} ({note})'
+    log.append(f'{t["tid"]} {name}: {len(out)}/{n} kept ({"scan" if info["scanned"] else "text"}, key {len(key)}){sol_note}')
     return out, log
 
 

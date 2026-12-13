@@ -12,7 +12,7 @@ real AMC 8 / 10 / 12 problem (shown as an image). Players use the normal Showdow
 Switching Pokémon is never gated. Re-picking a move while a problem is open keeps the same problem.
 
 ## Commands
-Every problem card has clickable buttons for these (A-E, Skip, and AMC 8 / 10 / 12 / Mix); typing works too.
+Every problem card has clickable buttons for these (A-E and Skip, plus a dropdown for AMC 8 / 10 / 12 / Mix / FAMAT); typing works too.
 - `/answer A-E`, `/skip`
 - `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest)
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
@@ -25,7 +25,9 @@ set at level 100: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Po
 Moves) or Eternamax Eternatus. The boss has 5x HP and +1 in every stat, attacks back, and gets a +1 boost whenever a
 player answers wrong. Status conditions (and confusion, Taunt, Encore, etc.) and percentage-based moves (Super Fang,
 Ruination, Nature's Madness, Endeavor, Pain Split, Final Gambit) don't work on it. The party's attacks always go to
-the boss, never to a teammate. The party wins by knocking the boss out.
+the boss, never to a teammate, and support moves (Helping Hand, Coaching, Heal Pulse, etc.) only work on teammates,
+never on the boss. Moves for your side or your allies (Reflect, Light Screen, Tailwind, Life Dew, Howl, Heal Bell,
+etc.) cover the whole party. The party wins by knocking the boss out.
 
 Each turn is a round built from one FAMAT Team question:
 - Each player who picks a move answers their own lettered part (A, B or C; the letters rotate every round) by typing
@@ -77,7 +79,9 @@ Or copy an existing `data/amc/` folder from another install. Results: about 3,10
 A-E (E = NOTA) tests from the January/February/March Regionals, the Invitationals, State and Nationals.
 - `/famatdivision Algebra I | Geometry | Algebra II | Theta | Precalculus | Calculus | Statistics | all` (short forms: `alg 2`, `calc`, `geo`)
 - `/famattest February Regional | March Invitational | State | regional | invitational | any` (short forms: `feb reg`, `mar inv`)
-Both switch you into FAMAT mode, and the problem card shows buttons for them. Timer: 45s for #1 rising to 150s for #30.
+Both switch you into FAMAT mode, and the problem card shows dropdown menus for them. Timer: 45s for #1 rising to 150s for #30.
+After the battle, the review shows the worked solution under each FAMAT problem you missed (where the test has one),
+and a **Solution** button for the rest: `/quizsolution <problem id>` works for any problem you've already answered.
 Server defaults (config/config.js, optional): `exports.quizlevel = 'famat'`, `exports.famatdivision = 'Algebra II'`,
 `exports.famattest = 'February Regional'`, `exports.famatdata = '/other/folder'` (default `data/famat/`).
 
@@ -86,7 +90,10 @@ The FAMAT data is not committed either. Build it from the merged FAMAT PDFs (eac
     pip install -r tools/famat-importer/requirements.txt          # plus the tesseract program, for scanned tests
     FAMAT_DIR=/folder/FAMAT_Merged python3 tools/famat-importer/build_famat.py famat-out
     python3 tools/amc-importer/merge.py famat-out
-    mkdir -p data/famat && cp famat-out/problems.idx data/famat/ && cp -r famat-out/images data/famat/
+    mkdir -p data/famat && cp famat-out/problems.idx data/famat/ && cp -r famat-out/images famat-out/solutions data/famat/
+
+Already have `data/famat/` and only want the solutions: `FAMAT_DIR=... python3 tools/famat-importer/build_solutions.py
+sol-out data/famat/problems.idx`, then `cp -r sol-out/solutions data/famat/`.
 
 PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\build_famat.py famat-out` (and
 `$env:FAMAT_OCR='0'` to skip scanned tests if tesseract is not installed). How it works: `tools/famat-importer/README.md`.

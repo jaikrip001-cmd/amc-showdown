@@ -7,6 +7,7 @@ const path = require('path');
 
 const { makeUser } = require('../users-utils');
 const TeamRaid = require('../../dist/server/team-raid');
+const common = require('../common');
 
 // 1x1 white PNG
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC', 'base64');
@@ -46,6 +47,89 @@ describe('Team Raid', () => {
 			const c1 = TeamRaid.secondsFor({ division: 'Calculus', num: 1, of: 15 });
 			assert(a1 < a15);
 			assert(a1 < c1);
+		});
+	});
+
+	describe('support moves', () => {
+		// p1 sees p2 at 1, p4 (the boss) at 2 and p3 at -2
+		function raid() {
+			const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
+				[{ species: 'Wynaut', moves: ['helpinghand', 'healpulse'] }],
+				[{ species: 'Magikarp', moves: ['tackle'] }],
+				[{ species: 'Magikarp', moves: ['tackle'] }],
+				[{ species: 'Snorlax', moves: ['sleeptalk', 'helpinghand'] }],
+			]);
+			assert.equal(battle.p1.active[0].getLocOf(battle.p4.active[0]), 2);
+			return battle;
+		}
+
+		it('lets Helping Hand boost the teammate it was aimed at', () => {
+			const battle = raid();
+			battle.makeChoices('move helpinghand -2', 'move tackle', 'move tackle', 'move sleeptalk');
+			assert(battle.log.some(line => line.startsWith('|-singleturn|p3b: Magikarp|Helping Hand')));
+		});
+
+		it('sends Helping Hand aimed at the boss to a teammate instead', () => {
+			const battle = raid();
+			battle.makeChoices('move helpinghand 2', 'move tackle', 'move tackle', 'move sleeptalk');
+			assert(!battle.log.some(line => /\|-singleturn\|p4/.test(line)));
+			assert(battle.log.some(line => /^\|-singleturn\|p[23][ab]: Magikarp\|Helping Hand/.test(line)));
+		});
+
+		it('never heals the boss with Heal Pulse', () => {
+			const battle = raid();
+			const boss = battle.p4.active[0];
+			boss.hp = 100;
+			battle.makeChoices('move healpulse 2', 'move tackle', 'move tackle', 'move sleeptalk');
+			assert(!battle.log.some(line => line.startsWith('|-heal|p4')));
+			assert(battle.log.some(line => /^\|move\|p1a: Wynaut\|Heal Pulse\|p[23][ab]: Magikarp/.test(line)));
+		});
+
+		it('makes the boss fail support moves on the party', () => {
+			const battle = raid();
+			battle.makeChoices('move healpulse -2', 'move tackle', 'move tackle', 'move helpinghand 1');
+			assert(!battle.log.some(line => /\|-singleturn\|p[123]/.test(line)));
+			assert(battle.log.some(line => line.startsWith('|-fail|p4b: Snorlax')));
+		});
+	});
+
+	describe('party-wide moves', () => {
+		function raid(moves) {
+			return common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
+				[{ species: 'Wynaut', moves }],
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Snorlax', moves: ['sleeptalk'] }],
+			]);
+		}
+
+		it('puts Reflect and Tailwind up for the whole party, not the boss', () => {
+			for (const move of ['reflect', 'tailwind']) {
+				const battle = raid([move]);
+				battle.makeChoices('move 1', 'move splash', 'move splash', 'move sleeptalk');
+				for (const side of [battle.p1, battle.p2, battle.p3]) assert(side.sideConditions[move], `${move} on ${side.id}`);
+				assert(!battle.p4.sideConditions[move]);
+			}
+		});
+
+		it('heals and boosts every teammate with Life Dew and Howl', () => {
+			let battle = raid(['lifedew']);
+			const hurt = battle.p2.active[0];
+			hurt.hp = 10;
+			battle.makeChoices('move 1', 'move splash', 'move splash', 'move sleeptalk');
+			assert(hurt.hp > 10);
+
+			battle = raid(['howl']);
+			battle.makeChoices('move 1', 'move splash', 'move splash', 'move sleeptalk');
+			for (const side of [battle.p1, battle.p2, battle.p3]) assert.equal(side.active[0].boosts.atk, 1);
+			assert.equal(battle.p4.active[0].boosts.atk, 1); // only the raid's starting +1
+		});
+
+		it('cures the whole party with Heal Bell', () => {
+			const battle = raid(['healbell']);
+			battle.p3.active[0].setStatus('brn');
+			battle.makeChoices('move 1', 'move splash', 'move splash', 'move sleeptalk');
+			assert.equal(battle.p3.active[0].status, '');
 		});
 	});
 

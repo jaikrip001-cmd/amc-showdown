@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.2.1--beta (Famat)** (see [Updates](#updates))
+**Current version: 1.2.2** (see [Updates](#updates))
 
 ## Play it
 
@@ -30,7 +30,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 ## Features
 - **Real contest problems**: about 3,100 from AMC 8 (1985-2026), AMC 10 (2000-2025, with gaps) and AMC 12 (2008-2025),
   shown as images so the math and diagrams look exactly as published.
-- **Click to answer**: each problem card has A-E buttons, a Skip button and difficulty buttons (typing `/answer C` still works). Once answered, the card collapses into a one-line result.
+- **Click to answer**: each problem card has A-E buttons, a Skip button and a difficulty dropdown (typing `/answer C` still works). Once answered, the card collapses into a one-line result.
 - **Scaled timer with a live countdown**: more time for later, harder problems, and a bar that goes green, yellow, then red.
 - **Fullscreen questions**: a **Fullscreen** button on each card opens a wide tab with a much bigger problem and large answer buttons.
 - **Pick your difficulty**: `/quizlevel 8|10|12|mix`, per player, so a friend on AMC 8 can battle you on AMC 12.
@@ -106,6 +106,17 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.2.2: Dropdown menus
+- **Dropdown pickers**: the problem card now picks the level (AMC 8 / 10 / 12 / Mix / FAMAT), the FAMAT division and
+  the FAMAT test from dropdown menus with a **Go** button, instead of long rows of buttons. The test menu only lists the
+  tests your division has.
+- **Typed commands still work**: `/quizlevel`, `/famatdivision` and `/famattest` are unchanged, and the reply now shows
+  up in the battle chat.
+- **FAMAT solutions at the end of the battle**: the end-of-battle review now shows the worked solution under every
+  FAMAT problem you missed, and the others get a **Solution** button (`/quizsolution`, only for problems you've already
+  answered). The solutions are cropped from the FAMAT solution PDFs: about 13,700 problems from roughly 500 tests have
+  one. Tests whose key is just a letter grid, or a handwritten scan OCR can't read, still show only the answer.
 
 ### 1.2.1--beta (Famat): FAMAT mode
 - **FAMAT Individual problems**: `/quizlevel famat` replaces the AMC problems with FAMAT (Florida Mu Alpha Theta)

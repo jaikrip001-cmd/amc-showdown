@@ -20,12 +20,22 @@ The column value will be ignored for repeat sections.
 /**
  * Team Raid (see server/team-raid.ts): p1-p3 are the raid party, p4 is the boss bot.
  * Shared by the base and random formats.
- * Status conditions and percentage-based moves don't work on the boss, and the party can't hit each other.
+ * Status conditions and percentage-based moves don't work on the boss, the party can't hit each other,
+ * support moves like Helping Hand only work on teammates, and side moves like Reflect cover the whole party.
  */
 const RAID_PERCENT_MOVES = [
 	'superfang', 'ruination', 'naturesmadness', 'guardianofalola', 'endeavor', 'painsplit', 'finalgambit',
 	'fissure', 'sheercold', 'guillotine', 'horndrill',
 ];
+/**
+ * Support moves that help one Pokemon. In a raid the party can only use them on each other, never on the boss.
+ * Every adjacentAlly/adjacentAllyOrSelf move (Helping Hand, Coaching, Aromatic Mist, Acupressure, ...) counts,
+ * plus these single-target helpers that would otherwise be redirected into the boss.
+ */
+const RAID_SUPPORT_MOVES = ['healpulse', 'floralhealing', 'decorate', 'instruct', 'afteryou'];
+function isRaidSupportMove(move: { id: string, target: string }) {
+	return ['adjacentAlly', 'adjacentAllyOrSelf'].includes(move.target) || RAID_SUPPORT_MOVES.includes(move.id);
+}
 const RAID_PARTY_TEAM_SIZE = 3;
 const RAID_BOSS_HP_MULT = 5;
 const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
@@ -66,7 +76,19 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 	onRedirectTargetPriority: 99,
 	onRedirectTarget(target, source, source2, move) {
 		const boss = this.sides[3]!;
-		if (!source || source.side === boss || target?.side === boss) return;
+		if (!source || source.side === boss) return;
+		if (isRaidSupportMove(move)) {
+			// support moves go to a teammate: the one picked if it's still up, otherwise a random one
+			if (target && target.side !== boss && !target.fainted && (target !== source || move.target === 'adjacentAllyOrSelf')) {
+				return;
+			}
+			const teammates = this.sides.slice(0, 3).map(side => side.active[0])
+				.filter(mon => mon && mon !== source && !mon.fainted);
+			if (teammates.length) return this.sample(teammates);
+			if (move.target === 'adjacentAllyOrSelf') return source;
+			return;
+		}
+		if (target?.side === boss) return;
 		if (!['normal', 'any', 'adjacentFoe', 'randomNormal'].includes(move.target)) return;
 		const bossMon = boss.active[0];
 		if (bossMon && !bossMon.fainted) return bossMon;
@@ -80,9 +102,34 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 			this.hint(`Percentage-based moves don't work on the raid boss.`);
 			return null;
 		}
+		// support moves only help your own team: the party can't boost the boss, and the boss can't boost the party
+		if (isRaidSupportMove(move) && (source.side === boss) !== (target.side === boss)) {
+			this.add('-fail', source);
+			this.hint(`In a raid, support moves like ${move.name} only work on teammates.`);
+			return null;
+		}
 		// spread moves from the party skip their teammates
 		if (source.side !== boss && target.side !== boss && ['allAdjacent', 'allAdjacentFoes'].includes(move.target)) {
 			return null;
+		}
+	},
+	// Each player is their own side, so moves that cover "your side" or "your allies" would only cover the user.
+	// In a raid they cover the whole party: Reflect, Tailwind, Life Dew, Heal Bell and the like.
+	onAfterMove(source, target, move) {
+		const boss = this.sides[3]!;
+		if (!source || source.side === boss) return;
+		const otherSides = this.sides.slice(0, 3).filter(side => side !== source.side);
+		if (move.target === 'allySide') {
+			if (move.sideCondition) {
+				// only if it worked for the user (Mat Block after turn 1, Quick Guard twice in a row, etc. don't)
+				if (!source.side.sideConditions[move.sideCondition]) return;
+				for (const side of otherSides) side.addSideCondition(move.sideCondition, source, move);
+			} else if (move.onHitSide) {
+				for (const side of otherSides) move.onHitSide.call(this, side, source, move);
+			}
+		} else if (move.target === 'allies' || move.target === 'allyTeam') {
+			const teammates = otherSides.map(side => side.active[0]).filter(mon => mon && !mon.fainted);
+			if (teammates.length) this.actions.moveHit(teammates, source, move);
 		}
 	},
 	onSetStatus(status, target, source, effect) {
