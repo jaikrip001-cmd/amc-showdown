@@ -93,6 +93,46 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('party-wide moves', () => {
+		function raid(moves) {
+			return common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
+				[{ species: 'Wynaut', moves }],
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Snorlax', moves: ['sleeptalk'] }],
+			]);
+		}
+
+		it('puts Reflect and Tailwind up for the whole party, not the boss', () => {
+			for (const move of ['reflect', 'tailwind']) {
+				const battle = raid([move]);
+				battle.makeChoices('move 1', 'move splash', 'move splash', 'move sleeptalk');
+				for (const side of [battle.p1, battle.p2, battle.p3]) assert(side.sideConditions[move], `${move} on ${side.id}`);
+				assert(!battle.p4.sideConditions[move]);
+			}
+		});
+
+		it('heals and boosts every teammate with Life Dew and Howl', () => {
+			let battle = raid(['lifedew']);
+			const hurt = battle.p2.active[0];
+			hurt.hp = 10;
+			battle.makeChoices('move 1', 'move splash', 'move splash', 'move sleeptalk');
+			assert(hurt.hp > 10);
+
+			battle = raid(['howl']);
+			battle.makeChoices('move 1', 'move splash', 'move splash', 'move sleeptalk');
+			for (const side of [battle.p1, battle.p2, battle.p3]) assert.equal(side.active[0].boosts.atk, 1);
+			assert.equal(battle.p4.active[0].boosts.atk, 1); // only the raid's starting +1
+		});
+
+		it('cures the whole party with Heal Bell', () => {
+			const battle = raid(['healbell']);
+			battle.p3.active[0].setStatus('brn');
+			battle.makeChoices('move 1', 'move splash', 'move splash', 'move sleeptalk');
+			assert.equal(battle.p3.active[0].status, '');
+		});
+	});
+
 	describe('battle', () => {
 		const party = 'Weavile||lifeorb||swordsdance,knockoff,iceshard,iciclecrash|Jolly|,252,,,4,252|||||';
 		const boss = 'Snorlax||leftovers||bodyslam,earthquake,curse,rest|Adamant|252,252,4,,,|||||100';
