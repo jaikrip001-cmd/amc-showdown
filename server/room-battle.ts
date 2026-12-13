@@ -696,7 +696,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			// A positive quizseconds is a flat limit for every problem; otherwise the time scales with level and problem number.
 			const flat = Number((Config as any).quizseconds);
 			seconds = flat > 0 ? flat : QuizGate.secondsFor(question, Number((Config as any).quiztimescale) || 1);
-			html = QuizGate.renderQuestion(question, seconds, QuizGate.getLevel(player.id), QuizGate.getFamat(player.id));
+			html = QuizGate.renderQuestion(question, seconds, QuizGate.getLevel(player.id), QuizGate.getFamat(player.id),
+				this.roomid);
 		} catch (err: any) {
 			console.error(`[quizgate] could not load a question: ${err.message}`);
 			player.sendRoom(`|error|Quiz data is missing on this server (data/amc or data/famat), or no problems match your /famatdivision and /famattest, so your move goes through.`);
