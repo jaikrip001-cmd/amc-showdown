@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.1.1** (see [Updates](#updates))
+**Current version: 1.2.1--beta (Famat)** (see [Updates](#updates))
 
 ## Play it
 
@@ -34,6 +34,8 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Scaled timer with a live countdown**: more time for later, harder problems, and a bar that goes green, yellow, then red.
 - **Fullscreen questions**: a **Fullscreen** button on each card opens a wide tab with a much bigger problem and large answer buttons.
 - **Pick your difficulty**: `/quizlevel 8|10|12|mix`, per player, so a friend on AMC 8 can battle you on AMC 12.
+- **FAMAT mode (beta)**: `/quizlevel famat` swaps in FAMAT Individual test problems instead, narrowed by division
+  (`/famatdivision`) and test (`/famattest`).
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
@@ -49,8 +51,9 @@ Each problem gets a time limit that rises steadily from problem 1 to problem 25 
 | AMC 8  | 30s        | 75s         |
 | AMC 10 | 45s        | 120s        |
 | AMC 12 | 60s        | 150s        |
+| FAMAT  | 45s        | 150s (#30)  |
 
-In `mix` mode each problem uses its own exam's range. The AMC 12 maximum matches Showdown's 150-second cap on a ladder
+FAMAT tests have 30 problems, so their range is spread over 30 instead of 25. In `mix` mode each problem uses its own exam's range. The AMC 12 maximum matches Showdown's 150-second cap on a ladder
 turn. Hosts can change this in `config/config.js`:
 
 - `quizseconds`: leave it out for the scaled timer, or set a number for one flat limit on every problem.
@@ -70,10 +73,13 @@ Settings in `config/config-example.js`:
 | Setting         | What it does                                                                  |
 |-----------------|-------------------------------------------------------------------------------|
 | `quizgate`      | Set to `false` to turn the whole mod off                                       |
-| `quizlevel`     | Default difficulty: `'8'`, `'10'`, `'12'` or `'mix'`                           |
+| `quizlevel`     | Default difficulty: `'8'`, `'10'`, `'12'`, `'mix'` or `'famat'`                |
 | `quizseconds`   | Optional flat time limit per problem (omit it for the scaled timer)            |
 | `quiztimescale` | Optional multiplier for the scaled timer                                       |
 | `quizdata`      | Optional path to the problem data folder (defaults to `data/amc`)              |
+| `famatdivision` | Optional default FAMAT division, for example `'Algebra II'`                    |
+| `famattest`     | Optional default FAMAT test, for example `'February Regional'`                 |
+| `famatdata`     | Optional path to the FAMAT data folder (defaults to `data/famat`)              |
 
 Never use `--no-security` on a server other people can reach, because it gives everyone admin rights.
 
@@ -81,6 +87,9 @@ Never use `--no-security` on a server other people can reach, because it gives e
 The AMC problems are © the Mathematical Association of America, so **the images are not in this repo**. They are
 generated from the Toomates Colección compendium PDFs (`ALLAMC8.pdf`, `ALLAMC10.pdf`, `ALLAMC12.pdf`) by the scripts in
 [`tools/amc-importer/`](tools/amc-importer). Setup steps are in [AMC-QUIZ.md](AMC-QUIZ.md).
+
+FAMAT problems work the same way: they are not in the repo either, and are built into `data/famat/` from the merged
+FAMAT PDFs by [`tools/famat-importer/`](tools/famat-importer) (see [AMC-QUIZ.md](AMC-QUIZ.md#famat-mode)).
 
 ## How the PDF cropper works
 The PDFs are web printouts and old booklets where the math is embedded as pictures, so plain text extraction loses
@@ -97,6 +106,21 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.2.1--beta (Famat): FAMAT mode
+- **FAMAT Individual problems**: `/quizlevel famat` replaces the AMC problems with FAMAT (Florida Mu Alpha Theta)
+  Individual test problems, A-E with E as NOTA, from the Regionals, Invitationals, State and Nationals. About 17,900
+  problems from roughly 640 tests (1989-2022) across Algebra I, Geometry, Algebra II, Theta, Precalculus, Calculus and
+  Statistics.
+- **Pick your division and test**: `/famatdivision Algebra II` (or `alg 2`, `calc`, `geo`, `all`) and
+  `/famattest February Regional` (or `feb reg`, `mar inv`, `state`, `any`). Both switch you into FAMAT mode, and the
+  problem card has buttons for them.
+- **FAMAT timer**: 45 seconds for problem 1, rising to 150 seconds for problem 30.
+- **FAMAT importer**: [`tools/famat-importer/`](tools/famat-importer) crops problems out of the merged FAMAT PDFs,
+  using the text layer or Tesseract OCR for scanned tests, and reads their A-E answer keys. Hosts build `data/famat/`
+  themselves, just like `data/amc/`.
+- **Beta**: older scanned tests are spottier (many 1990s scans are skipped), and FAMAT problems have no AoPS solution
+  links in the review. Only Individual tests are used in the quiz gate.
 
 ### 1.1.1: Timer, countdown, fullscreen, and a real address
 - **Scaled timer**: time per problem now depends on the exam and the problem number instead of a flat 45 seconds
@@ -118,7 +142,8 @@ Newest first.
 Updates that may come, organized from most to least likely
 1. Last Second Warning, allows you to toggle a warning before your timer runs out.
 2. Custom Time Settings, pick your own time limit or multiplier before a match instead of relying on the host's settings.
-3. Different Competitions, contrary to the namesake, the plan is to expand to FAMAT, MATHCOUNTS and maybe AIME.
+3. Different Competitions, contrary to the namesake, the plan is to expand to MATHCOUNTS and maybe AIME (FAMAT arrived
+   in 1.2.1--beta).
 4. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
    FAMAT team.
 5. Feedback System, feedback for bad crops, since it was largely automated, and maybe as a way to recommend updates.
@@ -148,6 +173,7 @@ A few other things you might notice:
 | `server/room-battle.ts` | The gate in `choose()`, `/answer`, per-player history, timeout, countdown ticker, review, turn-timer hook |
 | `server/chat-plugins/amc-quiz.ts` | New: the Fullscreen problem tab (`/join view-amcquiz`) |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe) |
-| `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview` |
+| `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest` |
+| `tools/famat-importer/` | New: crops FAMAT Individual tests (text PDFs, and scans through Tesseract OCR) and reads their keys |
 
 Showdown's original README is kept as [README-showdown.md](README-showdown.md).
