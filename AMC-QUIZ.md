@@ -10,6 +10,8 @@ real AMC 8 / 10 / 12 problem (shown as an image). Players use the normal Showdow
 | `/skip`, an empty `/answer`, or time runs out   | Random legal move, no boost                                                                      |
 
 Switching Pokémon is never gated. Re-picking a move while a problem is open keeps the same problem.
+After a wrong answer, a skip or a timeout, the random move is locked in: Cancel is hidden and refused, so you
+can't pick again and get a fresh problem. After a right answer, Cancel works as usual.
 
 ## Commands
 Every problem card has clickable buttons for these (A-E and Skip, plus a dropdown for AMC 8 / 10 / 12 / Mix / FAMAT); typing works too.

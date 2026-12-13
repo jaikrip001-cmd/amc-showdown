@@ -656,6 +656,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		const request = player.request;
 		if (request.isWait !== false && request.isWait !== true) {
 			player.sendRoom(`|error|[Invalid choice] There's nothing to choose`);
+			if (this.quizLocked(player)) player.sendRoom(`|request|${request.request}\n|sentchoice|${request.choice}`);
 			return;
 		}
 		const allPlayersWait = this.players.every(p => !!p.request.isWait);
@@ -800,6 +801,24 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		request.isWait = true;
 		request.choice = finalChoice;
 		void this.stream.write(`>${player.slot} ${finalChoice}`);
+		// A skipped or missed question is final: no Cancel, so it can't be retried with a fresh question.
+		if (outcome !== 'correct') this.lockQuizChoice(player);
+	}
+	/** Is this player's move locked in by a skipped, missed or timed-out question? */
+	quizLocked(player: RoomBattlePlayer) {
+		return player.request.isWait === 'cantUndo' && !!player.request.choice && !this.raid && this.quizEnabled();
+	}
+	/**
+	 * Lock in the random move that replaced a skipped, missed or timed-out question. The request is re-sent with
+	 * noCancel and the choice already made, which hides the client's Cancel button and keeps it on "waiting".
+	 */
+	lockQuizChoice(player: RoomBattlePlayer) {
+		const request = player.request;
+		request.isWait = 'cantUndo';
+		try {
+			request.request = JSON.stringify({ ...JSON.parse(request.request), noCancel: true });
+		} catch {}
+		player.sendRoom(`|request|${request.request}\n|sentchoice|${request.choice}`);
 	}
 	override quizReview(user: User) {
 		if (this.raid) {
@@ -845,6 +864,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		player.request.isWait = true;
 		player.request.choice = choice;
 		void this.stream.write(`>${player.slot} ${choice}`);
+		this.lockQuizChoice(player);
 		return true;
 	}
 
@@ -853,6 +873,12 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		const [, rqid] = data.split('|', 2);
 		if (!player) return;
 		const request = player.request;
+		if (this.quizLocked(player)) {
+			// a skipped, missed or timed-out question locked this move in; put the client back on "waiting"
+			player.sendRoom(`|error|[Invalid choice] Can't undo: you skipped or missed the question, so the random move is locked in.`);
+			player.sendRoom(`|request|${request.request}\n|sentchoice|${request.choice}`);
+			return;
+		}
 		if (request.isWait !== true) {
 			player.sendRoom(`|error|[Invalid choice] There's nothing to cancel`);
 			return;
