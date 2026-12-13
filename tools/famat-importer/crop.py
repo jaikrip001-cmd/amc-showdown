@@ -48,17 +48,23 @@ def norm_num(text, scanned):
     return t
 
 
-def columns(lines, W):
+# in worked solutions, math like "(8, 0)." or a centred "2." step starts lines mid-page, so a second column there
+# needs at least three lines that start like a numbered solution: "7. D", "12) The ..."
+SOL_COL_ANCHOR = re.compile(r'^\s*\d{1,2}\s*[.)]\s+\S')
+
+
+def columns(lines, W, solutions=False):
     """Left edges of text columns: 1 or 2. A second column needs several lines starting near mid-page."""
     if not lines: return [0.0]
     left = min(l[0] for l in lines)
-    mid = [l for l in lines if 0.40 * W < l[0] < 0.62 * W and ANCHOR.match(l[4])]
-    if len(mid) >= 2:
+    pat = SOL_COL_ANCHOR if solutions else ANCHOR
+    mid = [l for l in lines if 0.40 * W < l[0] < 0.62 * W and pat.match(l[4])]
+    if len(mid) >= (3 if solutions else 2):
         return [left, min(l[0] for l in mid)]
     return [left]
 
 
-def page_info(doc, pno, scanned_ok=True, doc_key=''):
+def page_info(doc, pno, scanned_ok=True, doc_key='', solutions=False):
     page = doc[pno]
     W, H = page.rect.width, page.rect.height
     lines, scanned = page_lines(doc, pno, ocr=scanned_ok, doc_key=doc_key)
@@ -66,7 +72,7 @@ def page_info(doc, pno, scanned_ok=True, doc_key=''):
     # footer: short lines in the bottom 7% of the page
     body = [l for l in lines if not (l[1] > 0.93 * H and len(l[4].strip()) < 50)
             and not (l[1] > 0.80 * H and PAGE_NO.match(l[4]))]
-    cols = columns(body, W)
+    cols = columns(body, W, solutions)
     return page, W, H, body, cols, scanned
 
 
@@ -113,8 +119,11 @@ def stitch(parts):
     return out
 
 
-def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True):
+def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions=False):
     """Crop problems from 1-based pages p0..p1 (inclusive).
+    solutions=True crops worked solutions instead: entries run on across pages whatever letters they mention, there
+    are no shared setups, and when the numbering starts over at 1 (a solutions file that first repeats the test, or
+    an answer grid above the worked solutions) everything before is thrown away, so the last numbered run wins.
     Returns (probs, info): probs {num: PIL image}; info has 'scanned', 'dubious' (nums whose crop may hold two
     problems) and 'end_page' (1-based page where the problems stopped, for combined test+solutions files)."""
     probs, texts, parts, ptxt = {}, {}, [], []
@@ -122,6 +131,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True):
     prefaces = {}         # problem number -> image of the shared setup it depends on      # problems whose region holds vector drawings or embedded images (math that is not text)
     cur, expected, dubious, scanned_any = None, 1, set(), False
     end_page = p1
+    restarts = 0
 
     def flush():
         nonlocal parts, ptxt
@@ -133,13 +143,18 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True):
         parts, ptxt = [], []
 
     for pno in range(p0 - 1, p1):
-        page, W, H, body, cols, scanned = page_info(doc, pno, ocr, doc_key)
+        page, W, H, body, cols, scanned = page_info(doc, pno, ocr, doc_key, solutions)
         scanned_any |= scanned
         if not body: continue
         cands = candidates(body, cols, W)
         # sequence filter (allow one missed anchor: the crop before it then holds two problems, so mark it dubious)
         acc = []
-        for c, y, n, l in cands:
+        for i, (c, y, n, l) in enumerate(cands):
+            if solutions and n == 1 and expected > 3 and any(m == 2 for _, _, m, _ in cands[i + 1:]):
+                # numbering starts over: drop the run so far (the test itself, or a bare answer grid)
+                probs.clear(); texts.clear(); dubious.clear(); graphics.clear(); acc = []
+                parts, ptxt, cur, expected = [], [], None, 1
+                restarts += 1
             if n == expected:
                 acc.append((c, y, n)); expected += 1
             elif n == expected + 1 and expected > 1:
@@ -182,7 +197,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True):
             col_acc = [a for a in acc if a[0] == ci]
             first_y = col_acc[0][1] if col_acc else bottom
             # continuation of the open problem at the top of this column (skip header lines)
-            if cur is not None and not CHOICE_E.search('\n'.join(ptxt)) and not (pno == p0 - 1):
+            if cur is not None and (solutions or not CHOICE_E.search('\n'.join(ptxt))) and not (pno == p0 - 1):
                 x0, x1 = col_bounds(ci)
                 pre = [l for l in lines_in(x0, x1, 0, first_y - 2)
                        if not (l[1] < top_band + 0.10 * H and HEADER_WORDS.search(l[4]))]
@@ -195,10 +210,12 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True):
             def top_of(y):
                 # math set above the anchor's baseline (a fraction's numerator, the top rows of a matrix) belongs to the
                 # problem that starts at y: take lines right of the number that sit just above, chaining upward
+                # (in solutions, lines sit closer together: only take a piece that overlaps the number's own row,
+                # or the previous solution's last line gets pulled in)
                 top = y
-                for _ in range(4):
+                for _ in range(1 if solutions else 4):
                     above = [l[1] for l in lines_in(x0c, x1c, top - 40, top)
-                             if l[3] > top - 6 and l[0] > x0c + 30 and not ANCHOR.match(l[4]) and not CHOICE_E.search(l[4])]
+                             if l[3] > top - (-2 if solutions else 6) and l[0] > x0c + 30 and not ANCHOR.match(l[4]) and not CHOICE_E.search(l[4])]
                     if not above or min(above) >= top or min(above) < y - 45: break
                     top = min(above)
                 return top
@@ -214,7 +231,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True):
                 # shared setup for a group of questions ("The following information is needed for questions 9-10")
                 # sits between two problems: cut it off this one and give it to every problem it names
                 pre = [l for l in lines_in(x0c, x1c, y + 4, y_end) if PREFACE.search(l[4])]
-                rng = preface_range(pre[0][4], n) if pre else []
+                rng = preface_range(pre[0][4], n) if pre and not solutions else []
                 if rng:
                     yp = pre[0][1] - 3
                     r, t = region(ci, y0, yp)
@@ -229,4 +246,4 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True):
                 if r: parts.append(render(page, r, scanned)); ptxt.append(t); note_gfx(r)
     flush()
     return probs, {'scanned': scanned_any, 'dubious': dubious, 'end_page': end_page, 'texts': texts,
-                   'graphics': graphics}
+                   'graphics': graphics, 'restarts': restarts}

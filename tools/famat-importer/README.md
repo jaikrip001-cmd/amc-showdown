@@ -49,3 +49,16 @@ run on the pages in reading order and the one covering more problems wins. When 
 ## Known limitations
 Many 1990s scans are typewritten with hand-numbered problems that OCR misses, so they are skipped. Some scanned crops
 keep the thin column divider line at their edge.
+
+## Worked solutions (`solutions.py`, `build_solutions.py`)
+Each kept test's "Solutions" document (or, for a combined file, its own pages) is cut with the same cropper in
+solutions mode: a solution runs on across page breaks whatever letters it mentions, there are no shared setups, a
+second column needs three numbered lines mid-page, and when the numbering starts over at 1 (a file that repeats the
+test first, or an answer grid above the worked solutions) the last numbered run wins. Then:
+- crops that are a row of an answer grid, or only "N. B" with no working, are dropped;
+- a crop whose leading letter ("12. B:") disagrees with the key is dropped, and if over 20% of them disagree the
+  whole test's solutions are (the crop is shifted);
+- crops taller than 2400px are dropped, and a test keeps its solutions only if at least half its problems got one.
+Output: `solutions/<problem id>.png`, served from `data/famat/solutions/`. `build_famat.py` writes them as it goes
+(`FAMAT_SOLUTIONS=0` skips them); `build_solutions.py OUTDIR data/famat/problems.idx` adds them to an existing
+dataset. About 13,700 of the 17,600 problems get one; handwritten keys and letter-only keys don't.

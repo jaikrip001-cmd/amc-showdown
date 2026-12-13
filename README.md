@@ -113,6 +113,10 @@ Newest first.
   tests your division has.
 - **Typed commands still work**: `/quizlevel`, `/famatdivision` and `/famattest` are unchanged, and the reply now shows
   up in the battle chat.
+- **FAMAT solutions at the end of the battle**: the end-of-battle review now shows the worked solution under every
+  FAMAT problem you missed, and the others get a **Solution** button (`/quizsolution`, only for problems you've already
+  answered). The solutions are cropped from the FAMAT solution PDFs: about 13,700 problems from roughly 500 tests have
+  one. Tests whose key is just a letter grid, or a handwritten scan OCR can't read, still show only the answer.
 
 ### 1.2.1--beta (Famat): FAMAT mode
 - **FAMAT Individual problems**: `/quizlevel famat` replaces the AMC problems with FAMAT (Florida Mu Alpha Theta)

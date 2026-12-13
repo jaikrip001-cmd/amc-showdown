@@ -78,6 +78,8 @@ A-E (E = NOTA) tests from the January/February/March Regionals, the Invitational
 - `/famatdivision Algebra I | Geometry | Algebra II | Theta | Precalculus | Calculus | Statistics | all` (short forms: `alg 2`, `calc`, `geo`)
 - `/famattest February Regional | March Invitational | State | regional | invitational | any` (short forms: `feb reg`, `mar inv`)
 Both switch you into FAMAT mode, and the problem card shows dropdown menus for them. Timer: 45s for #1 rising to 150s for #30.
+After the battle, the review shows the worked solution under each FAMAT problem you missed (where the test has one),
+and a **Solution** button for the rest: `/quizsolution <problem id>` works for any problem you've already answered.
 Server defaults (config/config.js, optional): `exports.quizlevel = 'famat'`, `exports.famatdivision = 'Algebra II'`,
 `exports.famattest = 'February Regional'`, `exports.famatdata = '/other/folder'` (default `data/famat/`).
 
@@ -86,7 +88,10 @@ The FAMAT data is not committed either. Build it from the merged FAMAT PDFs (eac
     pip install -r tools/famat-importer/requirements.txt          # plus the tesseract program, for scanned tests
     FAMAT_DIR=/folder/FAMAT_Merged python3 tools/famat-importer/build_famat.py famat-out
     python3 tools/amc-importer/merge.py famat-out
-    mkdir -p data/famat && cp famat-out/problems.idx data/famat/ && cp -r famat-out/images data/famat/
+    mkdir -p data/famat && cp famat-out/problems.idx data/famat/ && cp -r famat-out/images famat-out/solutions data/famat/
+
+Already have `data/famat/` and only want the solutions: `FAMAT_DIR=... python3 tools/famat-importer/build_solutions.py
+sol-out data/famat/problems.idx`, then `cp -r sol-out/solutions data/famat/`.
 
 PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\build_famat.py famat-out` (and
 `$env:FAMAT_OCR='0'` to skip scanned tests if tesseract is not installed). How it works: `tools/famat-importer/README.md`.

@@ -297,6 +297,8 @@ export abstract class RoomGame<PlayerClass extends RoomGamePlayer = RoomGamePlay
 	answer?(user: User, text: string): void;
 	/** Quiz Gate: called by /quizreview */
 	quizReview?(user: User): void;
+	/** Quiz Gate: called by /quizsolution; false if the user wasn't asked that problem here */
+	quizSolution?(user: User, id: string): boolean;
 
 	/**
 	 * Called when a user uses /undo [text]

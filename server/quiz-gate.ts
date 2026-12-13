@@ -345,6 +345,29 @@ export function imageDataUri(q: QuizQuestion): string {
 
 const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
 
+/** FAMAT worked solution image: data/famat/solutions/<id>.png (built by tools/famat-importer). */
+function solutionPath(q: QuizQuestion): string | null {
+	if (q.contest !== 'famat' || !/^[\w-]+$/.test(q.id)) return null;
+	const file = path.join(dataDir('famat'), 'solutions', `${q.id}.png`);
+	return fs.existsSync(file) ? file : null;
+}
+export function hasSolution(q: QuizQuestion): boolean {
+	return !!solutionPath(q);
+}
+export function solutionDataUri(q: QuizQuestion): string {
+	const file = solutionPath(q);
+	return file ? `data:image/png;base64,${fs.readFileSync(file).toString('base64')}` : '';
+}
+/** One problem with its worked solution (FAMAT), for /quizsolution. */
+export function renderSolution(q: QuizQuestion): string {
+	const sol = solutionDataUri(q);
+	const solHtml = sol ?
+		`<div><small><b>Solution</b></small></div><div style="margin:6px 0"><img src="${sol}" style="${IMG_STYLE}"></div>` :
+		`<div><small>No worked solution for this problem (its test's answer key has only letters).</small></div>`;
+	return `<div class="infobox"><b>📖 ${esc(q.exam)} #${q.num}</b> &mdash; answer: <b>${esc(q.ans.split('').join(' or '))}</b>` +
+		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>${solHtml}</div>`;
+}
+
 /**
  * A dropdown menu plus a Go button that sends `cmd` with the picked value (chat HTML has no onchange).
  * With a roomid, the command goes through /msgroom so its reply shows up in that room (the battle).
@@ -438,14 +461,24 @@ export function renderReview(log: QuizLogEntry[], maxImages = 6): string {
 	const rows = log.map((e, i) => {
 		const icon = e.outcome === 'correct' ? '✅' : e.outcome === 'wrong' ? '❌' : '⏭️';
 		const you = e.picked || 'no answer';
+		const sol = hasSolution(e.q);
 		let row = `<div style="margin-top:6px">${icon} <b>${i + 1}.</b> ${esc(e.q.exam)} #${e.q.num} &mdash; you: <b>${you}</b>, answer: <b>${esc(e.q.ans.split('').join(' or '))}</b> ` +
 			(e.q.sol ? `&mdash; <a href="${esc(e.q.sol)}" target="_blank" rel="noopener">worked solutions</a>` : ``);
+		// missed problems are shown with their FAMAT worked solution (up to maxImages); the rest get a button for it
 		if (e.outcome !== 'correct' && images < maxImages) {
 			images++;
 			row += `<div><img src="${imageDataUri(e.q)}" style="${IMG_STYLE};max-width:90%"></div>`;
+			if (sol) {
+				row += `<div><small><b>Solution:</b></small></div>` +
+					`<div><img src="${solutionDataUri(e.q)}" style="${IMG_STYLE};max-width:90%"></div>`;
+			}
+		} else if (sol) {
+			row += `&mdash; <button class="button" name="send" value="/quizsolution ${esc(e.q.id)}">Solution</button>`;
 		}
 		return row + `</div>`;
 	});
+	const famat = log.some(e => e.q.contest === 'famat');
 	return `<div class="infobox"><b>📚 Quiz review: ${right}/${log.length} correct</b>` +
-		`<div><small>Problems you missed are shown below; AMC entries link to the AoPS solutions.</small></div>${rows.join('')}</div>`;
+		`<div><small>Problems you missed are shown below` + (famat ? ` with their worked solutions, where the FAMAT test has them` : ``) +
+		`; AMC entries link to the AoPS solutions.</small></div>${rows.join('')}</div>`;
 }

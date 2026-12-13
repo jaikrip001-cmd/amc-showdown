@@ -1193,6 +1193,17 @@ export const commands: Chat.ChatCommands = {
 		if (!room.game?.quizReview) throw new Chat.ErrorMessage(`There's no quiz to review in this room.`);
 		room.game.quizReview(user);
 	},
+	quizsolution(target, room, user) {
+		room = this.requireRoom();
+		if (!room.game?.quizSolution) throw new Chat.ErrorMessage(`There's no quiz in this room.`);
+		const id = target.trim();
+		if (!id || !room.game.quizSolution(user, id)) {
+			throw new Chat.ErrorMessage(`You can only see solutions to problems you've already answered in this battle. Try /quizreview.`);
+		}
+	},
+	quizsolutionhelp: [
+		`/quizsolution [problem id] - In a battle, shows a problem you've already answered with its worked solution (FAMAT tests that have one). The Solution buttons in /quizreview use this.`,
+	],
 	quizreviewhelp: [
 		`/quizreview - In a battle, shows every problem you've been asked so far, your answers, and links to the worked solutions. It also appears automatically when the battle ends.`,
 	],
