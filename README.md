@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.2.10** (see [Updates](#updates))
+**Current version: 1.2.11** (see [Updates](#updates))
 
 ## Play it
 
@@ -36,11 +36,46 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Pick your difficulty**: `/quizlevel 8|10|12|mix`, per player, so a friend on AMC 8 can battle you on AMC 12.
 - **FAMAT mode (beta)**: `/quizlevel famat` swaps in FAMAT Individual test problems instead, narrowed by division
   (`/famatdivision`) and test (`/famattest`). Every battle opens with a card to pick these before your first move.
+- **FAMAT solutions**: in FAMAT mode the end-of-battle review shows the worked solution under every problem you missed,
+  cropped from the FAMAT solution PDFs, and a **Solution** button for the rest.
+- **Team Raid**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
+  questions together, with **Team Meteor** damage boosts for part D (see [Team Raid](#team-raid)).
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
   supplies all the sprites.
 - **Fails safe**: if the problem data is missing, the server logs an error and lets moves through.
+
+## Team Raid
+
+Three players team up against one raid boss run by the server. Two formats, both under **Find a battle**:
+**[Gen 9] AMC Team Raid** (your own team: Doubles Ubers rules, exactly 3 Pokémon) and **[Gen 9] AMC Random Team Raid**.
+
+- **The boss**: a random level 100 set: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Pokémon (double HP)
+  or Eternamax Eternatus. It has 5x HP and +1 in every stat, picks its moves with a real damage estimate (it goes for
+  KOs, uses Protect when it's low, sets up and heals when it makes sense), and gets +1 whenever someone answers wrong.
+  Status conditions and percentage moves (Super Fang, Ruination, Endeavor, Pain Split, ...) don't work on it.
+- **Your moves**: attacks always go to the boss, support moves (Helping Hand, Heal Pulse, Coaching, ...) only work on
+  teammates, and side moves (Reflect, Tailwind, Life Dew, Heal Bell, ...) cover the whole party.
+- **Each turn is one FAMAT Team question**: every player answers their own part (A, B or C, rotating each round) by
+  typing it. Right: your move goes through. Wrong: random move and the boss gets +1. Skip or timeout: random move.
+  Time depends on the division and grows for later questions on the test.
+- **Team Meteor**: if the question has a part D, all three get 15 seconds to answer it. 1 right gives the party 1.25x
+  damage that turn, 2 right 1.5x, all 3 right 3x. No part D, no Team Meteor.
+- **Answers are free response**: `11`, `-3/4`, `2sqrt3`, `2√3`, `3pi` and equivalent forms like `0.75` all work.
+- **Recap**: when the raid ends you get every question, the answers, and the worked solution under each one you missed.
+
+Starting one:
+
+| How                    | What to do                                                                                     |
+|------------------------|------------------------------------------------------------------------------------------------|
+| Find a battle          | Pick a raid format and click **Battle!** It starts once 3 players are searching it.             |
+| With friends           | Challenge one in a raid format, then `/raid invite name` (or the **Add Player** box) for the third |
+| Lobby                  | `/raid new [division]` in a chat room; others click **Join**, or you `/raid invite name` them   |
+
+Pick the questions with `/raid division Algebra II` (`/raid divisions` lists them) and `/raid test feb reg` (any
+Regional, Invitational, State, National, or `any`; `/raid tests` lists them). Both are also dropdowns on the lobby card
+and on a card in the raid battle, where any player can change them for the next round.
 
 ## Timer
 
@@ -91,6 +126,21 @@ generated from the Toomates Colección compendium PDFs (`ALLAMC8.pdf`, `ALLAMC10
 FAMAT problems work the same way: they are not in the repo either, and are built into `data/famat/` from the merged
 FAMAT PDFs by [`tools/famat-importer/`](tools/famat-importer) (see [AMC-QUIZ.md](AMC-QUIZ.md#famat-mode)).
 
+### Installing the data zips
+If you were given the ready-made zips instead of building them, unzip each one into the repo's `data\` folder so the
+files land where the server looks:
+
+| Zip                                   | Goes to                                                        | Used by                  |
+|---------------------------------------|----------------------------------------------------------------|--------------------------|
+| `famat-data-<division>.zip` (all 7)  | `data/famat/images/` (the Algebra I zip also has `problems.idx`, for every division) | FAMAT mode |
+| `famat-solutions.zip`                 | `data/famat/solutions/`                                        | FAMAT review solutions   |
+| `famat-team-data.zip`                 | `data/famat/team.idx` and `data/famat/images/famatteam-*.png`  | Team Raid                |
+| `famat-team-solutions.zip`            | `data/famat/solutions/famatteam-*.png`                         | Team Raid recap          |
+
+PowerShell, from the repo folder: `Expand-Archive $HOME\Downloads\famat-team-data.zip -DestinationPath data -Force`
+(same for the others). Then copy `data\famat` to the server and restart it. Missing data never breaks a battle: moves
+just go through without a problem, and a missing solution just shows the answer.
+
 ## How the PDF cropper works
 The PDFs are web printouts and old booklets where the math is embedded as pictures, so plain text extraction loses
 every number and answer choice. Instead the importer crops each problem out as an image, so there is no transcription
@@ -107,10 +157,31 @@ and diagrams survive. The short version:
 
 Newest first.
 
+### 1.2.11: New Team cropper
+- **Cleaner Team Raid questions**: the FAMAT Team questions were re-cropped with a new cropper that cuts at blank space
+  on the page instead of between lines of text, so matrices, integral limits, fractions and drawings stay whole.
+- Running headers ("2014 FAMAT State Convention"), separator lines and second copies of a question are gone from the
+  crops, and numbered lists inside a question are no longer mistaken for questions (that scrambled a few tests).
+- 1,104 Team questions, 194 with parts A-D. Get the new `famat-team-data.zip`; the Team solutions still match.
+
 ### 1.2.10: Every missed raid question gets its solution
 - **Fix**: the Team Raid recap stopped showing solutions after the fourth missed question. Now every missed question
   shows its worked solution (the question's own picture is still shown only for the first four), and the recap is
   split over several chat messages so none of them gets too big.
+
+### 1.2.9: Pick the competition for Team Raid
+- **Competition filter**: `/raid test feb reg` (or March Invitational, State, National, `regional`, `invitational`,
+  `any`) narrows raid questions to one competition, on top of the division. `/raid tests` lists the ones your
+  division has Team questions for. If a pick has nothing left, the raid falls back to the whole division.
+- **Dropdowns**: the lobby card and a new card in the raid battle have division and competition menus. Any player can
+  change them mid-raid, and the change applies from the next round.
+
+### 1.2.8: A smarter boss
+- **The boss actually thinks now**: instead of picking moves at random, it estimates the damage of every move against
+  every player (stats, boosts, STAB, Tera, type matchups, abilities like Levitate, screens) and goes for KOs and the
+  biggest threats. It uses Protect when it's low (never twice in a row), heals, sets up and lays hazards when that's
+  worth more than attacking, and Terastallizes or Mega Evolves when it can.
+- Its choices go through the battle log, so replays play out exactly the same.
 
 ### 1.2.7: Solutions in the Team Raid recap
 - **Team Raid solutions**: the recap at the end of a raid now shows the worked solution under each FAMAT Team question
@@ -119,11 +190,28 @@ Newest first.
 - About 820 of the 1,100 Team questions have one (153 of 191 tests). Tests that only have an answer key still show just
   the answers.
 
+### 1.2.6: Team Raid in Find a battle, plus invites
+- **Find a battle**: both raid formats are in the format list. Click **Battle!** and the raid starts as soon as 3 players
+  are searching the same format (the boss is the 4th).
+- **Invites**: `/raid invite name` adds a friend to a raid challenge that's waiting for its third player, or PMs them a
+  **Join** button for your `/raid new` lobby, which also gets an **Invite** box.
+
 ### 1.2.5: Pick your division at battle start
 - **Setup card at the start of every battle**: before your first move, each player gets a card with dropdowns for the
   level (AMC 8 / 10 / 12 / Mix / FAMAT), the FAMAT division and the FAMAT test. Picking a division or test switches you
   to FAMAT. The card updates after each pick, and folds into one line ("Problems this battle: ...") when your first
   problem shows up. The dropdowns on the problem card still work for changing it mid-battle.
+- **Fix: no Cancel after a miss**: after a wrong answer, a skip or a timeout you could press Cancel, pick again and get a
+  fresh problem, undoing the random move. Now the random move is locked in until the next turn. A right answer can
+  still be cancelled.
+
+### 1.2.4: Party-wide moves in Team Raid
+- Moves for your side or your allies (Reflect, Light Screen, Tailwind, Life Dew, Howl, Heal Bell, ...) now cover the
+  whole 3-player party instead of just you.
+
+### 1.2.3: Support moves only on teammates
+- Helping Hand, Heal Pulse, Coaching and other support moves now only work on your teammates, never on the boss, and
+  the party's attacks always go to the boss.
 
 ### 1.2.2: Dropdown menus
 - **Dropdown pickers**: the problem card now picks the level (AMC 8 / 10 / 12 / Mix / FAMAT), the FAMAT division and
@@ -203,6 +291,10 @@ A few other things you might notice:
 | `server/chat-plugins/amc-quiz.ts` | New: the Fullscreen problem tab (`/join view-amcquiz`) |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe) |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest` |
-| `tools/famat-importer/` | New: crops FAMAT Individual tests (text PDFs, and scans through Tesseract OCR) and reads their keys |
+| `tools/famat-importer/` | New: crops FAMAT Individual and Team tests (text PDFs, and scans through Tesseract OCR), their worked solutions, and reads their keys |
+| `server/team-raid.ts` | New: Team Raid rounds, Team Meteor, the boss, the division and competition filters, the recap |
+| `server/chat-plugins/team-raid.ts` | New: `/raid new`, `/raid invite`, `/raid division`, `/raid test` and the lobby |
+| `sim/raid-boss-ai.ts` | New: how the raid boss picks its moves |
+| `config/formats.ts` | The two Team Raid formats and their rules |
 
 Showdown's original README is kept as [README-showdown.md](README-showdown.md).
