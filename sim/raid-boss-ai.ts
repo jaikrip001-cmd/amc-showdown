@@ -1,0 +1,229 @@
+/**
+ * Team Raid boss AI (see server/team-raid.ts).
+ *
+ * Runs inside the battle, so it sees the whole field: the party's types, stats, HP, abilities and status.
+ * Each usable move gets a score and the best one is picked, with a little randomness so it isn't fully
+ * predictable:
+ * - attacks: estimated damage against each party Pokemon (stats, boosts, STAB, Tera, type matchups,
+ *   immunities from types and abilities, accuracy, multi-hit), with a bonus for knocking one out and for
+ *   hitting a boosted threat; spread moves add up every target they hit
+ * - setup moves early while the boss is healthy, recovery when it's hurt, status moves on Pokemon that can
+ *   get that status, Protect now and then when low (never twice in a row), hazards once
+ * - moves that would fail (stat already maxed, target already statused or immune, healing at full HP)
+ *   score nothing
+ * A Tera boss Terastallizes and a Mega boss Mega Evolves on its first move.
+ *
+ * It never touches the battle's random number generator: the choice it makes is logged like any player's,
+ * so replays stay exact.
+ */
+import type { Battle } from './battle';
+import type { Pokemon } from './pokemon';
+import type { Side } from './side';
+
+type Scored = { choice: string, score: number };
+
+/** abilities that make a Pokemon immune to a move type */
+const TYPE_IMMUNE_ABILITIES: { [type: string]: string[] } = {
+	Fire: ['flashfire', 'wellbakedbody'],
+	Water: ['waterabsorb', 'stormdrain', 'dryskin'],
+	Electric: ['voltabsorb', 'lightningrod', 'motordrive'],
+	Grass: ['sapsipper'],
+	Ground: ['eartheater'],
+};
+const STATUS_IMMUNE_TYPES: { [status: string]: string[] } = {
+	brn: ['Fire'], par: ['Electric'], psn: ['Poison', 'Steel'], tox: ['Poison', 'Steel'], frz: ['Ice'],
+};
+const OFFENSE = ['atk', 'spa'] as const;
+
+function foesOf(battle: Battle, boss: Pokemon) {
+	return battle.sides.filter(side => side !== boss.side)
+		.map(side => side.active[0])
+		.filter((mon): mon is Pokemon => !!mon && !mon.fainted && mon.hp > 0);
+}
+
+/** the types the boss attacks with this turn (its Tera type once it Terastallizes) */
+function attackingTypes(boss: Pokemon, willTera: string | false) {
+	const types = new Set(boss.getTypes(false, true));
+	if (willTera && willTera !== 'Stellar') types.add(willTera);
+	return types;
+}
+
+function immune(battle: Battle, move: { type: string, flags: { [k: string]: any } }, target: Pokemon) {
+	if (!battle.dex.getImmunity(move.type, target)) return true;
+	if (move.type === 'Ground' && !target.isGrounded()) return true;
+	if (TYPE_IMMUNE_ABILITIES[move.type]?.includes(target.ability) && !target.ignoringAbility()) return true;
+	const powderProof = target.hasType('Grass') || target.ability === 'overcoat' || target.item === 'safetygoggles';
+	if (move.flags['powder'] && powderProof) return true;
+	if (move.flags['sound'] && target.ability === 'soundproof') return true;
+	if (move.flags['bullet'] && target.ability === 'bulletproof') return true;
+	return false;
+}
+
+/** Rough damage from boss to target (no randomness, no crits). */
+function estimateDamage(battle: Battle, boss: Pokemon, target: Pokemon, moveid: string, willTera: string | false) {
+	const move = battle.dex.moves.get(moveid);
+	if (move.category === 'Status') return 0;
+	if (immune(battle, move, target)) return 0;
+	if (move.ohko) return 0; // the raid bans these on the party side anyway; don't gamble with them
+	if (move.damage === 'level') return boss.level;
+	if (typeof move.damage === 'number') return move.damage;
+	if (move.damageCallback) return target.hp / 2; // Super Fang, Endeavor, etc.
+	let basePower = move.basePower || (move.basePowerCallback ? 60 : 0);
+	if (move.id === 'knockoff' && target.item) basePower = 97;
+	if (!basePower) return 0;
+
+	const physical = move.category === 'Physical';
+	const attackStat = move.overrideOffensiveStat || (physical ? 'atk' : 'spa');
+	const defenseStat = move.overrideDefensiveStat || (physical ? 'def' : 'spd');
+	const attacker = move.overrideOffensivePokemon === 'target' ? target : boss;
+	const attack = attacker.getStat(attackStat as 'atk', false, true);
+	const defense = Math.max(1, target.getStat(defenseStat as 'def', false, true));
+
+	let damage = Math.floor(Math.floor(Math.floor(2 * boss.level / 5 + 2) * basePower * attack / defense) / 50) + 2;
+	const types = attackingTypes(boss, willTera);
+	if (types.has(move.type)) {
+		const doubleStab = willTera === move.type && boss.getTypes(false, true).includes(move.type);
+		damage *= doubleStab ? 2 : 1.5;
+	}
+	damage *= 2 ** battle.dex.getEffectiveness(move.type, target);
+	if (physical && target.status === 'brn' && boss.ability !== 'guts') damage /= 2;
+	if (boss.status === 'brn' && physical && boss.ability !== 'guts') damage /= 2;
+	if (move.multihit) {
+		damage *= Array.isArray(move.multihit) ? (boss.ability === 'skilllink' ? move.multihit[1] : 3) : move.multihit;
+	}
+	const sideConds = target.side.sideConditions;
+	if (sideConds['auroraveil'] || (physical ? sideConds['reflect'] : sideConds['lightscreen'])) damage *= 0.5;
+	if (target.volatiles['substitute'] && !move.flags['bypasssub'] && !move.infiltrates) damage = Math.min(damage, 1);
+	if (typeof move.accuracy === 'number') damage *= move.accuracy / 100;
+	if (move.flags['charge'] && !boss.hasItem('powerherb')) damage *= 0.5;
+	if (move.flags['recharge'] || move.self?.volatileStatus === 'mustrecharge') damage *= 0.6;
+	return damage;
+}
+
+/** How much the boss wants to deal `damage` to `target`: share of its HP, a KO bonus and a threat bonus. */
+function damageValue(target: Pokemon, damage: number) {
+	if (damage <= 0) return 0;
+	const share = Math.min(damage / target.hp, 1);
+	let value = share * 100;
+	if (damage >= target.hp) value += 40;
+	const boosts = Object.values(target.boosts).reduce((sum, b) => sum + Math.max(b, 0), 0);
+	value *= 1 + 0.15 * Math.min(boosts, 4);
+	return value;
+}
+
+function partyValue(battle: Battle, boss: Pokemon, foes: Pokemon[], moveid: string, willTera: string | false) {
+	return foes.reduce((total, foe) => total + damageValue(foe, estimateDamage(battle, boss, foe, moveid, willTera)), 0);
+}
+
+function statusScore(battle: Battle, boss: Pokemon, moveid: string, foes: Pokemon[], turn: number): Scored[] {
+	const move = battle.dex.moves.get(moveid);
+	const hpShare = boss.hp / boss.maxhp;
+	const results: Scored[] = [];
+	const self = ['self', 'allySide', 'allies', 'adjacentAllyOrSelf'].includes(move.target);
+
+	// Protect and friends: only when low, never twice in a row
+	if (move.stallingMove) {
+		const score = boss.volatiles['stall'] || hpShare > 0.35 ? 0 : 25;
+		return [{ choice: '', score }];
+	}
+	// recovery
+	const healing = ['rest', 'synthesis', 'moonlight', 'morningsun', 'shoreup', 'roost', 'strengthsap'];
+	if (move.heal || healing.includes(move.id)) {
+		if (move.id === 'rest' && (boss.status === 'slp' || hpShare > 0.4)) return [{ choice: '', score: 0 }];
+		const score = hpShare < 0.35 ? 110 : hpShare < 0.55 ? 70 : hpShare < 0.75 ? 25 : 0;
+		return [{ choice: '', score }];
+	}
+	// setup (self boosts)
+	const selfBoosts = self ? move.boosts : move.self?.boosts;
+	if (selfBoosts && (self || move.target === 'self')) {
+		let useful = 0;
+		for (const [stat, amount] of Object.entries(selfBoosts)) {
+			const current = boss.boosts[stat as 'atk'] || 0;
+			if (!(amount! > 0) || current >= 6) continue;
+			const weight = OFFENSE.includes(stat as 'atk') || stat === 'spe' ? 1.5 : 1;
+			useful += weight * Math.min(amount!, 6 - current);
+		}
+		const offense = Math.max(boss.boosts.atk, boss.boosts.spa);
+		const worth = useful && hpShare > 0.6 && offense < 3;
+		const score = worth ? Math.min(20 + useful * 12, 60) * (turn <= 3 ? 1.2 : 0.8) : 0;
+		return [{ choice: '', score }];
+	}
+	// hazards and screens: once
+	if (move.sideCondition) {
+		const sides = move.target === 'foeSide' ? battle.sides.filter(s => s !== boss.side) : [boss.side];
+		const missing = sides.filter(s => !s.sideConditions[move.sideCondition!]).length;
+		const score = missing ? (move.target === 'foeSide' ? 12 + 4 * missing : (hpShare > 0.5 ? 30 : 10)) : 0;
+		return [{ choice: '', score }];
+	}
+	// status on a party member
+	if (move.status || move.volatileStatus === 'confusion' || move.id === 'yawn') {
+		for (const foe of foes) {
+			const loc = boss.getLocOf(foe);
+			let score = 0;
+			const status = move.status;
+			if (status && !foe.status && !immune(battle, move, foe) &&
+				!STATUS_IMMUNE_TYPES[status]?.some(type => foe.hasType(type)) &&
+				!foe.side.sideConditions['safeguard'] && !foe.volatiles['substitute'] &&
+				!(foe.ability === 'magicbounce' || foe.ability === 'goodasgold')) {
+				const accuracy = typeof move.accuracy === 'number' ? move.accuracy / 100 : 1;
+				if (status === 'slp') score = 70;
+				else if (status === 'brn') score = foe.getStat('atk', true, true) > foe.getStat('spa', true, true) ? 55 : 20;
+				else if (status === 'par') score = foe.getStat('spe', true, true) > boss.getStat('spe', false, true) ? 50 : 30;
+				else if (status === 'tox' || status === 'psn') score = 35;
+				score *= accuracy * (foe.hp / foe.maxhp);
+			}
+			if (move.id === 'yawn' && !foe.status && !foe.volatiles['yawn']) score = 35;
+			results.push({ choice: ` ${loc}`, score });
+		}
+		return results.length ? results : [{ choice: '', score: 0 }];
+	}
+	return [{ choice: '', score: 5 }];
+}
+
+/** The boss's choice for its current request, e.g. "move 2 1 terastallize". */
+export function raidBossChoice(battle: Battle, side: Side, rng: () => number = Math.random): string {
+	const request = side.activeRequest as any;
+	if (!request || request.wait) return '';
+	if (request.forceSwitch || request.teamPreview) return 'default';
+	const boss = side.active[0];
+	const data = request.active?.[0];
+	if (!boss || !data) return 'default';
+	const foes = foesOf(battle, boss);
+	const willTera: string | false = data.canTerastallize && boss.name.startsWith('Tera ') ? data.canTerastallize : false;
+	const extra = willTera ? ' terastallize' : data.canMegaEvo ? ' mega' : '';
+
+	let best: Scored | null = null;
+	const moves: { id: string, disabled?: boolean | string, target?: string }[] = data.moves;
+	for (const [i, moveSlot] of moves.entries()) {
+		if (moveSlot.disabled) continue;
+		const move = battle.dex.moves.get(moveSlot.id);
+		const target = moveSlot.target || move.target;
+		let options: Scored[];
+		if (['recharge', 'struggle'].includes(move.id) || moves.length === 1) {
+			options = [{ choice: '', score: 1 }];
+		} else if (move.category !== 'Status') {
+			if (['allAdjacent', 'allAdjacentFoes', 'all', 'foeSide'].includes(target)) {
+				options = [{ choice: '', score: partyValue(battle, boss, foes, move.id, willTera) * 0.85 }];
+			} else if (['normal', 'any', 'adjacentFoe'].includes(target)) {
+				options = foes.map(foe => ({
+					choice: ` ${boss.getLocOf(foe)}`,
+					score: damageValue(foe, estimateDamage(battle, boss, foe, move.id, willTera)),
+				}));
+			} else {
+				// randomNormal and the like: average over the party
+				const sum = partyValue(battle, boss, foes, move.id, willTera);
+				options = [{ choice: '', score: foes.length ? sum / foes.length : 0 }];
+			}
+			if (move.selfdestruct || move.mindBlownRecoil) {
+				for (const option of options) option.score *= boss.hp / boss.maxhp < 0.2 ? 1 : 0.1;
+			}
+		} else {
+			options = statusScore(battle, boss, move.id, foes, battle.turn);
+		}
+		for (const option of options) {
+			const score = option.score * (0.9 + 0.2 * rng());
+			if (!best || score > best.score) best = { choice: `move ${i + 1}${option.choice}`, score };
+		}
+	}
+	return best ? best.choice + extra : 'default';
+}

@@ -424,41 +424,6 @@ export function renderReview(log: RaidLogEntry[], maxImages = 4): string {
 		`${rows.join('')}</div>`;
 }
 
-// ---- the boss's moves ------------------------------------------------------------
-
-/** Pick the boss's move: mostly its strongest attack (STAB, spread moves favored), sometimes something else. */
-export function bossChoice(requestJSON: string, rng: () => number = Math.random): string | null {
-	let r;
-	try {
-		r = JSON.parse(requestJSON);
-	} catch {
-		return null;
-	}
-	if (r.forceSwitch || r.teamPreview) return 'default';
-	if (!r.active?.[0]) return null;
-	const mon = r.side?.pokemon?.[0];
-	const species = Dex.species.get(String(mon?.details || '').split(',')[0]);
-	const types = mon?.terastallized ? [mon.terastallized] : species.types || [];
-	const moves: any[] = r.active[0].moves || [];
-	let best = -1;
-	let bestScore = -1;
-	moves.forEach((m, idx) => {
-		if (m.disabled) return;
-		const move = Dex.moves.get(m.id);
-		let score = move.category === 'Status' ? 30 : (move.basePower || 60);
-		if (types.includes(move.type)) score *= 1.5;
-		if (['allAdjacent', 'allAdjacentFoes'].includes(move.target)) score *= 1.6;
-		if (move.flags?.['charge'] || move.flags?.['recharge'] || move.self?.volatileStatus === 'mustrecharge') score *= 0.5;
-		score *= 0.6 + 0.8 * rng();
-		if (score > bestScore) {
-			bestScore = score;
-			best = idx;
-		}
-	});
-	const tera = r.active[0].canTerastallize && String(mon?.ident || '').includes(': Tera ') ? ' terastallize' : '';
-	return best < 0 ? 'move 1' : `move ${best + 1}${tera}`;
-}
-
 // ---- per-battle controller -------------------------------------------------------------
 
 interface PartQuestion {
@@ -521,10 +486,10 @@ export class RaidController {
 	bossRequest(player: RoomBattlePlayer) {
 		const request = player.request;
 		if (request.isWait !== false) return;
-		const choice = bossChoice(request.request) || 'default';
+		// the AI runs inside the battle (sim/raid-boss-ai.ts), where it can see the party
 		request.isWait = true;
-		request.choice = choice;
-		void this.battle.stream.write(`>${player.slot} ${choice}`);
+		request.choice = 'raidboss';
+		void this.battle.stream.write(`>raidboss ${player.slot}`);
 	}
 
 	/** Players who must lock in a move this round: party members holding an open move request. */
@@ -937,7 +902,7 @@ export function makeBoss(kind?: BossKind, rng: () => number = Math.random): stri
 		if (set.item && Dex.items.get(set.item).megaStone) set.item = 'Leftovers';
 	}
 	if (kind === 'dynamax') set.name = `Dynamax ${base.baseSpecies}`;
-	// only a Tera boss Terastallizes (see bossChoice)
+	// only a Tera boss Terastallizes (see sim/raid-boss-ai.ts)
 	set.name = kind === 'tera' ? `Tera ${set.name || base.baseSpecies}` : set.name || base.baseSpecies;
 	return Teams.pack([set]);
 }

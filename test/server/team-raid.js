@@ -94,6 +94,55 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('boss AI', () => {
+		const { raidBossChoice } = require('../../dist/sim/raid-boss-ai');
+		function raid(boss, party) {
+			return common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [...party.map(set => [set]), [boss]]);
+		}
+		const flat = () => 0.5;
+
+		it('skips moves the party is immune to and hits a weakness', () => {
+			const battle = raid({ species: 'Garchomp', moves: ['earthquake', 'dragonclaw', 'stoneedge', 'firefang'] }, [
+				{ species: 'Corviknight', moves: ['bravebird'] },
+				{ species: 'Rotom-Wash', ability: 'levitate', moves: ['hydropump'] },
+				{ species: 'Togekiss', moves: ['airslash'] },
+			]);
+			const togekiss = battle.p4.active[0].getLocOf(battle.p3.active[0]);
+			assert.equal(raidBossChoice(battle, battle.p4, flat), `move 3 ${togekiss}`);
+		});
+
+		it('uses a spread move when it hits everyone hard', () => {
+			const battle = raid({ species: 'Garchomp', moves: ['earthquake', 'dragonclaw', 'stoneedge', 'firefang'] }, [
+				{ species: 'Heatran', moves: ['flamethrower'] },
+				{ species: 'Tyranitar', moves: ['crunch'] },
+				{ species: 'Excadrill', moves: ['ironhead'] },
+			]);
+			assert.equal(raidBossChoice(battle, battle.p4, flat), 'move 1');
+		});
+
+		it('heals when low and attacks when healthy', () => {
+			const battle = raid({ species: 'Blissey', moves: ['softboiled', 'seismictoss', 'thunderwave', 'calmmind'] }, [
+				{ species: 'Garchomp', moves: ['earthquake'] },
+				{ species: 'Dragapult', moves: ['dracometeor'] },
+				{ species: 'Kingambit', moves: ['ironhead'] },
+			]);
+			const boss = battle.p4.active[0];
+			boss.hp = Math.floor(boss.maxhp * 0.3);
+			assert.equal(raidBossChoice(battle, battle.p4, flat), 'move 1');
+			boss.hp = boss.maxhp;
+			assert.notEqual(raidBossChoice(battle, battle.p4, flat), 'move 1');
+		});
+
+		it('Terastallizes as a Tera boss', () => {
+			const battle = raid({ name: 'Tera Kyogre', species: 'Kyogre', teraType: 'Water', moves: ['surf', 'icebeam'] }, [
+				{ species: 'Rillaboom', moves: ['woodhammer'] },
+				{ species: 'Landorus-Therian', moves: ['earthquake'] },
+				{ species: 'Garchomp', moves: ['earthquake'] },
+			]);
+			assert.match(raidBossChoice(battle, battle.p4, flat), / terastallize$/);
+		});
+	});
+
 	describe('party-wide moves', () => {
 		function raid(moves) {
 			return common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
@@ -262,6 +311,47 @@ describe('Team Raid', () => {
 			assert.equal(battle.turn, 2);
 			const review = battle.raid.logs.get('p1');
 			assert.equal(review.length, 2);
+		});
+
+		it('keeps going for several rounds', async () => {
+			room = Rooms.createBattle({
+				format: TeamRaid.RANDOM_FORMAT_ID,
+				players: users.map(user => ({ user })),
+				raidDivision: 'Algebra I',
+				challengeType: 'challenge',
+			});
+			battle = room.battle;
+			await sleep(100);
+			const key = { A: '11', B: '1/30', C: '55' };
+			let stalls = 0;
+			let lastTurn = 0;
+			for (let step = 0; step < 200 && !battle.ended && battle.turn < 8; step++) {
+				for (const [i, user] of users.entries()) {
+					const player = battle.players[i];
+					const round = battle.raid.round;
+					const open = round?.open.get(player.slot);
+					if (open) {
+						battle.answer(user, i === 1 ? '999' : (i === 2 && step % 3 === 0 ? 'skip' : key[open.label]));
+					} else if (round?.meteor && !round.done && !round.meteor.answers.has(player.slot)) {
+						battle.answer(user, '11/5');
+					} else if (player.request.isWait === false) {
+						const req = JSON.parse(player.request.request);
+						battle.choose(user, `${req.forceSwitch ? 'default' : 'move 1'}|${player.request.rqid}`);
+					}
+				}
+				await sleep(20);
+				if (battle.turn === lastTurn) stalls++;
+				else stalls = 0;
+				lastTurn = battle.turn;
+				if (stalls > 30) {
+					const round = battle.raid.round;
+					console.log('STALL turn', battle.turn, round && [round.num, round.done, round.open.size, !!round.meteor, [...round.held.keys()]],
+						battle.players.map(p => [p.slot, p.request.isWait, p.request.choice, p.request.request.slice(0, 80)]));
+					console.log(log().split('\n').slice(-40).join('\n'));
+					assert.fail(`stuck on turn ${battle.turn}`);
+				}
+			}
+			assert(battle.ended || battle.turn >= 8, `only reached turn ${battle.turn}`);
 		});
 
 		it('skips Team Meteor for questions without a part D', async () => {

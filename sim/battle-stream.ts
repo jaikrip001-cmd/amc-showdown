@@ -12,6 +12,7 @@
 import { Streams, Utils } from '../lib';
 import { Teams } from './teams';
 import { Battle, extractChannelMessages } from './battle';
+import { raidBossChoice } from './raid-boss-ai';
 import type { ChoiceRequest } from './side';
 
 export class BattleStream extends Streams.ObjectReadWriteStream<string> {
@@ -194,6 +195,20 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 			this.quizresult(message);
 			this.battle!.inputLog.push(`>quizresult ${message}`);
 			break;
+		case 'raidboss': {
+			// Team Raid: the boss AI picks its move from the live battle
+			const raid = this.battle!;
+			const sideid = message.trim() as SideID;
+			const side = raid.sides.find(s => s.id === sideid);
+			if (!side?.activeRequest || side.isChoiceDone()) break;
+			const choice = raidBossChoice(raid, side) || 'default';
+			if (!raid.choose(sideid, choice)) {
+				side.clearChoice();
+				raid.choose(sideid, 'default');
+			}
+			// commitChoices logs the choice like any player's, so replays don't need the AI
+			break;
+		}
 		case 'raidmult':
 			this.raidmult(message);
 			this.battle!.inputLog.push(`>raidmult ${message}`);
