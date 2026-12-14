@@ -41,8 +41,12 @@ Each turn is a round built from one FAMAT Team question:
 - Answers are free response: `11`, `-3/4`, `2sqrt3`, `2√3`, `3pi` and equivalent forms (like `0.75` for `3/4`) are accepted.
 
 Starting one:
-- Random teams: `/raid new [division]` in a chat room, two others click **Join**; the battle starts at 3.
-- Your own teams: challenge a player in [Gen 9] AMC Team Raid, then `/addplayer name, p3` (the boss fills p4).
+- Find a battle: pick [Gen 9] AMC Team Raid (your own teams) or [Gen 9] AMC Random Team Raid in the format list and
+  click **Battle!** The raid starts as soon as 3 players are searching that format.
+- With friends: challenge one of them in either raid format, then invite the third with `/raid invite name` or the
+  **Add Player** box in the battle (the boss fills p4).
+- Random-teams lobby: `/raid new [division]` in a chat room. Others click **Join**, or you invite them with the
+  lobby's **Invite** box or `/raid invite name`, which PMs them a Join button. The battle starts at 3.
 - `/raid division Algebra II` (or `any`) picks the division for raids you start; `/raid divisions` lists them.
 
 Data: `data/famat/team.idx` (JSON `{problems: [{id, division, exam, year, num, of, ans, parts: {A, B, C, D}, sol}]}`;

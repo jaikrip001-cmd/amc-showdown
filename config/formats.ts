@@ -42,7 +42,7 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 	gameType: 'freeforall',
 	rated: false,
 	tournamentShow: false,
-	searchShow: false,
+	// listed under "Find a battle": the raid starts once 3 players are searching (the boss is the 4th)
 	onBegin() {
 		const boss = this.sides[3]!;
 		for (const side of this.sides.slice(0, 3)) {

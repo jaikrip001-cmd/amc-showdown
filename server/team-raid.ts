@@ -821,7 +821,19 @@ export function renderLobby(lobby: RaidLobby, closed = '') {
 	return `<div class="infobox"><b>&#9876;&#65039; Team Raid</b> <small>FAMAT ${div} Team questions</small><br />` +
 		`3 players vs. a raid boss. Players (${lobby.members.length}/3): <b>${names.join(', ')}</b><br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button> ` +
-		`<button class="button" name="send" value="/raid leave">Leave</button></div>`;
+		`<button class="button" name="send" value="/raid leave">Leave</button>` +
+		`<form data-submitsend="/raid invite {username}" style="margin-top:4px">` +
+		`<input name="username" class="textbox" placeholder="Username" /> ` +
+		`<button class="button" type="submit">Invite</button></form></div>`;
+}
+
+/** The PM a lobby invite sends: who's in, and a Join button. */
+export function renderInvite(lobby: RaidLobby, from: string) {
+	const names = lobby.members.map(id => esc(Users.get(id)?.name || id));
+	return `<div class="infobox"><b>&#9876;&#65039; ${esc(from)} invited you to a Team Raid</b> ` +
+		`<small>FAMAT ${esc(lobby.division || 'all divisions')} Team questions, random teams</small><br />` +
+		`Players (${lobby.members.length}/3): ${names.join(', ')}<br />` +
+		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button></div>`;
 }
 
 export type BossKind = 'legendary' | 'tera' | 'mega' | 'dynamax' | 'eternamax';

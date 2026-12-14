@@ -20,6 +20,7 @@ const PERIODIC_MATCH_INTERVAL = 60 * SECONDS;
 
 import type { ChallengeType } from './room-battle';
 import { BattleReady, BattleChallenge, GameChallenge, BattleInvite, challenges } from './ladders-challenges';
+import { isRaidFormat } from './team-raid';
 
 export interface LadderRating {
 	elo: number;
@@ -445,7 +446,7 @@ class Ladder extends LadderStore {
 		let formatTable = Ladders.searches.get(formatid);
 		if (!formatTable) {
 			formatTable = {
-				playerCount: Dex.formats.get(formatid).playerCount,
+				playerCount: searchPlayerCount(formatid),
 				searches: new Map(),
 			};
 			Ladders.searches.set(formatid, formatTable);
@@ -537,8 +538,7 @@ class Ladder extends LadderStore {
 			}
 			return undefined;
 		}
-		const format = Dex.formats.get(formatid);
-		const delayedStart = format.playerCount > players.length ? 'multi' : false;
+		const delayedStart = searchPlayerCount(formatid) > players.length ? 'multi' : false;
 		return Rooms.createBattle({
 			format: formatid,
 			players,
@@ -547,6 +547,12 @@ class Ladder extends LadderStore {
 			delayedStart,
 		});
 	}
+}
+
+/** Players a search needs: a Team Raid starts with 3, since the server fills the 4th slot with the boss bot. */
+function searchPlayerCount(formatid: string) {
+	const playerCount = Dex.formats.get(formatid).playerCount;
+	return isRaidFormat(formatid) ? playerCount - 1 : playerCount;
 }
 
 function getLadder(formatid: string) {

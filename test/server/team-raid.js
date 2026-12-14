@@ -8,6 +8,7 @@ const path = require('path');
 const { makeUser } = require('../users-utils');
 const TeamRaid = require('../../dist/server/team-raid');
 const common = require('../common');
+global.Ladders = require('../../dist/server/ladders').Ladders;
 
 // 1x1 white PNG
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC', 'base64');
@@ -286,6 +287,68 @@ describe('Team Raid', () => {
 			await sleep(100);
 			const request = JSON.parse(battle.p1.request.request);
 			assert.equal(request.side.pokemon.length, 3);
+		});
+
+		it('is listed under Find a battle and starts once 3 players search', () => {
+			assert(Dex.formats.get(TeamRaid.RANDOM_FORMAT_ID).searchShow);
+			assert(Dex.formats.get(TeamRaid.FORMAT_ID).searchShow);
+			const ips = ['10.1.0.1', '10.1.0.2', '10.1.0.3'];
+			const searchers = users.map((user, i) => {
+				user.destroy();
+				const searcher = makeUser(`Searcher ${i + 1}`, ips[i]);
+				Users.users.set(searcher.id, searcher);
+				return searcher;
+			});
+			users = searchers;
+			for (const [i, user] of users.entries()) {
+				const ready = new Ladders.BattleReady(user.id, TeamRaid.RANDOM_FORMAT_ID, user.battleSettings, 1000);
+				Ladders(TeamRaid.RANDOM_FORMAT_ID).addSearch(ready, user);
+				if (i < 2) assert.equal(user.games.size, 0, 'no battle before the third player');
+			}
+			assert.equal(Ladders.searches.get(TeamRaid.RANDOM_FORMAT_ID).searches.size, 0);
+			const [roomid] = [...users[0].games];
+			room = Rooms.get(roomid);
+			battle = room.battle;
+			assert(battle.raid);
+			assert(battle.p4.isRaidBoss);
+			assert(battle.started);
+			assert.deepEqual(battle.players.slice(0, 3).map(p => p.id).sort(), users.map(u => u.id).sort());
+		});
+
+		it('/raid invite fills the open slot of a raid challenge', async () => {
+			room = Rooms.createBattle({
+				format: TeamRaid.RANDOM_FORMAT_ID,
+				players: users.slice(0, 2).map(user => ({ user })),
+				delayedStart: 'multi',
+				challengeType: 'challenge',
+			});
+			battle = room.battle;
+			assert.match(log(), /This Team Raid needs a third player/);
+			for (const user of users) Users.users.set(user.id, user);
+			users[0].joinRoom(room.roomid);
+			await Chat.parse(`/raid invite ${users[2].name}`, room, users[0], users[0].connections[0]);
+			assert.equal(battle.p3.invite, users[2].id);
+			await Chat.parse(`/acceptbattle ${users[0].id}`, null, users[2], users[2].connections[0]);
+			assert(battle.started);
+			assert.equal(battle.p3.id, users[2].id);
+		});
+
+		it('/raid invite sends a Join button to a lobby', async () => {
+			const lobbyRoom = Rooms.createChatRoom('raidtest', 'Raid Test', {});
+			for (const user of users) {
+				Users.users.set(user.id, user);
+				user.joinRoom(lobbyRoom.roomid);
+			}
+			try {
+				await Chat.parse(`/raid new`, lobbyRoom, users[0], users[0].connections[0]);
+				const sent = [];
+				users[1].send = msg => sent.push(msg);
+				await Chat.parse(`/raid invite ${users[1].name}`, lobbyRoom, users[0], users[0].connections[0]);
+				assert(sent.some(msg => msg.includes('invited you to a Team Raid') && msg.includes(`/raid join ${users[0].id}`)));
+			} finally {
+				TeamRaid.lobbies.delete(users[0].id);
+				lobbyRoom.destroy();
+			}
 		});
 
 		it('trims random teams to 3 Pokemon and makes status fail on the boss', async () => {

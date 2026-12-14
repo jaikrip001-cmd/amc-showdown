@@ -1469,6 +1469,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (!delayStart) {
 			Rooms.global.onCreateBattleRoom(users as User[], this.room, { rated: this.rated });
 			this.started = true;
+		} else if (delayStart === 'multi' && this.raid) {
+			this.room.add(`|uhtml|invites|<div class="broadcast broadcast-blue"><strong>This Team Raid needs a third player</strong><br />Invite someone with the box below or <code>/raid invite [name]</code>. The boss is already here.</div>`);
 		} else if (delayStart === 'multi') {
 			this.room.add(`|uhtml|invites|<div class="broadcast broadcast-blue"><strong>This is a 4-player challenge battle</strong><br />The players will need to add more players before the battle can start.</div>`);
 		}
