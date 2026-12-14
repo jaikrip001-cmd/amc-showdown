@@ -48,6 +48,10 @@ Starting one:
 - Random-teams lobby: `/raid new [division]` in a chat room. Others click **Join**, or you invite them with the
   lobby's **Invite** box or `/raid invite name`, which PMs them a Join button. The battle starts at 3.
 - `/raid division Algebra II` (or `any`) picks the division for raids you start; `/raid divisions` lists them.
+- `/raid test feb reg` picks the competition (January/February/March Regional, the Invitationals, State, National, or
+  `regional`/`invitational` for all of them, or `any`); `/raid tests` lists the ones with Team questions in your division.
+- Both are also dropdowns on the lobby card (host only) and on a card in the raid battle, where any player can change
+  them; a change applies from the next round.
 
 The raid recap at the end shows the worked solution under each Team question you missed (where the test has one) and
 a **Solution** button for the rest (`/quizsolution`).

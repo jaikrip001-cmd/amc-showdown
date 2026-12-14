@@ -228,8 +228,8 @@ describe('Team Raid', () => {
 			oldData = Config.famatdata;
 			const parts = { A: '11', B: '1/30', C: '55', D: '11/5' };
 			Config.famatdata = makeBank([
-				{ id: 'famat-test-1', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', num: 1, of: 15, parts },
-				{ id: 'famat-test-2', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', num: 2, of: 15, parts },
+				{ id: 'famat-test-1', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', round: 'February Regional', num: 1, of: 15, parts },
+				{ id: 'famat-test-2', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', round: 'State', num: 2, of: 15, parts },
 				{ id: 'famat-test-nod', division: 'Geometry', exam: 'Test Geometry Team', num: 3, of: 15, parts: { A: '1', B: '2', C: '3' } },
 				// no part answers: used whole
 				{ id: 'famat-test-w1', division: 'Calculus', exam: 'Test Calculus Team', num: 5, of: 15, ans: '7' },
@@ -336,7 +336,9 @@ describe('Team Raid', () => {
 						battle.answer(user, '11/5');
 					} else if (player.request.isWait === false) {
 						const req = JSON.parse(player.request.request);
-						battle.choose(user, `${req.forceSwitch ? 'default' : 'move 1'}|${player.request.rqid}`);
+						// the first move that isn't disabled (Choice lock, Taunt, no PP...)
+						const slot = req.forceSwitch ? 0 : req.active[0].moves.findIndex(m => !m.disabled) + 1;
+						battle.choose(user, `${slot ? `move ${slot}` : 'default'}|${player.request.rqid}`);
 					}
 				}
 				await sleep(20);
@@ -352,6 +354,50 @@ describe('Team Raid', () => {
 				}
 			}
 			assert(battle.ended || battle.turn >= 8, `only reached turn ${battle.turn}`);
+		});
+
+		it('picks questions from the chosen competition', () => {
+			assert.deepEqual(TeamRaid.tests('Algebra I'), ['February Regional', 'State']);
+			assert.equal(TeamRaid.parseTest('feb reg'), 'February Regional');
+			for (let i = 0; i < 10; i++) {
+				assert.equal(TeamRaid.pickTeamQuestion('Algebra I', new Set(), Math.random, false, 'State').id, 'famat-test-2');
+				assert.equal(TeamRaid.pickTeamQuestion('', new Set(), Math.random, false, 'Regional').id, 'famat-test-1');
+			}
+		});
+
+		it('lets the party change the competition from the battle', async () => {
+			create('Algebra I');
+			await sleep(50);
+			assert.match(log(), /Raid questions/);
+			for (const user of users) Users.users.set(user.id, user);
+			users[1].joinRoom(room.roomid);
+			await Chat.parse(`/raid test state`, room, users[1], users[1].connections[0]);
+			assert.equal(battle.raid.test, 'State');
+			assert.equal(battle.raid.division, 'Algebra I');
+			for (const user of users) battle.choose(user, 'move 4');
+			assert.equal(battle.raid.round.q.id, 'famat-test-2');
+			await Chat.parse(`/raid test national`, room, users[1], users[1].connections[0]);
+			assert.equal(battle.raid.test, 'State', 'no Algebra I Team questions from Nationals');
+		});
+
+		it('uses the host\'s competition in a new lobby', async () => {
+			const lobbyRoom = Rooms.createChatRoom('raidtest2', 'Raid Test 2', {});
+			for (const user of users) Users.users.set(user.id, user);
+			users[0].joinRoom(lobbyRoom.roomid);
+			try {
+				await Chat.parse(`/raid division algebra 1`, lobbyRoom, users[0], users[0].connections[0]);
+				await Chat.parse(`/raid test feb reg`, lobbyRoom, users[0], users[0].connections[0]);
+				await Chat.parse(`/raid new`, lobbyRoom, users[0], users[0].connections[0]);
+				const lobby = TeamRaid.lobbies.get(users[0].id);
+				assert.equal(lobby.test, 'February Regional');
+				await Chat.parse(`/raid test state`, lobbyRoom, users[0], users[0].connections[0]);
+				assert.equal(lobby.test, 'State');
+			} finally {
+				TeamRaid.lobbies.delete(users[0].id);
+				TeamRaid.setTest(users[0].id, '');
+				TeamRaid.setDivision(users[0].id, '');
+				lobbyRoom.destroy();
+			}
 		});
 
 		it('skips Team Meteor for questions without a part D', async () => {

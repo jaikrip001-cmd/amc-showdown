@@ -5,6 +5,31 @@
  */
 import * as TeamRaid from '../team-raid';
 
+/** The division/competition in effect where the user is: their raid battle, their lobby, or their own setting. */
+function currentFilter(room: Room | null, user: User) {
+	const raid = room?.battle?.raid;
+	if (raid && room!.battle!.playerTable[user.id]) return { division: raid.division, test: raid.test };
+	const lobby = TeamRaid.lobbies.get(user.id);
+	if (lobby) return { division: lobby.division, test: lobby.test };
+	return { division: TeamRaid.getDivision(user.id), test: TeamRaid.getTest(user.id) };
+}
+/** Save the new division/competition and apply it to the user's raid battle or the lobby they host. */
+function applyFilter(context: Chat.CommandContext, room: Room | null, user: User, division: string, test: string) {
+	const battle = room?.battle;
+	const name = TeamRaid.filterName(division, test);
+	if (battle?.raid && battle.playerTable[user.id] && !battle.playerTable[user.id].isRaidBoss) {
+		battle.raid.setFilter(division, test);
+		return context.sendReply(`This raid now uses ${name} Team questions (from the next round).`);
+	}
+	const lobby = TeamRaid.lobbies.get(user.id);
+	if (lobby) {
+		lobby.division = division;
+		lobby.test = test;
+		updateCard(lobby);
+	}
+	context.sendReply(`Raids you start will use ${name} Team questions.`);
+}
+
 function updateCard(lobby: TeamRaid.RaidLobby, closed = '') {
 	const room = Rooms.get(lobby.roomid);
 	if (!room) return;
@@ -34,7 +59,8 @@ export const commands: Chat.ChatCommands = {
 				if (err instanceof Chat.ErrorMessage) throw err;
 				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx). Tell the host.`);
 			}
-			const lobby: TeamRaid.RaidLobby = { host: user.id, roomid: room.roomid, division, members: [user.id] };
+			const test = TeamRaid.getTest(user.id);
+			const lobby: TeamRaid.RaidLobby = { host: user.id, roomid: room.roomid, division, test, members: [user.id] };
 			TeamRaid.lobbies.set(user.id, lobby);
 			room.add(`|uhtml|teamraid-${user.id}|${TeamRaid.renderLobby(lobby)}`).update();
 		},
@@ -114,7 +140,49 @@ export const commands: Chat.ChatCommands = {
 				throw new Chat.ErrorMessage(`Unknown division "${target}". Choose from: ${TeamRaid.divisions().join(', ')}, or "any".`);
 			}
 			TeamRaid.setDivision(user.id, division);
-			this.sendReply(`Raids you start (lobby or challenge) will use ${division || 'every division'}. It applies to the next raid.`);
+			// a competition that has nothing in the new division goes back to "any"
+			let test = TeamRaid.getTest(user.id);
+			if (test && !TeamRaid.questionCount(division, test)) {
+				test = '';
+				TeamRaid.setTest(user.id, '');
+			}
+			applyFilter(this, room, user, division, test);
+		},
+		test: 'competition',
+		comp: 'competition',
+		competition(target, room, user) {
+			if (!target.trim()) {
+				return this.sendReply(`Your raids use ${TeamRaid.filterName(TeamRaid.getDivision(user.id), TeamRaid.getTest(user.id))}. ` +
+					`Change the competition with /raid test [name] (like "feb reg", "state", "invitational" or "any"); /raid tests lists them.`);
+			}
+			const test = TeamRaid.parseTest(target);
+			if (test === null) {
+				throw new Chat.ErrorMessage(`Unknown competition "${target}". Try "feb reg", "march inv", "state", "national", "regional", "invitational" or "any".`);
+			}
+			const division = currentFilter(room, user).division;
+			let count: number;
+			try {
+				count = TeamRaid.questionCount(division, test);
+			} catch {
+				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+			}
+			if (test && !count) {
+				throw new Chat.ErrorMessage(`There are no ${division || ''} Team questions from ${test}. ` +
+					`Ones that have them: ${TeamRaid.tests(division).join(', ') || 'none'}.`);
+			}
+			TeamRaid.setTest(user.id, test);
+			applyFilter(this, room, user, division, test);
+		},
+		tests(target, room, user) {
+			const division = target.trim() ? TeamRaid.parseDivision(target) : currentFilter(room, user).division;
+			if (division === null) throw new Chat.ErrorMessage(`Unknown division "${target}".`);
+			let list: string[];
+			try {
+				list = TeamRaid.tests(division).map(t => `${t} (${TeamRaid.questionCount(division, t)})`);
+			} catch {
+				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+			}
+			this.sendReply(`Competitions with ${division || 'any division'} Team questions: ${list.join(', ') || 'none'}`);
 		},
 		divisions(target, room, user) {
 			let list: string[];
@@ -138,7 +206,10 @@ export const commands: Chat.ChatCommands = {
 		`/raid invite [username] - Invite someone to your raid: they get a PM with a Join button. In a Team Raid battle ` +
 		`that's waiting for players, it adds them to the next open slot (same as the Add Player box).`,
 		`/raid leave - Leave the lobby you're in. /raid cancel - Close the lobby you're hosting.`,
-		`/raid division [name|any] - Choose the FAMAT division for raids you start (also for challenge battles you start).`,
+		`/raid division [name|any] - Choose the FAMAT division for raids you start (also for challenge battles you start). ` +
+		`In a raid battle, any player can change it for the next round.`,
+		`/raid test [competition|any] - Choose the FAMAT competition, e.g. "feb reg", "march inv", "state", "national", ` +
+		`or "regional"/"invitational" for all of them. Works like /raid division. /raid tests lists the ones with Team questions.`,
 		`/raid divisions - List the divisions that have FAMAT Team questions.`,
 		`Quickest way in: pick [Gen 9] AMC Team Raid (your own teams, Doubles Ubers rules, 3 Pok&eacute;mon) or ` +
 		`[Gen 9] AMC Random Team Raid in the format list and click Battle! The raid starts once 3 players are searching.`,

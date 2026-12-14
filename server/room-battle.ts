@@ -514,6 +514,8 @@ export interface RoomBattleOptions {
 	raidBoss?: { name: string, team: string };
 	/** Team Raid: FAMAT division for the questions ('' = any) */
 	raidDivision?: string;
+	/** Team Raid: the FAMAT competition ('' = any); defaults to the first player's /raid test */
+	raidTest?: string;
 }
 
 export class RoomBattle extends RoomGame<RoomBattlePlayer> {
@@ -617,7 +619,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				boss.knownActive = true;
 				boss.hasTeam = true;
 				const host = options.players[0]?.user;
-				this.raid = new TeamRaid.RaidController(this, options.raidDivision ?? (host ? TeamRaid.getDivision(host.id) : ''));
+				this.raid = new TeamRaid.RaidController(this, options.raidDivision ?? (host ? TeamRaid.getDivision(host.id) : ''),
+					options.raidTest ?? (host ? TeamRaid.getTest(host.id) : ''));
 				continue;
 			}
 			const player = this.addPlayer(p?.user || null, p || null);
@@ -1491,6 +1494,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			}
 			return user;
 		});
+		this.raid?.showFilterCard();
 		if (!delayStart) {
 			Rooms.global.onCreateBattleRoom(users as User[], this.room, { rated: this.rated });
 			this.started = true;

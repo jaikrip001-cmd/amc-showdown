@@ -59,6 +59,8 @@ export interface TeamQuestion {
 	id: string;
 	division: string;
 	exam: string;
+	/** the competition, e.g. "February Regional", "State" */
+	round?: string;
 	year?: number;
 	num: number;
 	/** questions in that test (for scaling time by question number) */
@@ -139,14 +141,42 @@ export function getDivision(userid: string) {
 export function setDivision(userid: string, division: string) {
 	divisionPrefs.set(userid, division);
 }
-export function questionCount(division: string) {
-	return getBank().filter(q => !division || q.division === division).length;
+/** Competition each user wants for raids they start ('' = any), e.g. "February Regional", or "Regional" for all. */
+const testPrefs = new Map<string, string>();
+export function getTest(userid: string) {
+	return testPrefs.get(userid) || '';
+}
+export function setTest(userid: string, test: string) {
+	testPrefs.set(userid, test);
+}
+/** "feb reg", "state", "invitational", "any" -> a competition ('' = any), like /famattest. */
+export function parseTest(text: string): string | null {
+	return QuizGate.parseTest(text);
+}
+function matchesTest(q: TeamQuestion, test: string) {
+	return !test || q.round === test || (q.round || '').endsWith(' ' + test);
+}
+/** Competitions that have Team questions (in this division), in FAMAT's order. */
+export function tests(division = ''): string[] {
+	const have = new Set(getBank().filter(q => !division || q.division === division).map(q => q.round || ''));
+	return QuizGate.FAMAT_TESTS.filter(t => have.has(t));
+}
+export function questionCount(division: string, test = '') {
+	return getBank().filter(q => (!division || q.division === division) && matchesTest(q, test)).length;
+}
+/** "Algebra I, February Regional" / "all divisions, any competition" */
+export function filterName(division: string, test: string) {
+	const comp = test ? (/^(Regional|Invitational)$/.test(test) ? `all ${test}s` : test) : 'any competition';
+	return `${division || 'all divisions'}, ${comp}`;
 }
 
 export function pickTeamQuestion(
-	division: string, asked: Set<string>, rng: () => number = Math.random, wholeOnly = false
+	division: string, asked: Set<string>, rng: () => number = Math.random, wholeOnly = false, test = ''
 ): TeamQuestion {
-	const pool = getBank().filter(q => (!division || q.division === division) && (!wholeOnly || hasAnswer(q)));
+	const inDivision = getBank().filter(q => (!division || q.division === division) && (!wholeOnly || hasAnswer(q)));
+	const inTest = inDivision.filter(q => matchesTest(q, test));
+	// a competition with nothing left for this kind of round falls back to the whole division
+	const pool = inTest.length ? inTest : inDivision;
 	if (!pool.length) throw new Error(`No FAMAT Team questions${division ? ` for ${division}` : ``} in ${dataDir()}`);
 	let fresh = pool.filter(q => !asked.has(q.id));
 	if (!fresh.length) {
@@ -461,13 +491,29 @@ interface Round {
 export class RaidController {
 	readonly battle: RoomBattle;
 	division: string;
+	/** competition, e.g. "February Regional" ('' = any) */
+	test: string;
 	asked = new Set<string>();
 	logs = new Map<string, RaidLogEntry[]>();
 	round: Round | null = null;
 	roundCount = 0;
-	constructor(battle: RoomBattle, division = '') {
+	constructor(battle: RoomBattle, division = '', test = '') {
 		this.battle = battle;
 		this.division = division;
+		this.test = test;
+	}
+	/** Change the question pool mid-raid; it applies from the next round. */
+	setFilter(division: string, test: string) {
+		this.division = division;
+		this.test = test;
+		this.battle.room.add(`|-message|Raid questions from now on: FAMAT ${filterName(division, test)} Team.`);
+		this.showFilterCard(true);
+	}
+	/** The card with the raid's division and competition dropdowns (any party member can change them). */
+	showFilterCard(change = false) {
+		const html = `<div class="infobox"><b>&#128218; Raid questions</b> <small>(any player can change these; ` +
+			`it applies from the next round)</small>${renderFilterMenus(this.division, this.test, this.battle.roomid)}</div>`;
+		this.battle.room.add(`|${change ? 'uhtmlchange' : 'uhtml'}|raidfilter|${html}`).update();
 	}
 
 	party() {
@@ -500,7 +546,7 @@ export class RaidController {
 	startRound(): Round | null {
 		let q: TeamQuestion;
 		try {
-			q = pickTeamQuestion(this.division, this.asked);
+			q = pickTeamQuestion(this.division, this.asked, Math.random, false, this.test);
 		} catch (err: any) {
 			console.error(`[teamraid] could not load a question: ${err.message}`);
 			this.battle.room.add(`|error|FAMAT Team data is missing on this server (data/famat/team.idx), so moves go through without questions. Tell the host.`).update();
@@ -514,7 +560,7 @@ export class RaidController {
 			if (kind === 'parts') {
 				assign.set(p.slot, { q, label: PART_LABELS[(i + num - 1) % PART_LABELS.length] });
 			} else {
-				assign.set(p.slot, { q: i ? pickTeamQuestion(this.division, this.asked, Math.random, true) : q, label: '' });
+				assign.set(p.slot, { q: i ? pickTeamQuestion(this.division, this.asked, Math.random, true, this.test) : q, label: '' });
 			}
 		});
 		this.round = { num, kind, q, assign, open: new Map(), held: new Map(), results: new Map(), meteor: null, done: false };
@@ -822,6 +868,8 @@ export interface RaidLobby {
 	host: ID;
 	roomid: RoomID;
 	division: string;
+	/** competition ('' = any) */
+	test: string;
 	members: ID[];
 }
 export const lobbies = new Map<ID, RaidLobby>();
@@ -833,12 +881,13 @@ export function findLobby(userid: ID) {
 
 export function renderLobby(lobby: RaidLobby, closed = '') {
 	const names = lobby.members.map(id => Users.get(id)?.name || id).map(n => n.replace(/</g, '&lt;'));
-	const div = lobby.division || 'all divisions';
+	const div = esc(filterName(lobby.division, lobby.test));
 	if (closed) {
 		return `<div class="infobox">&#9876;&#65039; Team Raid (${div}) by ${names[0] || lobby.host}: ${closed}</div>`;
 	}
 	return `<div class="infobox"><b>&#9876;&#65039; Team Raid</b> <small>FAMAT ${div} Team questions</small><br />` +
 		`3 players vs. a raid boss. Players (${lobby.members.length}/3): <b>${names.join(', ')}</b><br />` +
+		`${renderFilterMenus(lobby.division, lobby.test)}<small>(only ${names[0] || lobby.host} can change these)</small><br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button> ` +
 		`<button class="button" name="send" value="/raid leave">Leave</button>` +
 		`<form data-submitsend="/raid invite {username}" style="margin-top:4px">` +
@@ -846,11 +895,35 @@ export function renderLobby(lobby: RaidLobby, closed = '') {
 		`<button class="button" type="submit">Invite</button></form></div>`;
 }
 
+function menu(label: string, field: string, cmd: string, options: [string, string][], current: string, roomid = '') {
+	if (roomid) cmd = `/msgroom ${roomid},${cmd}`;
+	const opts = options.map(([v, t]) => `<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(t)}</option>`);
+	return `<form data-submitsend="${esc(cmd)} {${field}}" style="display:inline-block;margin:2px 8px 2px 0">` +
+		`<small>${esc(label)}:</small> <select name="${field}">${opts.join('')}</select> ` +
+		`<button class="button" type="submit">Go</button></form>`;
+}
+/** Dropdowns for the raid's division and competition (only competitions with Team questions in that division). */
+export function renderFilterMenus(division: string, test: string, roomid = '') {
+	let divs: string[] = [];
+	let comps: string[] = [];
+	try {
+		divs = divisions();
+		comps = tests(division);
+	} catch {}
+	const umbrella = ['Regional', 'Invitational'].filter(t => comps.some(c => c.endsWith(' ' + t)));
+	const divOptions: [string, string][] = [['any', 'All divisions'], ...divs.map(d => [d, d] as [string, string])];
+	const testOptions: [string, string][] = [['any', 'Any competition'],
+		...umbrella.map(t => [t, `All ${t}s`] as [string, string]), ...comps.map(t => [t, t] as [string, string])];
+	const divMenu = menu('Division', 'raiddiv', '/raid division', divOptions, division || 'any', roomid);
+	const testMenu = menu('Competition', 'raidtest', '/raid test', testOptions, test || 'any', roomid);
+	return `<div style="margin:4px 0">${divMenu}${testMenu}</div>`;
+}
+
 /** The PM a lobby invite sends: who's in, and a Join button. */
 export function renderInvite(lobby: RaidLobby, from: string) {
 	const names = lobby.members.map(id => esc(Users.get(id)?.name || id));
 	return `<div class="infobox"><b>&#9876;&#65039; ${esc(from)} invited you to a Team Raid</b> ` +
-		`<small>FAMAT ${esc(lobby.division || 'all divisions')} Team questions, random teams</small><br />` +
+		`<small>FAMAT ${esc(filterName(lobby.division, lobby.test))} Team questions, random teams</small><br />` +
 		`Players (${lobby.members.length}/3): ${names.join(', ')}<br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button></div>`;
 }
@@ -920,6 +993,7 @@ export function startRaid(lobby: RaidLobby) {
 		players: users.map(user => ({ user: user!, team: makePartyTeam() })),
 		raidBoss: { name: BOSS_NAME, team: makeBoss() },
 		raidDivision: lobby.division,
+		raidTest: lobby.test,
 		challengeType: 'challenge',
 		rated: 0,
 	} as any);
