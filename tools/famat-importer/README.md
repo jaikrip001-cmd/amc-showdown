@@ -62,3 +62,10 @@ test first, or an answer grid above the worked solutions) the last numbered run 
 Output: `solutions/<problem id>.png`, served from `data/famat/solutions/`. `build_famat.py` writes them as it goes
 (`FAMAT_SOLUTIONS=0` skips them); `build_solutions.py OUTDIR data/famat/problems.idx` adds them to an existing
 dataset. About 13,700 of the 17,600 problems get one; handwritten keys and letter-only keys don't.
+
+## Team solutions (`build_team_solutions.py`)
+`build_team_solutions.py OUTDIR data/famat/team.idx` does the same for the Team Raid questions, from each test's
+`*_Team_Solutions` document (or the solutions half of `*_Team_Combined`). Team solutions headed "Question 4" or
+"Problem 4" are read as "4.". There is no letter to check, so a test keeps its solutions only if at least half of the
+crops that can be checked show one of their own answers (any part or final answer of 2+ characters), which catches a
+shifted numbering. About 820 of the 1,100 Team questions get one.

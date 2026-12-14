@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.2.5** (see [Updates](#updates))
+**Current version: 1.2.7** (see [Updates](#updates))
 
 ## Play it
 
@@ -106,6 +106,13 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.2.7: Solutions in the Team Raid recap
+- **Team Raid solutions**: the recap at the end of a raid now shows the worked solution under each FAMAT Team question
+  you missed, like the regular FAMAT review, and the others get a **Solution** button. A question that came up twice
+  (parts A-C, then Team Meteor's part D) is shown once.
+- About 820 of the 1,100 Team questions have one (153 of 191 tests). Tests that only have an answer key still show just
+  the answers.
 
 ### 1.2.5: Pick your division at battle start
 - **Setup card at the start of every battle**: before your first move, each player gets a card with dropdowns for the

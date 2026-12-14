@@ -28,6 +28,36 @@ def body_chars(text):
     return len(re.sub(r'\s+', '', t))
 
 
+def squash(s):
+    return re.sub(r'\s+', '', s).lower()
+
+
+def crop_team_solutions(doc, p0, p1, answers, n, doc_key='', ocr=True, combined=False):
+    """FAMAT Team solutions. answers: {num: [answer texts of the question's parts and final answer]}; n: questions
+    on the test. A crop is kept if it is more than a bare list of answers; the test is kept if most of its crops that
+    can be checked (an answer of 2+ characters) show one of their own answers, so the numbering lines up."""
+    sols, info = crop_test(doc, p0, p1, doc_key=doc_key, ocr=ocr, stop_on_restart=False, solutions=True)
+    texts = info['texts']
+    if combined and not info['restarts']:
+        return {}, 'no solutions after the test'
+    keep, checked, hits = {}, 0, 0
+    for num, im in sols.items():
+        if num > n or num in info['dubious']: continue
+        if im.height * 1000 / max(im.width, 1000) > MAX_H: continue
+        t = texts.get(num, '')
+        if body_chars(t) < 12 and num not in info['graphics'] and not info['scanned']: continue
+        vals = [squash(v) for a in answers.get(num, []) for v in a.split('|') if len(squash(v)) >= 2]
+        if vals:
+            checked += 1
+            hits += any(v in squash(t) for v in vals)
+        keep[num] = im
+    if checked >= 3 and hits < 0.5 * checked:
+        return {}, f'only {hits}/{checked} solutions show their answer'
+    if len(keep) < MIN_COVER * min(n, max(answers) if answers else n):
+        return {}, f'only {len(keep)}/{n} solutions found'
+    return keep, f'{len(keep)}/{n} solutions ({hits}/{checked} show their answer)'
+
+
 def crop_solutions(doc, p0, p1, key, n, doc_key='', ocr=True, combined=False):
     """key: {num: accepted letters}; n: problems on the test. Returns ({num: PIL image}, log note)."""
     sols, info = crop_test(doc, p0, p1, doc_key=doc_key, ocr=ocr, stop_on_restart=False, solutions=True)

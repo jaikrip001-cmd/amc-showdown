@@ -134,6 +134,42 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('review with worked solutions', () => {
+		let oldData;
+		const q1 = { id: 'famatteam-x-t1-01', division: 'Algebra I', exam: '2020 X Algebra I Team', num: 1, of: 15,
+			parts: { A: '4', B: '-6', C: '8', D: '4' } };
+		const q2 = { id: 'famatteam-x-t1-02', division: 'Algebra I', exam: '2020 X Algebra I Team', num: 2, of: 15,
+			ans: '12' };
+		before(() => {
+			oldData = Config.famatdata;
+			Config.famatdata = makeBank([q1, q2]);
+			fs.mkdirSync(path.join(Config.famatdata, 'solutions'));
+			fs.writeFileSync(path.join(Config.famatdata, 'solutions', `${q1.id}.png`), Buffer.concat([PNG, Buffer.from([1])]));
+		});
+		after(() => {
+			fs.rmSync(Config.famatdata, { recursive: true, force: true });
+			Config.famatdata = oldData;
+		});
+		it('shows the solution under a missed question, once, and a button for the rest', () => {
+			const sol = TeamRaid.solutionDataUri(q1);
+			assert(sol);
+			assert(!TeamRaid.hasSolution(q2));
+			let html = TeamRaid.renderReview([
+				{ q: q1, label: 'C', picked: '', outcome: 'blank' },
+				{ q: q1, label: 'D', picked: '3', outcome: 'wrong' },
+				{ q: q2, label: '', picked: '12', outcome: 'correct' },
+			]);
+			assert.equal(html.split(sol).length - 1, 1);
+			assert(!html.includes('/quizsolution'));
+			html = TeamRaid.renderReview([{ q: q1, label: 'A', picked: '4', outcome: 'correct' }]);
+			assert(!html.includes(sol));
+			assert(html.includes(`/quizsolution ${q1.id}`));
+			assert(TeamRaid.renderSolution(q1).includes(sol));
+			assert(TeamRaid.renderSolution(q1).includes('D: <b>4</b>'));
+			assert(TeamRaid.renderSolution(q2).includes('No worked solution'));
+		});
+	});
+
 	describe('battle', () => {
 		const party = 'Weavile||lifeorb||swordsdance,knockoff,iceshard,iciclecrash|Jolly|,252,,,4,252|||||';
 		const boss = 'Snorlax||leftovers||bodyslam,earthquake,curse,rest|Adamant|252,252,4,,,|||||100';

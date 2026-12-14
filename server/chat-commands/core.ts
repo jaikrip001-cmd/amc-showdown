@@ -1205,7 +1205,7 @@ export const commands: Chat.ChatCommands = {
 		}
 	},
 	quizsolutionhelp: [
-		`/quizsolution [problem id] - In a battle, shows a problem you've already answered with its worked solution (FAMAT tests that have one). The Solution buttons in /quizreview use this.`,
+		`/quizsolution [problem id] - In a battle, shows a problem you've already answered with its worked solution (FAMAT tests that have one, Team Raid questions too). The Solution buttons in /quizreview use this.`,
 	],
 	quizreviewhelp: [
 		`/quizreview - In a battle, shows every problem you've been asked so far, your answers, and links to the worked solutions. It also appears automatically when the battle ends.`,

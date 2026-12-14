@@ -49,8 +49,13 @@ Starting one:
   lobby's **Invite** box or `/raid invite name`, which PMs them a Join button. The battle starts at 3.
 - `/raid division Algebra II` (or `any`) picks the division for raids you start; `/raid divisions` lists them.
 
+The raid recap at the end shows the worked solution under each Team question you missed (where the test has one) and
+a **Solution** button for the rest (`/quizsolution`).
+
 Data: `data/famat/team.idx` (JSON `{problems: [{id, division, exam, year, num, of, ans, parts: {A, B, C, D}, sol}]}`;
-`ans` and each part are free-response text, `|` separates accepted alternatives) plus `data/famat/images/<id>.png`.
+`ans` and each part are free-response text, `|` separates accepted alternatives) plus `data/famat/images/<id>.png` and, optionally,
+worked solutions in `data/famat/solutions/<id>.png` (`FAMAT_DIR=... python3 tools/famat-importer/build_team_solutions.py
+out data/famat/team.idx`, then copy `out/solutions` into `data/famat/`).
 Settings: `exports.raidseconds` (flat seconds per part), `exports.raidtimescale` (multiplies the scaled time),
 `exports.raidnometeor` (true turns Team Meteor off), `exports.famatdata` (another data folder).
 

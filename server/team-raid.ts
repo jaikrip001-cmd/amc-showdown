@@ -300,6 +300,36 @@ export function imageDataUri(q: TeamQuestion): string {
 	return `data:image/png;base64,${buf.toString('base64')}`;
 }
 const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
+
+/** Worked solution of a Team question: data/famat/solutions/<id>.png (from famat-importer/build_team_solutions.py). */
+function solutionPath(q: TeamQuestion): string | null {
+	if (!/^[\w-]+$/.test(q.id)) return null;
+	const file = path.join(dataDir(), 'solutions', `${q.id}.png`);
+	return fs.existsSync(file) ? file : null;
+}
+export function hasSolution(q: TeamQuestion): boolean {
+	return !!solutionPath(q);
+}
+export function solutionDataUri(q: TeamQuestion): string {
+	const file = solutionPath(q);
+	return file ? `data:image/png;base64,${fs.readFileSync(file).toString('base64')}` : '';
+}
+/** Every answer of a question, for the solution card: "A: 4, B: -6, C: 8, D: 4" or the final answer. */
+function allAnswers(q: TeamQuestion) {
+	const parts = Object.entries(q.parts || {}).filter(([, v]) => v)
+		.map(([k, v]) => `${k}: <b>${esc(v!.split('|')[0])}</b>`);
+	if (q.ans) parts.push(`${parts.length ? 'final: ' : ''}<b>${esc(q.ans.split('|')[0])}</b>`);
+	return parts.join(', ') || '?';
+}
+/** One Team question with its worked solution, for /quizsolution in a raid. */
+export function renderSolution(q: TeamQuestion): string {
+	const sol = solutionDataUri(q);
+	const solHtml = sol ?
+		`<div><small><b>Solution</b></small></div><div style="margin:6px 0"><img src="${sol}" style="${IMG_STYLE}"></div>` :
+		`<div><small>No worked solution for this question (its test has only an answer key).</small></div>`;
+	return `<div class="infobox"><b>&#128214; ${title(q)}</b> &mdash; answers: ${allAnswers(q)}` +
+		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>${solHtml}</div>`;
+}
 function answerForm(roomid: string, qid: string, label: Label) {
 	const tag = `${qid}:${label || 'Q'}`;
 	return `<form data-submitsend="/msgroom ${roomid},/answer {raidanswer} ${tag}" style="margin:4px 0">` +
@@ -362,19 +392,36 @@ export function renderReview(log: RaidLogEntry[], maxImages = 4): string {
 	if (!log.length) return `<div class="infobox">No raid questions yet.</div>`;
 	const right = log.filter(e => e.outcome === 'correct').length;
 	let images = 0;
+	// a question can show up twice (part A-C, then part D): show its picture and solution only once
+	const shown = new Set<string>();
 	const rows = log.map((e, i) => {
 		const icon = e.outcome === 'correct' ? '&#9989;' : e.outcome === 'wrong' ? '&#10060;' : '&#9197;&#65039;';
 		let row = `<div style="margin-top:6px">${icon} <b>${i + 1}.</b> ${title(e.q)}${e.label ? ` part ${e.label}` : ``} ` +
 			`&mdash; you: <b>${esc(e.picked || 'no answer')}</b>, ` +
 			`answer: <b>${esc((answerKey(e.q, e.label) || '?').split('|')[0])}</b>` +
 			(e.q.sol ? ` &mdash; <a href="${esc(e.q.sol)}" target="_blank" rel="noopener">solutions</a>` : ``);
+		if (shown.has(e.q.id)) return row + `</div>`;
+		const sol = hasSolution(e.q);
+		// missed questions are shown with their worked solution (up to maxImages); the rest get a button for it
 		if (e.outcome !== 'correct' && images < maxImages) {
 			images++;
+			shown.add(e.q.id);
 			row += `<div><img src="${imageDataUri(e.q)}" style="${IMG_STYLE};max-width:90%"></div>`;
+			if (sol) {
+				row += `<div><small><b>Solution:</b></small></div>` +
+					`<div><img src="${solutionDataUri(e.q)}" style="${IMG_STYLE};max-width:90%"></div>`;
+			}
+		} else if (sol) {
+			shown.add(e.q.id);
+			row += ` &mdash; <button class="button" name="send" value="/quizsolution ${esc(e.q.id)}">Solution</button>`;
 		}
 		return row + `</div>`;
 	});
-	return `<div class="infobox"><b>&#128218; Raid review: ${right}/${log.length} correct</b>${rows.join('')}</div>`;
+	const note = log.some(e => hasSolution(e.q)) ?
+		`<div><small>Missed questions are shown with their worked solutions, where the test has them; ` +
+		`the rest have a Solution button.</small></div>` : ``;
+	return `<div class="infobox"><b>&#128218; Raid review: ${right}/${log.length} correct</b>${note}` +
+		`${rows.join('')}</div>`;
 }
 
 // ---- the boss's moves ------------------------------------------------------------
@@ -794,6 +841,13 @@ export class RaidController {
 	}
 	review(player: RoomBattlePlayer) {
 		player.sendRoom(`|html|${renderReview(this.logs.get(player.slot) || [])}`);
+	}
+	/** /quizsolution: a question this player already answered in this raid, with its worked solution. */
+	solution(player: RoomBattlePlayer, id: string): boolean {
+		const entry = (this.logs.get(player.slot) || []).find(e => e.q.id === id);
+		if (!entry) return false;
+		player.sendRoom(`|html|${renderSolution(entry.q)}`);
+		return true;
 	}
 }
 

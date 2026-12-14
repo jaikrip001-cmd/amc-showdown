@@ -64,11 +64,17 @@ def columns(lines, W, solutions=False):
     return [left]
 
 
+SOL_HEADING = re.compile(r'^\s*(?:question|problem|#)\s*(\d{1,2})\b\s*[.:)]?\s*', re.I)
+
+
 def page_info(doc, pno, scanned_ok=True, doc_key='', solutions=False):
     page = doc[pno]
     W, H = page.rect.width, page.rect.height
     lines, scanned = page_lines(doc, pno, ocr=scanned_ok, doc_key=doc_key)
     lines = [(x0, y0, x1, y1, norm_num(t, scanned)) for x0, y0, x1, y1, t in lines]
+    if solutions:
+        # Team solutions often head each one "Question 4" / "Problem 4:" / "#4": read those as "4."
+        lines = [(x0, y0, x1, y1, SOL_HEADING.sub(r'\1. ', t, count=1)) for x0, y0, x1, y1, t in lines]
     # footer: short lines in the bottom 7% of the page
     body = [l for l in lines if not (l[1] > 0.93 * H and len(l[4].strip()) < 50)
             and not (l[1] > 0.80 * H and PAGE_NO.match(l[4]))]

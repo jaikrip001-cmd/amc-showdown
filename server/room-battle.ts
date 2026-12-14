@@ -856,6 +856,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	/** /quizsolution: one problem you've already answered in this battle, with its worked solution (FAMAT). */
 	override quizSolution(user: User, id: string) {
 		const player = this.playerTable[user.id];
+		if (this.raid) return !!player && this.raid.solution(player, id);
 		const entry = player?.quizLog.find(e => e.q.id === id);
 		if (!player || !entry) return false;
 		player.sendRoom(`|html|${QuizGate.renderSolution(entry.q)}`);
