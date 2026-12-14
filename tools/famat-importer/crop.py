@@ -117,6 +117,80 @@ def trim(im, pad=8):
     return g.crop((max(0, x0 - pad), max(0, y0 - pad), min(g.width, x1 + pad), min(g.height, y1 + pad)))
 
 
+def blank_runs(im, thresh=170):
+    """Runs of pixel rows with no ink, as (top, bottom) in image rows."""
+    g = im.convert('L')
+    w, h = g.size
+    data = g.load()
+    runs, start = [], None
+    for y in range(h):
+        ink = any(data[x, y] < thresh for x in range(0, w, 2))
+        if not ink and start is None: start = y
+        if ink and start is not None: runs.append((start, y)); start = None
+    if start is not None: runs.append((start, h))
+    return runs
+
+
+PROSE = re.compile(r'[A-Za-z]{3,}')
+
+
+def pixel_cut(page, x0, x1, floor, y, scanned, lines=(), gap_pt=2.4):
+    """Where the problem whose first line starts at y begins, in page points: the first blank gap of at least gap_pt
+    going up from that line. Math set above the first line (the top of a matrix, a fraction's numerator, an
+    integral's upper limit) touches it or nearly does, so it stays with its problem, while lines of text, including
+    the previous problem's last line, are further apart. A line of words above y (from the text layer) is never
+    pulled in, even when math on it hangs down close to y."""
+    top = max(floor, y - 70)
+    if y - top < 3: return y
+    prose = [l[3] for l in lines if top < l[3] <= y + 1 and l[1] < y - 2 and len(PROSE.findall(l[4])) >= 2]
+    if prose: top = max(top, max(prose) - 2)
+    if y - top < 3: return y
+    # look a few points into the first line too, so the gap right above its letters counts as a gap
+    y_look = y + 5
+    im = render(page, pymupdf.Rect(x0, top, x1, y_look), scanned)
+    scale = (y_look - top) / max(im.height, 1)
+    need = gap_pt / scale
+    runs = [(a, b) for a, b in blank_runs(im) if b - a >= need and b < im.height - 1]
+    if not runs:
+        if not prose: return top
+        # no clean gap under the line of words: take the lowest blank row there is
+        runs = [(a, b) for a, b in blank_runs(im) if b < im.height - 1] or [(0, 0)]
+    a, b = runs[-1]
+    return min(y, top + (a + b) / 2 * scale)
+
+
+def strip_rules(im, thresh=170):
+    """Drop separator rules (thin, wide lines) and the specks around them at the top and bottom of a crop."""
+    if im is None: return None
+    g = im.convert('L')
+    W, H = g.size
+    px = g.load()
+    rows = [sum(1 for x in range(0, W, 2) if px[x, y] < thresh) * 2 for y in range(H)]
+    bands, y = [], 0
+    while y < H:
+        if rows[y]:
+            y0 = y
+            while y < H and rows[y]: y += 1
+            bands.append((y0, y, max(rows[y0:y])))
+        else:
+            y += 1
+    def junk(b):
+        # a rule (a few rows wider than half the crop, maybe with a tick mark hanging off it), a speck,
+        # or a sliver cut off something above/below
+        h, rs = b[1] - b[0], rows[b[0]:b[1]]
+        rule = h <= 16 and sum(1 for r in rs if r > 0.5 * W) <= 4 and all(r > 0.5 * W or r < 0.1 * W for r in rs) \
+            and b[2] > 0.5 * W
+        return rule or h <= 2
+
+    def speck(b, nxt):
+        # a small mark well apart from the text (the last word of a line, "cost?", sits close to the line above)
+        return b[2] < 0.03 * W and b[1] - b[0] <= 20 and abs(nxt - (b[1] if nxt > b[0] else b[0])) >= 10
+    while len(bands) > 1 and (junk(bands[0]) or speck(bands[0], bands[1][0])): bands.pop(0)
+    while len(bands) > 1 and (junk(bands[-1]) or speck(bands[-1], bands[-2][1])): bands.pop()
+    if not bands: return None
+    return trim(g.crop((0, max(0, bands[0][0] - 2), W, min(H, bands[-1][1] + 2))))
+
+
 def stitch(parts):
     w = max(p.width for p in parts); h = sum(p.height for p in parts)
     out = Image.new('L', (w, h), 255); y = 0
@@ -125,13 +199,36 @@ def stitch(parts):
     return out
 
 
-def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions=False):
+TEAM_HEADER = re.compile(r'famat|regional|invitational|statewide|convention|theta bowl|\bbowl\b|\bround\s*\d|mu alpha theta|\bteam\b|'
+                         r'question\s*(#|no\.?)?\s*\d|\b(january|february|march|april|november)\b', re.I)
+
+
+def is_team_header(text):
+    """A short running-header line of a FAMAT Team test, not a line of a question."""
+    t = text.strip()
+    if not TEAM_HEADER.search(t) or len(t.split()) > 9 or t.endswith(('?', ':')): return False
+    # "Question 2 Theta Bowl" opens a problem's page but is a header; "2. Find the team's ..." is a question
+    if not ANCHOR.match(t): return True
+    rest = re.sub(r'^\W*(question\s*)?(#|no\.?)?\s*\d{1,2}\W*', '', t, flags=re.I)
+    return bool(re.search(r'famat|regional|invitational|statewide|convention|bowl|\bteam\b', rest, re.I))
+
+
+def first_words(text):
+    return re.sub(r'\W+', '', text.lower())[:40]
+
+
+def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions=False, pixel_bounds=False,
+              heading=None):
     """Crop problems from 1-based pages p0..p1 (inclusive).
     solutions=True crops worked solutions instead: entries run on across pages whatever letters they mention, there
     are no shared setups, and when the numbering starts over at 1 (a solutions file that first repeats the test, or
     an answer grid above the worked solutions) everything before is thrown away, so the last numbered run wins.
     Returns (probs, info): probs {num: PIL image}; info has 'scanned', 'dubious' (nums whose crop may hold two
-    problems) and 'end_page' (1-based page where the problems stopped, for combined test+solutions files)."""
+    problems) and 'end_page' (1-based page where the problems stopped, for combined test+solutions files).
+    pixel_bounds=True (FAMAT Team): a problem is the full band between pixel gaps, not a stack of text lines, so math
+    and drawings the text layer doesn't report stay in; the last problem on a page runs to the footer.
+    heading(text): anchor lines that are only a heading ("Algebra II Team: Question #5") are left out of the crop.
+    On-page copies (the same number and first line again) end the problem instead of being glued onto it."""
     probs, texts, parts, ptxt = {}, {}, [], []
     graphics = set()
     prefaces = {}         # problem number -> image of the shared setup it depends on      # problems whose region holds vector drawings or embedded images (math that is not text)
@@ -143,6 +240,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
         nonlocal parts, ptxt
         if cur is not None:
             ims = [t for t in (trim(x) for x in parts) if t]
+            if pixel_bounds: ims = [t for t in (strip_rules(x) for x in ims) if t]
             if ims and cur in prefaces: ims.insert(0, prefaces[cur])
             if ims:
                 probs[cur] = stitch(ims); texts[cur] = '\n'.join(ptxt)
@@ -150,6 +248,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
 
     for pno in range(p0 - 1, p1):
         page, W, H, body, cols, scanned = page_info(doc, pno, ocr, doc_key, solutions)
+        lines_all = page_lines(doc, pno, ocr=ocr, doc_key=doc_key)[0] if pixel_bounds and body else []
         scanned_any |= scanned
         if not body: continue
         cands = candidates(body, cols, W)
@@ -166,6 +265,9 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
             elif n == expected + 1 and expected > 1:
                 dubious.add(expected - 1); dubious.add(expected)
                 acc.append((c, y, n)); expected += 2
+            elif pixel_bounds and n == expected - 1 and acc and acc[-1][2] == n and \
+                    first_words(l[4]) == first_words(next(x[3][4] for x in cands if x[2] == n and x[1] == acc[-1][1])):
+                acc.append((c, y, 0))     # a second copy of problem n: stop n here
         if stop_on_restart and expected > 6 and not acc and cur is not None and CHOICE_E.search(texts.get(cur, '') + ' '.join(ptxt)):
             # a page with no new problems after a finished last problem: the test is over (solutions follow)
             end_page = pno; break
@@ -175,6 +277,8 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
         top_band = min(l[1] for l in body)
 
         def col_bounds(ci):
+            if pixel_bounds and len(cols) == 1:
+                return 18, W - 18     # full width: math and drawings sticking out of the text column stay in
             x0 = cols[ci] - 6
             x1 = (cols[ci + 1] - 6) if ci + 1 < len(cols) else right
             return x0, x1
@@ -185,12 +289,35 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
         def region(ci, y0, y1):
             x0, x1 = col_bounds(ci)
             ls = lines_in(x0, x1, y0, y1)
-            if scanned:
+            if pixel_bounds:
+                # running headers ("2014 FAMAT State Convention", "March Regional  Algebra II Team Question 11"):
+                # skip them at the top, and stop at the first one after the problem's text (a copy follows)
+                # (the page's own lines: running headers and repeated copies are not in body)
+                started = False
+                for l in sorted((l for l in lines_all if x0 - 2 <= l[0] < x1 and y0 - 1 <= l[1] < y1),
+                                key=lambda l: l[1]):
+                    if is_team_header(l[4]):
+                        if started:
+                            y1 = l[1] - 2; break
+                        y0 = max(y0, l[3] + 1)
+                    else:
+                        started = True
+                ls = lines_in(x0, x1, y0, y1)
+                if not ls: return None, ''
+            if scanned and not pixel_bounds:
                 if not ls: return None, ''
                 y1 = min(y1, max(l[3] for l in ls) + 6)
             return pymupdf.Rect(x0, max(0, y0), x1, min(H, y1)), '\n'.join(l[4] for l in ls)
 
         bottom = max(l[3] for l in body) + 8
+        if pixel_bounds:
+            # down to the footer (drawings and math below the last text line stay in); trimming drops the blank space
+            # (a page number or footer well below the text; a lone "2" or "0" of a limit is not one)
+            foot = [l[1] for l in lines_all if l[1] > bottom + 4 and l[1] > 0.85 * H and l not in body]
+            bottom = min(foot) - 2 if foot else 0.95 * H
+        heads_top = [l[3] for l in body if l[1] < top_band + 0.10 * H and HEADER_WORDS.search(l[4]) and
+                     not ANCHOR.match(l[4])]
+        floor0 = max(heads_top) + 1 if heads_top else 0
         if not scanned:
             gfx = [pymupdf.Rect(d['rect']) for d in page.get_drawings()] + \
                 [pymupdf.Rect(i['bbox']) for i in page.get_image_info()]
@@ -209,7 +336,11 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
                        if not (l[1] < top_band + 0.10 * H and HEADER_WORDS.search(l[4]))]
                 if pre:
                     y0 = min(l[1] for l in pre) - 3
-                    r, t = region(ci, y0, first_y - 3)
+                    y1 = first_y - 3
+                    if pixel_bounds:
+                        y0 = max(floor0, y0 - 20)
+                        if col_acc: y1 = pixel_cut(page, *col_bounds(ci), y0, first_y, scanned, body)
+                    r, t = region(ci, y0, y1)
                     if r: parts.append(render(page, r, scanned)); ptxt.append(t); note_gfx(r)
             x0c, x1c = col_bounds(ci)
 
@@ -226,11 +357,26 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
                     top = min(above)
                 return top
 
+            def start_of(i):
+                """Top of problem i in this column, in points."""
+                y = col_acc[i][1]
+                if not pixel_bounds: return top_of(y) - 3
+                line = next((l for l in body if l[1] == y), None)
+                if heading and line and heading(line[4]):
+                    return y        # a heading line: the cut is above it, the crop starts below it (see y0)
+                floor = floor0 if i == 0 else col_acc[i - 1][1] + 4
+                return pixel_cut(page, x0c, x1c, floor, y, scanned, body)
+
             for i, (c, y, n) in enumerate(col_acc):
                 flush()
+                if n == 0:
+                    cur = None; continue
                 cur = n
-                y_end = top_of(col_acc[i + 1][1]) - 3 if i + 1 < len(col_acc) else bottom
-                y0 = top_of(y) - 3
+                y_end = start_of(i + 1) if i + 1 < len(col_acc) else bottom
+                y0 = start_of(i)
+                line = next((l for l in body if l[1] == y), None)
+                if pixel_bounds and heading and line and heading(line[4]):
+                    y0 = line[3] + 1
                 # in combined files the last problem is followed by the solutions heading: stop there
                 heads = [l[1] for l in lines_in(x0c, x1c, y + 4, y_end) if SOL_HEAD.match(l[4])]
                 if heads: y_end = heads[0] - 3

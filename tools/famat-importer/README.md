@@ -6,8 +6,8 @@ Input: the merged FAMAT folder. Each `<Division>_<Kind>.pdf` is many original te
     Algebra_II_Individual_Test.pdf,T3372 D9599 2019 January Regional - FAMAT - Algebra II Individual - Test.pdf,653,658
 
 `T3372` is the test; its key is the `Algebra_II_Individual_Solutions.pdf` entry (or entries) with the same `T` number.
-`*_Individual_Combined.pdf` holds test and solutions in one file. Team and "Other" (Hustle, Ciphering, Nationals
-topic tests) files are not used.
+`*_Individual_Combined.pdf` holds test and solutions in one file. Team files are read by `build_team.py` (below);
+"Other" (Hustle, Ciphering, Nationals topic tests) files are not used.
 
 Output: `problems.idx` entries like the AMC ones plus `contest: 'famat'`, `division`, `round` (the test type, e.g.
 "February Regional"), `host`, `of` (questions on the test) and `scan`, and one PNG per problem.
@@ -62,6 +62,30 @@ test first, or an answer grid above the worked solutions) the last numbered run 
 Output: `solutions/<problem id>.png`, served from `data/famat/solutions/`. `build_famat.py` writes them as it goes
 (`FAMAT_SOLUTIONS=0` skips them); `build_solutions.py OUTDIR data/famat/problems.idx` adds them to an existing
 dataset. About 13,700 of the 17,600 problems get one; handwritten keys and letter-only keys don't.
+
+## Team rounds (`build_team.py`)
+`FAMAT_DIR=<merged folder> python3 build_team.py OUTDIR [divisions]` writes `OUTDIR/team.idx` and
+`OUTDIR/images/famatteam-*.png` for Team Raid. Entries carry `round` (the competition), `division`, `ans` and, when
+the key gives them, `parts` (A-D values that combine into the answer, checked against `ans`).
+
+Team questions are free response and laid out loosely (one per page, boxed, with running headers, often printed
+twice per page), so the cropper runs in `pixel_bounds` mode:
+- A question starts at `N.`, `#N`, `Question N` or a header ending in "Question N". On a page with "Question N"
+  headings, plain `1.` ... `8.` lines are items of a list inside the question, not questions.
+- Cuts go through blank pixel rows of the rendered page, not between text lines, so matrices, integral limits,
+  fractions and drawings that the text layer doesn't report stay whole. The cut never goes above a line of prose
+  that belongs to the question before.
+- The last question on a page runs down to the footer (a page number), not to the last text line.
+- Running headers ("2014 FAMAT State Convention", "March Regional  Algebra II Team Question 11", "Round 6") are left
+  out at the top of a crop, and one after the question's text ends the crop (a second copy follows).
+- A heading line that is only "Question N" is left out; "Question 7: Isosceles trapezoid ..." is kept.
+- Separator rules and stray specks at the top and bottom of a crop are trimmed.
+- A test that has both a condensed document and a one-question-per-page one is cropped from both and the one giving
+  more questions is kept, so the two never overwrite each other's images.
+- A crop that still holds two copies of a question (a line of five or more words twice) or two questions with the
+  same number is dropped.
+- `team-build-log-*.txt` lists every test and every drop.
+About 1,100 questions come out, roughly 200 with parts.
 
 ## Team solutions (`build_team_solutions.py`)
 `build_team_solutions.py OUTDIR data/famat/team.idx` does the same for the Team Raid questions, from each test's
