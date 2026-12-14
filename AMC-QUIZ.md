@@ -85,7 +85,10 @@ Or copy an existing `data/amc/` folder from another install. Results: about 3,10
 A-E (E = NOTA) tests from the January/February/March Regionals, the Invitationals, State and Nationals.
 - `/famatdivision Algebra I | Geometry | Algebra II | Theta | Precalculus | Calculus | Statistics | all` (short forms: `alg 2`, `calc`, `geo`)
 - `/famattest February Regional | March Invitational | State | regional | invitational | any` (short forms: `feb reg`, `mar inv`)
-Both switch you into FAMAT mode, and the problem card shows dropdown menus for them. Timer: 45s for #1 rising to 150s for #30.
+Both switch you into FAMAT mode, and the problem card shows dropdown menus for them.
+When a battle starts, each player also gets a setup card with the level, division and test dropdowns, so you can pick
+before your first move; it folds into one line once your first problem appears. (Not in Team Raids, which use `/raid division`.)
+Timer: 45s for #1 rising to 150s for #30.
 After the battle, the review shows the worked solution under each FAMAT problem you missed (where the test has one),
 and a **Solution** button for the rest: `/quizsolution <problem id>` works for any problem you've already answered.
 Server defaults (config/config.js, optional): `exports.quizlevel = 'famat'`, `exports.famatdivision = 'Algebra II'`,

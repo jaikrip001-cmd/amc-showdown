@@ -1154,6 +1154,7 @@ export const commands: Chat.ChatCommands = {
 		QuizGate.setLevel(user.id, level);
 		this.sendReply(`Quiz problems now come from ${QuizGate.levelName(level, user.id)}${n ? ` (${n} problems)` : ``}. It applies from your next question.` +
 			(level === 'famat' ? ` Narrow it with /famatdivision and /famattest.` : ``));
+		room?.battle?.refreshQuizSetup(user);
 	},
 	quizlevelhelp: [
 		`/quizlevel [8|10|12|mix|famat] - Choose which contest your battle questions come from. AMC 8 is the easiest, AMC 12 the hardest. FAMAT uses Florida Mu Alpha Theta Individual tests; see /famatdivision and /famattest.`,
@@ -1170,6 +1171,7 @@ export const commands: Chat.ChatCommands = {
 		const n = QuizGate.questionCount('famat', user.id);
 		this.sendReply(`Quiz problems now come from ${QuizGate.levelName('famat', user.id)} (${n} problems).` +
 			(n ? `` : ` Nothing matches yet: try /famattest any.`));
+		room?.battle?.refreshQuizSetup(user);
 	},
 	famatdivisionhelp: [
 		`/famatdivision [Algebra I | Geometry | Algebra II | Theta | Precalculus | Calculus | Statistics | all] - Pick the FAMAT division your problems come from (switches you to FAMAT mode). Short forms like "alg 2" or "calc" work.`,
@@ -1184,6 +1186,7 @@ export const commands: Chat.ChatCommands = {
 		const n = QuizGate.questionCount('famat', user.id);
 		this.sendReply(`Quiz problems now come from ${QuizGate.levelName('famat', user.id)} (${n} problems).` +
 			(n ? `` : ` Nothing matches yet: try another test type, or /famatdivision all.`));
+		room?.battle?.refreshQuizSetup(user);
 	},
 	famattesthelp: [
 		`/famattest [January Regional | February Regional | March Regional | January/February/March Invitational | State | National | regional | invitational | any] - Pick which FAMAT test type your problems come from (switches you to FAMAT mode).`,

@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.2.2** (see [Updates](#updates))
+**Current version: 1.2.5** (see [Updates](#updates))
 
 ## Play it
 
@@ -35,7 +35,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Fullscreen questions**: a **Fullscreen** button on each card opens a wide tab with a much bigger problem and large answer buttons.
 - **Pick your difficulty**: `/quizlevel 8|10|12|mix`, per player, so a friend on AMC 8 can battle you on AMC 12.
 - **FAMAT mode (beta)**: `/quizlevel famat` swaps in FAMAT Individual test problems instead, narrowed by division
-  (`/famatdivision`) and test (`/famattest`).
+  (`/famatdivision`) and test (`/famattest`). Every battle opens with a card to pick these before your first move.
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
@@ -106,6 +106,12 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.2.5: Pick your division at battle start
+- **Setup card at the start of every battle**: before your first move, each player gets a card with dropdowns for the
+  level (AMC 8 / 10 / 12 / Mix / FAMAT), the FAMAT division and the FAMAT test. Picking a division or test switches you
+  to FAMAT. The card updates after each pick, and folds into one line ("Problems this battle: ...") when your first
+  problem shows up. The dropdowns on the problem card still work for changing it mid-battle.
 
 ### 1.2.2: Dropdown menus
 - **Dropdown pickers**: the problem card now picks the level (AMC 8 / 10 / 12 / Mix / FAMAT), the FAMAT division and

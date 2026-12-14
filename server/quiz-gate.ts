@@ -194,6 +194,8 @@ export function famatCount(f: FamatFilter): number {
 
 let bank: QuizQuestion[] | null = null;
 let fbank: QuizQuestion[] | null = null;
+/** the folder fbank was read from, so pointing Config.famatdata elsewhere reloads it */
+let fbankDir = '';
 
 export function dataDir(contest: 'amc' | 'famat' = 'amc'): string {
 	const configured = (globalThis as any).Config?.[contest === 'famat' ? 'famatdata' : 'quizdata'];
@@ -208,9 +210,11 @@ export function dataDir(contest: 'amc' | 'famat' = 'amc'): string {
 
 /** FAMAT problems (empty if data/famat is missing). */
 export function famatBank(): QuizQuestion[] {
-	if (!fbank) {
+	const dir = dataDir('famat');
+	if (!fbank || fbankDir !== dir) {
+		fbankDir = dir;
 		try {
-			fbank = loadQuestions(dataDir('famat')).map(q => ({ ...q, contest: 'famat' as const }));
+			fbank = loadQuestions(dir).map(q => ({ ...q, contest: 'famat' as const }));
 		} catch {
 			fbank = [];
 		}
@@ -389,6 +393,31 @@ export function renderFamatMenus(f: FamatFilter, roomid = ''): string {
 	const test = dropdown('Test', 'famattest', '/famattest',
 		[['any', 'Any test'], ...famatTests(f.division).map(t => [t, t] as [string, string])], f.test || 'any', roomid);
 	return `<div style="margin:4px 0">${division}${test}</div>`;
+}
+
+/**
+ * The setup card each player gets when a battle starts, before their first problem: the level plus the FAMAT
+ * division and test, all as dropdowns. Picking a division or test switches that player to FAMAT. The card is
+ * redrawn after each pick and folds into one line when the first problem shows up.
+ */
+export function renderSetup(level: Level, famat: FamatFilter, roomid = ''): string {
+	const levelMenu = dropdown('Problems from', 'quizlevel', '/quizlevel',
+		LEVELS.map(l => [l, levelLabel(l)] as [string, string]), level, roomid);
+	return `<div class="infobox"><b>📐 Pick your problems for this battle</b>` +
+		`<div style="margin:4px 0">${levelMenu}</div>` +
+		`<div style="margin:4px 0"><small><b>FAMAT</b> (picking a division or test switches you to FAMAT):</small></div>` +
+		renderFamatMenus(famat, roomid) +
+		`<small>Now: <b>${esc(setupName(level, famat))}</b>. ` +
+		`You can change this any time from the problem card.</small></div>`;
+}
+function setupName(level: Level, famat: FamatFilter) {
+	if (level === 'famat') return `FAMAT (${famatFilterName(famat)})`;
+	return level === 'mix' ? 'a mix of AMC 8, 10 and 12' : 'AMC ' + level;
+}
+/** The one line the setup card folds into once the first problem is up. */
+export function renderSetupDone(level: Level, famat: FamatFilter): string {
+	return `<div class="infobox"><small>📐 Problems this battle: <b>${esc(setupName(level, famat))}</b>. ` +
+		`Change it from the problem card.</small></div>`;
 }
 
 export function renderQuestion(

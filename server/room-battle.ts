@@ -122,6 +122,8 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	/** Quiz Gate: problems already asked this battle (no repeats) and the running log for the review */
 	quizAsked = new Set<string>();
 	quizLog: QuizGate.QuizLogEntry[] = [];
+	/** battle-start setup card: 'open' once shown, 'done' once folded away by the first problem */
+	quizSetup: '' | 'open' | 'done' = '';
 	/** Team Raid: this slot is the raid boss, played by the server */
 	isRaidBoss = false;
 	constructor(user: User | string | null, game: RoomBattle, num: PlayerIndex) {
@@ -714,6 +716,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		quiz.endAt = endAt;
 		quiz.total = total;
 		player.quiz = quiz;
+		this.closeQuizSetup(player);
 		player.sendRoom(`|uhtml|quiz${rqid}|${html}`);
 		// live countdown under the card (only this small line is re-sent each second, not the image)
 		player.sendRoom(`|uhtml|quiztime${rqid}|${QuizGate.renderTimer(total, total)}`);
@@ -730,6 +733,26 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			if (++ticks % 3 === 0) this.refreshFullPage();
 		}, 1000);
 		return true;
+	}
+	/** Battle start: show this player the card for picking their level, FAMAT division and test. */
+	showQuizSetup(player: RoomBattlePlayer) {
+		if (this.raid || player.isRaidBoss || !this.quizEnabled() || this.ended || !player.id) return;
+		player.quizSetup = 'open';
+		player.sendRoom(`|uhtml|quizsetup|${QuizGate.renderSetup(QuizGate.getLevel(player.id),
+			QuizGate.getFamat(player.id), this.roomid)}`);
+	}
+	/** Redraw the setup card after a /quizlevel, /famatdivision or /famattest pick, while it's still open. */
+	refreshQuizSetup(user: User) {
+		const player = this.playerTable[user.id];
+		if (player?.quizSetup !== 'open') return;
+		player.sendRoom(`|uhtmlchange|quizsetup|${QuizGate.renderSetup(QuizGate.getLevel(player.id),
+			QuizGate.getFamat(player.id), this.roomid)}`);
+	}
+	closeQuizSetup(player: RoomBattlePlayer) {
+		if (player.quizSetup !== 'open') return;
+		player.quizSetup = 'done';
+		player.sendRoom(`|uhtmlchange|quizsetup|${QuizGate.renderSetupDone(QuizGate.getLevel(player.id),
+			QuizGate.getFamat(player.id))}`);
 	}
 	/** A request moved on without an answer (e.g. the turn timer fired): collapse the card and drop the pending quiz. */
 	expireQuiz(player: RoomBattlePlayer) {
@@ -1052,6 +1075,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				};
 				this.requestCount++;
 				player?.sendRoom(`|request|${requestJSON}`);
+				if (player && !player.quizSetup) this.showQuizSetup(player);
 				if (!request.update) this.timer.nextRequest(player);
 				if (player?.isRaidBoss) this.raid?.bossRequest(player);
 				break;
