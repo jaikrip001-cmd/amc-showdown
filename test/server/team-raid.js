@@ -189,11 +189,24 @@ describe('Team Raid', () => {
 			parts: { A: '4', B: '-6', C: '8', D: '4' } };
 		const q2 = { id: 'famatteam-x-t1-02', division: 'Algebra I', exam: '2020 X Algebra I Team', num: 2, of: 15,
 			ans: '12' };
+		const more = [3, 4, 5, 6, 7, 8, 9, 10].map(n => ({ id: `famatteam-x-t1-${String(n).padStart(2, '0')}`,
+			division: 'Algebra I', exam: '2020 X Algebra I Team', num: n, of: 15, ans: String(n) }));
 		before(() => {
 			oldData = Config.famatdata;
-			Config.famatdata = makeBank([q1, q2]);
+			Config.famatdata = makeBank([q1, q2, ...more]);
 			fs.mkdirSync(path.join(Config.famatdata, 'solutions'));
 			fs.writeFileSync(path.join(Config.famatdata, 'solutions', `${q1.id}.png`), Buffer.concat([PNG, Buffer.from([1])]));
+			more.forEach((q, i) => fs.writeFileSync(path.join(Config.famatdata, 'solutions', `${q.id}.png`),
+				Buffer.concat([PNG, Buffer.from([2, i])])));
+		});
+		it('shows the solution of every missed question, past the first four, over several messages', () => {
+			const log = more.map(q => ({ q, label: '', picked: '', outcome: 'blank' }));
+			const msgs = TeamRaid.renderReviewMessages(log);
+			assert(msgs.length > 1);
+			const all = msgs.join('');
+			for (const q of more) assert(all.includes(TeamRaid.solutionDataUri(q)), q.id);
+			// 4 question pictures, then solutions only
+			assert.equal(all.split('<img').length - 1, 4 + more.length);
 		});
 		after(() => {
 			fs.rmSync(Config.famatdata, { recursive: true, force: true });

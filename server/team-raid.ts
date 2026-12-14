@@ -418,10 +418,16 @@ export function renderMeteorResolved(q: TeamQuestion, typed: string | undefined,
 	return `<div class="infobox">&#9732;&#65039; <small>${title(q)} part D</small> &mdash; ${verdict}Part D was <b>${key}</b>.</div>`;
 }
 
-export function renderReview(log: RaidLogEntry[], maxImages = 4): string {
-	if (!log.length) return `<div class="infobox">No raid questions yet.</div>`;
+/**
+ * The raid recap, split into several chat messages so no single one gets huge: every missed question shows its worked
+ * solution (the question's own picture only for the first `maxImages`), and questions you got right get a Solution
+ * button. A new message starts after every `perMessage` pictures.
+ */
+export function renderReviewMessages(log: RaidLogEntry[], maxImages = 4, perMessage = 6): string[] {
+	if (!log.length) return [`<div class="infobox">No raid questions yet.</div>`];
 	const right = log.filter(e => e.outcome === 'correct').length;
 	let images = 0;
+	const pics: number[] = [];
 	// a question can show up twice (part A-C, then part D): show its picture and solution only once
 	const shown = new Set<string>();
 	const rows = log.map((e, i) => {
@@ -430,14 +436,19 @@ export function renderReview(log: RaidLogEntry[], maxImages = 4): string {
 			`&mdash; you: <b>${esc(e.picked || 'no answer')}</b>, ` +
 			`answer: <b>${esc((answerKey(e.q, e.label) || '?').split('|')[0])}</b>` +
 			(e.q.sol ? ` &mdash; <a href="${esc(e.q.sol)}" target="_blank" rel="noopener">solutions</a>` : ``);
+		pics[i] = 0;
 		if (shown.has(e.q.id)) return row + `</div>`;
 		const sol = hasSolution(e.q);
-		// missed questions are shown with their worked solution (up to maxImages); the rest get a button for it
-		if (e.outcome !== 'correct' && images < maxImages) {
-			images++;
-			shown.add(e.q.id);
-			row += `<div><img src="${imageDataUri(e.q)}" style="${IMG_STYLE};max-width:90%"></div>`;
+		if (e.outcome !== 'correct') {
+			if (images < maxImages) {
+				images++;
+				shown.add(e.q.id);
+				pics[i]++;
+				row += `<div><img src="${imageDataUri(e.q)}" style="${IMG_STYLE};max-width:90%"></div>`;
+			}
 			if (sol) {
+				shown.add(e.q.id);
+				pics[i]++;
 				row += `<div><small><b>Solution:</b></small></div>` +
 					`<div><img src="${solutionDataUri(e.q)}" style="${IMG_STYLE};max-width:90%"></div>`;
 			}
@@ -450,8 +461,22 @@ export function renderReview(log: RaidLogEntry[], maxImages = 4): string {
 	const note = log.some(e => hasSolution(e.q)) ?
 		`<div><small>Missed questions are shown with their worked solutions, where the test has them; ` +
 		`the rest have a Solution button.</small></div>` : ``;
-	return `<div class="infobox"><b>&#128218; Raid review: ${right}/${log.length} correct</b>${note}` +
-		`${rows.join('')}</div>`;
+	const chunks: string[][] = [[]];
+	let count = 0;
+	rows.forEach((row, i) => {
+		if (pics[i] && count + pics[i] > perMessage && chunks[chunks.length - 1].length) {
+			chunks.push([]);
+			count = 0;
+		}
+		chunks[chunks.length - 1].push(row);
+		count += pics[i];
+	});
+	const head = `<b>&#128218; Raid review: ${right}/${log.length} correct</b>${note}`;
+	const more = `<b>&#128218; Raid review (continued)</b>`;
+	return chunks.map((c, k) => `<div class="infobox">${k ? more : head}${c.join('')}</div>`);
+}
+export function renderReview(log: RaidLogEntry[], maxImages = 4): string {
+	return renderReviewMessages(log, maxImages).join('');
 }
 
 // ---- per-battle controller -------------------------------------------------------------
@@ -845,13 +870,13 @@ export class RaidController {
 			const log = this.logs.get(p.slot);
 			if (log?.length) {
 				try {
-					p.sendRoom(`|html|${renderReview(log)}`);
+					for (const html of renderReviewMessages(log)) p.sendRoom(`|html|${html}`);
 				} catch {}
 			}
 		}
 	}
 	review(player: RoomBattlePlayer) {
-		player.sendRoom(`|html|${renderReview(this.logs.get(player.slot) || [])}`);
+		for (const html of renderReviewMessages(this.logs.get(player.slot) || [])) player.sendRoom(`|html|${html}`);
 	}
 	/** /quizsolution: a question this player already answered in this raid, with its worked solution. */
 	solution(player: RoomBattlePlayer, id: string): boolean {

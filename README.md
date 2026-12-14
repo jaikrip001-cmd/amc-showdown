@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.2.7** (see [Updates](#updates))
+**Current version: 1.2.10** (see [Updates](#updates))
 
 ## Play it
 
@@ -106,6 +106,11 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.2.10: Every missed raid question gets its solution
+- **Fix**: the Team Raid recap stopped showing solutions after the fourth missed question. Now every missed question
+  shows its worked solution (the question's own picture is still shown only for the first four), and the recap is
+  split over several chat messages so none of them gets too big.
 
 ### 1.2.7: Solutions in the Team Raid recap
 - **Team Raid solutions**: the recap at the end of a raid now shows the worked solution under each FAMAT Team question
