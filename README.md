@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.2.11** (see [Updates](#updates))
+**Current version: 1.3.0--beta (Team Famat)** (see [Updates](#updates))
 
 ## Play it
 
@@ -38,7 +38,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   (`/famatdivision`) and test (`/famattest`). Every battle opens with a card to pick these before your first move.
 - **FAMAT solutions**: in FAMAT mode the end-of-battle review shows the worked solution under every problem you missed,
   cropped from the FAMAT solution PDFs, and a **Solution** button for the rest.
-- **Team Raid**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
+- **Team Raid (beta)**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
   questions together, with **Team Meteor** damage boosts for part D (see [Team Raid](#team-raid)).
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
@@ -47,6 +47,8 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Fails safe**: if the problem data is missing, the server logs an error and lets moves through.
 
 ## Team Raid
+
+> **Beta** since 1.3.0. Team Raid works end to end, but expect balance changes and the odd rough crop.
 
 Three players team up against one raid boss run by the server. Two formats, both under **Find a battle**:
 **[Gen 9] AMC Team Raid** (your own team: Doubles Ubers rules, exactly 3 Pokémon) and **[Gen 9] AMC Random Team Raid**.
@@ -156,6 +158,17 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.3.0--beta (Team Famat): Team Raid
+- **Team FAMAT is out in beta**: Team Raid, 3 players against a raid boss that attacks back, played with FAMAT Team
+  questions. Each player answers their own part (A, B or C) to land their move, and part D is **Team Meteor**: all three
+  get 15 seconds, and 1/2/3 right answers give the party 1.25x/1.5x/3x damage that turn. See [Team Raid](#team-raid).
+- **Two formats** under Find a battle: **[Gen 9] AMC Team Raid** (your own 3 Pokémon, Doubles Ubers rules) and
+  **[Gen 9] AMC Random Team Raid**. Start one with Find a battle, a challenge plus `/raid invite`, or a `/raid new` lobby.
+- **What's in it**: everything from 1.2.3 to 1.2.11: a boss that plays smart, party-wide and teammate-only support
+  moves, division and competition pickers, worked solutions in the recap, and 1,104 cleanly cropped Team questions.
+- **Beta**: some Team tests have no per-part key, so their questions are played whole (no Team Meteor), and balance
+  (boss HP, timers) may still change. Report bad crops or wrong keys to me directly.
 
 ### 1.2.11: New Team cropper
 - **Cleaner Team Raid questions**: the FAMAT Team questions were re-cropped with a new cropper that cuts at blank space

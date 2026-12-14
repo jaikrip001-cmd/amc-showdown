@@ -263,7 +263,7 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 	},
 	{
 		name: "[Gen 9] AMC Team Raid",
-		desc: `Three players (3 Pok&eacute;mon each, Doubles Ubers rules) team up against a random raid boss bot that attacks back, ` +
+		desc: `<b>Beta.</b> Three players (3 Pok&eacute;mon each, Doubles Ubers rules) team up against a random raid boss bot that attacks back, ` +
 			`answering FAMAT Team questions to land their moves. Challenge a player, then <code>/addplayer</code> the third.`,
 		mod: 'gen9',
 		...teamRaidRules,
@@ -273,7 +273,7 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 	},
 	{
 		name: "[Gen 9] AMC Random Team Raid",
-		desc: `Team Raid with random teams (3 Pok&eacute;mon each). Quick start: <code>/raid new</code> in a chat room.`,
+		desc: `<b>Beta.</b> Team Raid with random teams (3 Pok&eacute;mon each). Quick start: <code>/raid new</code> in a chat room.`,
 		mod: 'gen9',
 		team: 'random',
 		...teamRaidRules,
