@@ -211,7 +211,7 @@ export const commands: Chat.ChatCommands = {
 		`/raid test [competition|any] - Choose the FAMAT competition, e.g. "feb reg", "march inv", "state", "national", ` +
 		`or "regional"/"invitational" for all of them. Works like /raid division. /raid tests lists the ones with Team questions.`,
 		`/raid divisions - List the divisions that have FAMAT Team questions.`,
-		`Quickest way in: pick [Gen 9] AMC Team Raid (your own teams, Doubles Ubers rules, 3 Pok&eacute;mon) or ` +
+		`Quickest way in: pick [Gen 9] AMC Team Raid (your own teams, Doubles Ubers rules, 3 Pokémon) or ` +
 		`[Gen 9] AMC Random Team Raid in the format list and click Battle! The raid starts once 3 players are searching.`,
 		`With friends: challenge one of them in either raid format, then invite the third with /raid invite [name] or the ` +
 		`Add Player box. Or open a random-teams lobby with /raid new. The boss (p4) is always a random bot.`,

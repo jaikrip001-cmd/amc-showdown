@@ -1,0 +1,317 @@
+/**
+ * AMC Showdown home card: one per-user box (uhtml "amchome") that holds the whole setup.
+ *
+ * - Every click redraws the same box in place (|uhtmlchange|), so picking AMC 8 or Alg I doesn't
+ *   print a chat line. The active choice is highlighted and a status bar shows what's in effect.
+ * - A mode toggle switches the box between 1v1 Battle settings and Team Raid settings.
+ * - Rules and Commands are separate views of the same box, with a Back button.
+ *
+ * Players get the box when they join one of Config.amchomerooms (default: lobby), and can bring it
+ * back any time with /amchome (the room intro has a button for it).
+ */
+import * as QuizGate from '../quiz-gate';
+import * as TeamRaid from '../team-raid';
+
+type Mode = 'battle' | 'raid';
+type View = 'main' | 'rules' | 'commands';
+interface HomeState { mode: Mode; view: View }
+
+const UHTML_ID = 'amchome';
+const states = new Map<string, HomeState>();
+
+function getState(userid: string): HomeState {
+	let state = states.get(userid);
+	if (!state) {
+		state = { mode: 'battle', view: 'main' };
+		states.set(userid, state);
+	}
+	return state;
+}
+
+function esc(str: string) {
+	return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+const ACTIVE_STYLE = 'background:#2f6fd6;color:#fff;border-color:#1f4f9e;font-weight:bold';
+const SMALL_STYLE = 'font-size:9pt;padding:1px 6px';
+
+function button(cmd: string, label: string, opts: { active?: boolean, small?: boolean } = {}) {
+	const style = [opts.small ? SMALL_STYLE : '', opts.active ? ACTIVE_STYLE : ''].filter(Boolean).join(';');
+	return `<button class="button" name="send" value="${esc(cmd)}"${style ? ` style="${style}"` : ''}>` +
+		`${opts.active ? '&#10003; ' : ''}${esc(label)}</button>`;
+}
+
+const DIVISION_SHORT: Record<string, string> = {
+	'Algebra I': 'Alg I', 'Algebra II': 'Alg II', 'Precalculus': 'Precalc', 'Calculus': 'Calc', 'Statistics': 'Stats',
+};
+function shortDivision(division: string) {
+	return division ? DIVISION_SHORT[division] || division : 'All divisions';
+}
+function shortTest(test: string, any = 'Any test') {
+	if (!test) return any;
+	if (test === 'Regional' || test === 'Invitational') return `All ${test}s`;
+	if (test === 'National') return 'Nationals';
+	const m = /^(\w{3})\w* (Regional|Invitational)$/.exec(test);
+	return m ? `${m[1]} ${m[2] === 'Regional' ? 'Reg' : 'Inv'}` : test;
+}
+function levelLabel(level: QuizGate.Level) {
+	return level === 'mix' ? 'AMC Mix' : level === 'famat' ? 'FAMAT' : `AMC ${level}`;
+}
+
+/** Division buttons, then competition buttons: "Any", the umbrella "All Regionals/Invitationals", then each test. */
+function filterRows(
+	cmd: string, divisions: string[], tests: string[], current: { division: string, test: string }, testLabel: string
+) {
+	const divButtons = [button(`${cmd} division any`, 'All', { small: true, active: !current.division })];
+	for (const d of divisions) {
+		divButtons.push(button(`${cmd} division ${d}`, shortDivision(d), { small: true, active: current.division === d }));
+	}
+	const umbrella = ['Regional', 'Invitational'].filter(t => tests.some(c => c.endsWith(' ' + t)));
+	const testButtons = [button(`${cmd} test any`, 'Any', { small: true, active: !current.test })];
+	for (const t of [...umbrella, ...tests]) {
+		testButtons.push(button(`${cmd} test ${t}`, shortTest(t), { small: true, active: current.test === t }));
+	}
+	return `<div style="margin:3px 0"><small>Division:</small> ${divButtons.join(' ')}</div>` +
+		`<div style="margin:3px 0"><small>${testLabel}:</small> ${testButtons.join(' ')}</div>`;
+}
+
+function statusBar(parts: string[], note = '') {
+	return `<div style="margin:6px 0;padding:4px 8px;border-radius:4px;background:rgba(47,111,214,0.15);` +
+		`border:1px solid rgba(47,111,214,0.4)"><small>Current:</small> <b>${parts.map(esc).join(' | ')}</b>` +
+		(note ? `<br /><small style="color:#c0392b">${esc(note)}</small>` : ``) + `</div>`;
+}
+
+function battleSettings(userid: string) {
+	const level = QuizGate.getLevel(userid);
+	const famat = QuizGate.getFamat(userid);
+	let count = 0;
+	try {
+		count = QuizGate.questionCount(level, userid);
+	} catch {}
+	const status = level === 'famat' ?
+		['1v1 Battle', 'FAMAT', shortDivision(famat.division), shortTest(famat.test), `${count} problems`] :
+		['1v1 Battle', levelLabel(level), `${count} problems`];
+	const note = count ? '' :
+		`No problems match this yet. Try another ${level === 'famat' ? 'test or division' : 'level'}.`;
+	const levels = QuizGate.LEVELS.map(l => button(
+		`/amchome level ${l}`, l === 'mix' ? 'Mix' : levelLabel(l), { active: level === l }
+	));
+	let html = statusBar(status, note) +
+		`<div style="margin:3px 0"><b>Problems:</b> ${levels.join(' ')}</div>`;
+	if (level === 'famat') {
+		let divisions: string[] = QuizGate.FAMAT_DIVISIONS;
+		let tests: string[] = QuizGate.FAMAT_TESTS;
+		try {
+			divisions = QuizGate.famatDivisions();
+			tests = QuizGate.famatTests(famat.division);
+		} catch {}
+		html += filterRows('/amchome', divisions, tests, famat, 'Test');
+	}
+	html += `<div style="margin-top:6px"><b>Start:</b> pick any format in <b>Find a battle</b> and click <b>Battle!</b> ` +
+		`<small>(Random Battle is quickest)</small></div>`;
+	return html;
+}
+
+function raidSettings(userid: string) {
+	const division = TeamRaid.getDivision(userid);
+	const test = TeamRaid.getTest(userid);
+	let divisions: string[] = [];
+	let tests: string[] = [];
+	let count = 0;
+	let note = '';
+	try {
+		const order = (d: string) => (QuizGate.FAMAT_DIVISIONS.indexOf(d) + 1) || 99;
+		divisions = TeamRaid.divisions().sort((a, b) => order(a) - order(b));
+		tests = TeamRaid.tests(division);
+		count = TeamRaid.questionCount(division, test);
+		if (!count) note = 'No Team questions match this yet. Try another competition.';
+	} catch {
+		note = 'FAMAT Team data is missing on this server (data/famat/team.idx).';
+	}
+	const status = ['Team Raid', shortDivision(division), shortTest(test, 'Any competition'), `${count} questions`];
+	return statusBar(status, note) +
+		`<div style="margin:3px 0">3 players vs. a raid boss on FAMAT Team questions.</div>` +
+		filterRows('/amchome raid', divisions, tests, { division, test }, 'Competition') +
+		`<div style="margin-top:6px"><b>Start:</b> ${button('/raid new', 'Start Raid')} ` +
+		`<small>or search <b>[Gen 9] AMC Random Team Raid</b> in Find a battle.</small></div>`;
+}
+
+function rulesView(mode: Mode) {
+	if (mode === 'raid') {
+		return `<p style="margin:4px 0"><b>Team Raid rules</b></p>` +
+			`&bull; Three players team up against a raid boss bot that attacks back.<br />` +
+			`&bull; Each round is one FAMAT Team question. Each player answers their own part (A, B or C), ` +
+			`free response like <code>3/4</code>. Right = your move lands.<br />` +
+			`&bull; If the question has a part D, everyone gets 15 seconds for <b>Team Meteor</b>: ` +
+			`1/2/3 right = 1.25x/1.5x/3x damage to the boss that turn.<br />` +
+			`&bull; Any player can change the division or competition from the battle card; it applies from the next round.<br />` +
+			`&bull; After the raid you get a review with worked solutions for every question you missed.`;
+	}
+	return `<p style="margin:4px 0"><b>How it works</b></p>` +
+		`&bull; Pick a move, then answer the problem that appears. Right = your move goes through.<br />` +
+		`&bull; Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random move, no boost. ` +
+		`After a miss the random move is locked in: no Cancel and re-pick.<br />` +
+		`&bull; Harder problems get more time.<br />` +
+		`&bull; Every battle opens with a card to change the level, FAMAT division and test before your first move.<br />` +
+		`&bull; After the battle you get a review: AoPS solution links for AMC, worked solutions for FAMAT.`;
+}
+
+function commandRow(buttons: string, text: string) {
+	return `<div style="margin:4px 0">${buttons} <small>${text}</small></div>`;
+}
+function inputForm(cmd: string, field: string, placeholder: string, label: string) {
+	return `<form data-submitsend="${esc(cmd)} {${field}}" style="display:inline">` +
+		`<input name="${field}" class="textbox" placeholder="${esc(placeholder)}" style="width:110px" /> ` +
+		`<button class="button" type="submit" style="${SMALL_STYLE}">${esc(label)}</button></form>`;
+}
+function commandsView(mode: Mode) {
+	const small = { small: true };
+	if (mode === 'raid') {
+		const rows = [
+			commandRow(button('/raid new', 'Start Raid', small),
+				'opens a lobby in this room; the raid starts when 3 players are in.'),
+			commandRow(inputForm('/raid invite', 'username', 'Username', 'Invite'),
+				'sends them a PM with a Join button (also works in a raid battle waiting for players).'),
+			commandRow(inputForm('/raid join', 'host', 'Host', 'Join'), 'joins someone\'s lobby.'),
+			commandRow(`${button('/raid leave', 'Leave lobby', small)} ${button('/raid cancel', 'Close my lobby', small)}`, ''),
+			commandRow(`${button('/raid divisions', 'List divisions', small)} ${button('/raid tests', 'List competitions', small)}`,
+				'shows how many Team questions each one has.'),
+		];
+		return `<p style="margin:4px 0"><b>Team Raid commands</b></p>${rows.join('')}` +
+			`<div style="margin-top:4px"><small>With friends: challenge one of them in <b>[Gen 9] AMC Team Raid</b> ` +
+			`(your own teams, 3 Pokémon each) or the random-teams format, then invite the third player. ` +
+			`Typed versions: <code>/raid division [name]</code>, <code>/raid test [name]</code>, ` +
+			`<code>/help raid</code>.</small></div>`;
+	}
+	const rows = [
+		commandRow(`<code>/answer A-E</code>, <code>/skip</code>`,
+			'answer or skip the problem blocking your move (the buttons do the same).'),
+		commandRow(button('/join view-amcquiz', 'Big problem view', small), 'opens the current problem in a wide tab.'),
+		commandRow(`<code>/quizlevel 8|10|12|mix|famat</code>`, 'same as the Problems buttons.'),
+		commandRow(`<code>/famatdivision [name]</code>, <code>/famattest [name]</code>`,
+			'same as the FAMAT buttons; short forms like "alg 2" or "feb reg" work.'),
+		commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
+	];
+	return `<p style="margin:4px 0"><b>1v1 Battle commands</b></p>${rows.join('')}`;
+}
+
+export function renderHome(userid: string, note = '') {
+	const state = getState(userid);
+	const toggle = button('/amchome mode battle', '⚔️ 1v1 Battle', { active: state.mode === 'battle' }) + ' ' +
+		button('/amchome mode raid', '🛡️ Team Raid', { active: state.mode === 'raid' });
+	const header = `<div style="text-align:center"><b style="font-size:14pt">📐 AMC Showdown</b><br />` +
+		`<small>Pokémon battles where every move is earned by solving a real contest problem: ` +
+		`<b>AMC 8/10/12</b> or <b>FAMAT</b>.</small></div>`;
+	let body: string;
+	if (state.view === 'main') {
+		body = `<div style="margin:6px 0">${toggle} <span style="float:right">` +
+			`${button('/amchome view rules', 'Rules', { small: true })} ${button('/amchome view commands', 'Commands', { small: true })}` +
+			`</span></div>` + (state.mode === 'raid' ? raidSettings(userid) : battleSettings(userid));
+	} else {
+		body = `<div style="margin:6px 0">${button('/amchome view main', '← Back', { small: true })} ` +
+			`<small>${state.mode === 'raid' ? 'Team Raid' : '1v1 Battle'}</small></div>` +
+			(state.view === 'rules' ? rulesView(state.mode) : commandsView(state.mode));
+	}
+	return `<div class="infobox">${header}${body}${note ? `<div><small>${esc(note)}</small></div>` : ``}</div>`;
+}
+
+/** Change a raid setting quietly, and redraw the lobby the user hosts, if any. */
+function setRaidFilter(userid: ID, division: string, test: string) {
+	TeamRaid.setDivision(userid, division);
+	TeamRaid.setTest(userid, test);
+	const lobby = TeamRaid.lobbies.get(userid);
+	if (lobby) {
+		lobby.division = division;
+		lobby.test = test;
+		Rooms.get(lobby.roomid)?.add(`|uhtmlchange|teamraid-${lobby.host}|${TeamRaid.renderLobby(lobby)}`).update();
+	}
+}
+
+export const commands: Chat.ChatCommands = {
+	amc: 'amchome',
+	amchome(target, room, user) {
+		room = this.requireRoom();
+		const state = getState(user.id);
+		const [action, ...rest] = target.trim().split(' ');
+		const arg = rest.join(' ');
+		let note = '';
+		switch (toID(action)) {
+		case '':
+			state.view = 'main';
+			return this.sendReply(`|uhtml|${UHTML_ID}|${renderHome(user.id)}`);
+		case 'mode':
+			state.mode = toID(arg) === 'raid' ? 'raid' : 'battle';
+			state.view = 'main';
+			break;
+		case 'view': {
+			const view = toID(arg);
+			state.view = view === 'rules' ? 'rules' : view === 'commands' ? 'commands' : 'main';
+			break;
+		}
+		case 'level': {
+			const level = QuizGate.parseLevel(arg);
+			if (!level) throw new Chat.ErrorMessage(`Usage: /amchome level 8, 10, 12, mix or famat`);
+			QuizGate.setLevel(user.id, level);
+			room.battle?.refreshQuizSetup(user);
+			break;
+		}
+		case 'division': {
+			const division = QuizGate.parseDivision(arg);
+			if (division === null) throw new Chat.ErrorMessage(`Unknown FAMAT division "${arg}".`);
+			QuizGate.setFamat(user.id, { division });
+			QuizGate.setLevel(user.id, 'famat');
+			room.battle?.refreshQuizSetup(user);
+			break;
+		}
+		case 'test': {
+			const test = QuizGate.parseTest(arg);
+			if (test === null) throw new Chat.ErrorMessage(`Unknown FAMAT test "${arg}".`);
+			QuizGate.setFamat(user.id, { test });
+			QuizGate.setLevel(user.id, 'famat');
+			room.battle?.refreshQuizSetup(user);
+			break;
+		}
+		case 'raid': {
+			const [what, ...valueParts] = arg.split(' ');
+			const value = valueParts.join(' ');
+			state.mode = 'raid';
+			try {
+				if (toID(what) === 'division') {
+					const division = TeamRaid.parseDivision(value);
+					if (division === null) throw new Chat.ErrorMessage(`Unknown division "${value}".`);
+					// a competition with nothing in the new division goes back to "any", like /raid division
+					let test = TeamRaid.getTest(user.id);
+					if (test && !TeamRaid.questionCount(division, test)) test = '';
+					setRaidFilter(user.id, division, test);
+				} else if (toID(what) === 'test') {
+					const test = TeamRaid.parseTest(value);
+					if (test === null) throw new Chat.ErrorMessage(`Unknown competition "${value}".`);
+					setRaidFilter(user.id, TeamRaid.getDivision(user.id), test);
+				}
+			} catch (err: any) {
+				if (err instanceof Chat.ErrorMessage) throw err;
+				note = `FAMAT Team data is missing on this server (data/famat/team.idx).`;
+			}
+			break;
+		}
+		default:
+			throw new Chat.ErrorMessage(`Usage: /amchome (opens the AMC Showdown card)`);
+		}
+		this.sendReply(`|uhtmlchange|${UHTML_ID}|${renderHome(user.id, note)}`);
+	},
+	amchomehelp: [
+		`/amchome - Show the AMC Showdown card: pick 1v1 Battle or Team Raid problems, and see the rules and commands.`,
+	],
+};
+
+export const handlers: Chat.Handlers = {
+	onRoomJoin(room, user, connection) {
+		const rooms: string[] = (Config as any).amchomerooms ?? ['lobby'];
+		if (!rooms.includes(room.roomid)) return;
+		// wait until the room's backlog and intro have been sent, so the card shows under them
+		setImmediate(() => {
+			if (!connection.inRooms.has(room.roomid)) return;
+			connection.sendTo(room, `|uhtml|${UHTML_ID}|${renderHome(user.id)}`);
+		});
+	},
+};

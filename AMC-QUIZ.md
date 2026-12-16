@@ -14,6 +14,10 @@ After a wrong answer, a skip or a timeout, the random move is locked in: Cancel 
 can't pick again and get a fresh problem. After a right answer, Cancel works as usual.
 
 ## Commands
+- `/amchome` (or `/amc`) shows your AMC Showdown card: a 1v1 Battle / Team Raid toggle, the level, FAMAT division and
+  test (or raid division and competition) as buttons, and Rules and Commands views. Clicks redraw the same card instead
+  of posting chat lines, and a status bar shows what's in effect. Everyone who joins the lobby gets it automatically.
+
 Every problem card has clickable buttons for these (A-E and Skip, plus a dropdown for AMC 8 / 10 / 12 / Mix / FAMAT); typing works too.
 - `/answer A-E`, `/skip`
 - `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest)
@@ -76,6 +80,7 @@ If `data/amc/` is missing, the server logs an error and simply lets moves throug
     exports.quizgate = true;     // false turns the mod off
     exports.quizseconds = 45;    // seconds per problem
     exports.quizlevel = '10';    // default difficulty ('8' | '10' | '12' | 'mix')
+    exports.amchomerooms = ['lobby']; // rooms where joining players get the /amchome card ([] = only on /amchome)
 
 ## The problem data is NOT in this repo
 The AMC problems are © the Mathematical Association of America, so the images are not committed here.
@@ -121,6 +126,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
 - `sim/battle-stream.ts`: `>quizresult` command (public battle-log message + the boost; replay-safe)
 - `server/chat-commands/core.ts`: `/answer`, `/skip`, `/quizlevel`, `/quizreview`
+- `server/chat-plugins/amc-home.ts` (new): the `/amchome` card
 - `server/team-raid.ts` (new), `server/chat-plugins/team-raid.ts` (new), the two Team Raid formats in
   `config/formats.ts`, `>raidmult` in `sim/battle-stream.ts`, and raid hooks in `server/room-battle.ts`
 - `tools/amc-importer/`: scripts that crop the PDFs into problem images and parse the answer keys
