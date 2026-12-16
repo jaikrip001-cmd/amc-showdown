@@ -137,7 +137,7 @@ function raidSettings(userid: ID) {
 		const order = (d: string) => (QuizGate.FAMAT_DIVISIONS.indexOf(d) + 1) || 99;
 		divisions = TeamRaid.divisions().sort((a, b) => order(a) - order(b));
 		tests = TeamRaid.tests(division);
-		years = TeamRaid.years(division, test);
+		years = TeamRaid.years(division);
 		count = TeamRaid.questionCount(division, test, year);
 		if (!count) note = 'No Team questions match this yet. Try another competition or year.';
 	} catch {
@@ -253,8 +253,8 @@ export function renderHome(userid: string, note = '') {
 /** Change a raid setting quietly, and redraw the lobby the user hosts, if any. */
 function setRaidFilter(userid: ID, division: string, test: string, year = TeamRaid.getYear(userid)) {
 	// a competition or year with nothing in the new choice goes back to "any", like /raid division
-	if (test && !TeamRaid.questionCount(division, test)) test = '';
-	if (year && !TeamRaid.questionCount(division, test, year)) year = 0;
+	const fit = TeamRaid.fitFilter(division, test, year);
+	({ test, year } = fit);
 	TeamRaid.setDivision(userid, division);
 	TeamRaid.setTest(userid, test);
 	TeamRaid.setYear(userid, year);
@@ -265,6 +265,7 @@ function setRaidFilter(userid: ID, division: string, test: string, year = TeamRa
 		lobby.year = year;
 		Rooms.get(lobby.roomid)?.add(`|uhtmlchange|teamraid-${lobby.host}|${TeamRaid.renderLobby(lobby)}`).update();
 	}
+	return fit.notes.join(' ');
 }
 
 export const commands: Chat.ChatCommands = {
@@ -339,7 +340,7 @@ export const commands: Chat.ChatCommands = {
 				if (division === null || test === null || year === null) {
 					throw new Chat.ErrorMessage(`Unknown division, competition or year "${arg}".`);
 				}
-				setRaidFilter(user.id, division, test, year);
+				note = setRaidFilter(user.id, division, test, year);
 			} catch (err: any) {
 				if (err instanceof Chat.ErrorMessage) throw err;
 				note = `FAMAT Team data is missing on this server (data/famat/team.idx).`;
@@ -354,11 +355,11 @@ export const commands: Chat.ChatCommands = {
 				if (toID(what) === 'division') {
 					const division = TeamRaid.parseDivision(value);
 					if (division === null) throw new Chat.ErrorMessage(`Unknown division "${value}".`);
-					setRaidFilter(user.id, division, TeamRaid.getTest(user.id));
+					note = setRaidFilter(user.id, division, TeamRaid.getTest(user.id));
 				} else if (toID(what) === 'test') {
 					const test = TeamRaid.parseTest(value);
 					if (test === null) throw new Chat.ErrorMessage(`Unknown competition "${value}".`);
-					setRaidFilter(user.id, TeamRaid.getDivision(user.id), test);
+					note = setRaidFilter(user.id, TeamRaid.getDivision(user.id), test);
 				}
 			} catch (err: any) {
 				if (err instanceof Chat.ErrorMessage) throw err;

@@ -962,32 +962,54 @@ export function renderLobby(lobby: RaidLobby, closed = '') {
 		`<button class="button" type="submit">Invite</button></form></div>`;
 }
 
-function menu(label: string, field: string, cmd: string, options: [string, string][], current: string, roomid = '') {
-	if (roomid) cmd = `/msgroom ${roomid},${cmd}`;
+function select(field: string, options: [string, string][], current: string) {
 	const opts = options.map(([v, t]) => `<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(t)}</option>`);
-	return `<form data-submitsend="${esc(cmd)} {${field}}" style="display:inline-block;margin:2px 8px 2px 0">` +
-		`<small>${esc(label)}:</small> <select name="${field}">${opts.join('')}</select> ` +
-		`<button class="button" type="submit">Go</button></form>`;
+	return `<select name="${field}">${opts.join('')}</select>`;
 }
-/** Dropdowns for the raid's division, competition and year (only ones with Team questions for the choices before). */
+/**
+ * Dropdowns for the raid's division, competition and year in ONE form with one Set button, so whatever you picked in
+ * all three goes in together (separate Go buttons dropped the other menus' picks). /raid set checks the combination.
+ */
 export function renderFilterMenus(division: string, test: string, year = 0, roomid = '') {
 	let divs: string[] = [];
 	let comps: string[] = [];
 	let yrs: number[] = [];
 	try {
 		divs = divisions();
+		// every competition and year in the division, so a pick isn't limited by the old competition
 		comps = tests(division);
-		yrs = years(division, test);
+		yrs = years(division);
 	} catch {}
 	const umbrella = ['Regional', 'Invitational'].filter(t => comps.some(c => c.endsWith(' ' + t)));
 	const divOptions: [string, string][] = [['any', 'All divisions'], ...divs.map(d => [d, d] as [string, string])];
 	const testOptions: [string, string][] = [['any', 'Any competition'],
 		...umbrella.map(t => [t, `All ${t}s`] as [string, string]), ...comps.map(t => [t, t] as [string, string])];
-	const divMenu = menu('Division', 'raiddiv', '/raid division', divOptions, division || 'any', roomid);
-	const testMenu = menu('Competition', 'raidtest', '/raid test', testOptions, test || 'any', roomid);
 	const yearOptions: [string, string][] = [['any', 'Any year'], ...yrs.map(y => [`${y}`, `${y}`] as [string, string])];
-	const yearMenu = menu('Year', 'raidyear', '/raid year', yearOptions, year ? `${year}` : 'any', roomid);
-	return `<div style="margin:4px 0">${divMenu}${testMenu}${yearMenu}</div>`;
+	let cmd = '/raid set';
+	if (roomid) cmd = `/msgroom ${roomid},${cmd}`;
+	return `<form data-submitsend="${esc(cmd)} {raiddiv}|{raidtest}|{raidyear}" style="margin:4px 0">` +
+		`<small>Division:</small> ${select('raiddiv', divOptions, division || 'any')} ` +
+		`<small>Competition:</small> ${select('raidtest', testOptions, test || 'any')} ` +
+		`<small>Year:</small> ${select('raidyear', yearOptions, year ? `${year}` : 'any')} ` +
+		`<button class="button" type="submit">Set</button></form>`;
+}
+/**
+ * Make a division/competition/year pick fit the Team data: a competition the division doesn't have, or a year that
+ * competition doesn't have, goes back to "any", and notes say so (instead of the pick silently not sticking).
+ */
+export function fitFilter(division: string, test: string, year: number) {
+	const notes: string[] = [];
+	if (test && !questionCount(division, test)) {
+		notes.push(`${division || 'No division'} has no ${filterName('', test).split(', ')[1]} Team questions, so the competition went back to any.`);
+		test = '';
+	}
+	if (year && !questionCount(division, test, year)) {
+		const have = years(division, test);
+		notes.push(`There are no ${filterName(division, test)} Team questions from ${year}, so the year went back to any` +
+			(have.length ? ` (years that have them: ${have.join(', ')}).` : `.`));
+		year = 0;
+	}
+	return { division, test, year, notes };
 }
 
 /** The PM a lobby invite sends: who's in, and a Join button. */

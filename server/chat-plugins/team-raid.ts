@@ -46,9 +46,7 @@ function applyFilter(
 }
 /** A competition or year with nothing left in the new choice goes back to "any". */
 function fitFilter(division: string, test: string, year: number) {
-	if (test && !TeamRaid.questionCount(division, test)) test = '';
-	if (year && !TeamRaid.questionCount(division, test, year)) year = 0;
-	return { division, test, year };
+	return TeamRaid.fitFilter(division, test, year);
 }
 
 function updateCard(lobby: TeamRaid.RaidLobby, closed = '') {
@@ -199,6 +197,25 @@ export const commands: Chat.ChatCommands = {
 			const next = fitFilter(division, test, cur.year);
 			applyFilter(this, room, user, division, test, next.year);
 		},
+		/** The dropdown form: "division|competition|year", all three at once. */
+		set(target, room, user) {
+			const [divText, testText, yearText] = target.split('|');
+			let division: string | null;
+			try {
+				division = TeamRaid.parseDivision(divText || '');
+			} catch {
+				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+			}
+			const test = TeamRaid.parseTest(testText || '');
+			const year = TeamRaid.parseYear(yearText || '');
+			if (division === null || test === null || year === null) {
+				throw new Chat.ErrorMessage(`Usage: /raid set [division]|[competition]|[year] (each can be "any").`);
+			}
+			checkHost(room, user);
+			const next = fitFilter(division, test, year);
+			for (const note of next.notes) this.sendReply(note);
+			applyFilter(this, room, user, next.division, next.test, next.year);
+		},
 		year(target, room, user) {
 			const cur = currentFilter(room, user);
 			if (!target.trim()) {
@@ -270,6 +287,7 @@ export const commands: Chat.ChatCommands = {
 		`or "regional"/"invitational" for all of them. Works like /raid division. /raid tests lists the ones with Team questions.`,
 		`/raid year [year|any] - Choose the year, e.g. 2015. With a division and competition this is one exact test ` +
 		`(like 2015 January Regional Algebra I Team), so the whole party works the same paper. /raid years lists them.`,
+		`/raid set [division]|[competition]|[year] - Set all three at once (what the Set button on the raid cards does).`,
 		`/raid divisions - List the divisions that have FAMAT Team questions.`,
 		`Quickest way in: pick [Gen 9] AMC Team Raid (your own teams, Doubles Ubers rules, 3 Pokémon) or ` +
 		`[Gen 9] AMC Random Team Raid in the format list and click Battle! The raid starts once 3 players are searching.`,
