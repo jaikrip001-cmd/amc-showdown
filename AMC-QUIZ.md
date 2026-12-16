@@ -28,8 +28,7 @@ Every problem card has clickable buttons for these (A-E and Skip, plus a dropdow
 Two formats: **[Gen 9] AMC Random Team Raid** (random teams) and **[Gen 9] AMC Team Raid** (your own teams:
 Doubles Ubers rules, exactly 3 Pokémon). Players p1-p3 are the party; p4 is always a server-run boss with a random
 set at level 100: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Pokémon (double HP; Gen 9 has no Max
-Moves) or Eternamax Eternatus. The boss has 5x HP and +1 in every stat, attacks back, and gets a +1 boost whenever a
-player answers wrong. Status conditions (and confusion, Taunt, Encore, etc.) and percentage-based moves (Super Fang,
+Moves) or Eternamax Eternatus. The boss has 5x HP and +1 in every stat, and attacks back. Status conditions (and confusion, Taunt, Encore, etc.) and percentage-based moves (Super Fang,
 Ruination, Nature's Madness, Endeavor, Pain Split, Final Gambit) don't work on it. The party's attacks always go to
 the boss, never to a teammate, and support moves (Helping Hand, Coaching, Heal Pulse, etc.) only work on teammates,
 never on the boss. Moves for your side or your allies (Reflect, Light Screen, Tailwind, Life Dew, Howl, Heal Bell,
@@ -37,10 +36,12 @@ etc.) cover the whole party. The party wins by knocking the boss out.
 
 Each turn is a round built from one FAMAT Team question:
 - Each player who picks a move answers their own lettered part (A, B or C; the letters rotate every round) by typing
-  the answer. Time depends on the division (Algebra I 45s ... Calculus 90s) and grows for later questions in the test.
-  Right: the move goes through. Wrong: random move and the boss gets +1. Skip or timeout: random move.
+  the answer, with a 75-second countdown. A right answer's speed sets that player's damage against the boss that turn:
+  within 25s 2x, within 50s 1x, within 75s 0.5x. Wrong, skip or timeout: random move that does no damage to the
+  boss (0x). The boss never gets boosts from wrong answers.
 - If the question has a part D, all three players then get 15 seconds for **Team Meteor**: 1 right gives the party
-  1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x. No part D: no Team Meteor.
+  1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed multiplier.
+  No part D: no Team Meteor.
 - Questions with no per-part answers are used whole: each player gets their own Team question, graded on its final answer.
 - Answers are free response: `11`, `-3/4`, `2sqrt3`, `2√3`, `3pi` and equivalent forms (like `0.75` for `3/4`) are accepted.
 
@@ -67,8 +68,7 @@ Data: `data/famat/team.idx` (JSON `{problems: [{id, division, exam, year, num, o
 `ans` and each part are free-response text, `|` separates accepted alternatives) plus `data/famat/images/<id>.png` and, optionally,
 worked solutions in `data/famat/solutions/<id>.png` (`FAMAT_DIR=... python3 tools/famat-importer/build_team_solutions.py
 out data/famat/team.idx`, then copy `out/solutions` into `data/famat/`).
-Settings: `exports.raidseconds` (flat seconds per part), `exports.raidtimescale` (multiplies the scaled time),
-`exports.raidnometeor` (true turns Team Meteor off), `exports.famatdata` (another data folder).
+Settings: `exports.raidnometeor` (true turns Team Meteor off), `exports.famatdata` (another data folder).
 
 ## Install
     git clone <this repo> && cd <repo>

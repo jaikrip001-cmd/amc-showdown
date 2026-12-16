@@ -55,15 +55,15 @@ Three players team up against one raid boss run by the server. Two formats, both
 
 - **The boss**: a random level 100 set: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Pokémon (double HP)
   or Eternamax Eternatus. It has 5x HP and +1 in every stat, picks its moves with a real damage estimate (it goes for
-  KOs, uses Protect when it's low, sets up and heals when it makes sense), and gets +1 whenever someone answers wrong.
+  KOs, uses Protect when it's low, sets up and heals when it makes sense).
   Status conditions and percentage moves (Super Fang, Ruination, Endeavor, Pain Split, ...) don't work on it.
 - **Your moves**: attacks always go to the boss, support moves (Helping Hand, Heal Pulse, Coaching, ...) only work on
   teammates, and side moves (Reflect, Tailwind, Life Dew, Heal Bell, ...) cover the whole party.
 - **Each turn is one FAMAT Team question**: every player answers their own part (A, B or C, rotating each round) by
-  typing it. Right: your move goes through. Wrong: random move and the boss gets +1. Skip or timeout: random move.
-  Time depends on the division and grows for later questions on the test.
+  typing it, with a 75-second countdown. The faster a right answer, the harder your move hits the boss: within 25s 2x,
+  within 50s 1x, within 75s 0.5x. Wrong, skip or timeout: random move that does no damage to the boss.
 - **Team Meteor**: if the question has a part D, all three get 15 seconds to answer it. 1 right gives the party 1.25x
-  damage that turn, 2 right 1.5x, all 3 right 3x. No part D, no Team Meteor.
+  damage that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed bonus. No part D, no Team Meteor.
 - **Answers are free response**: `11`, `-3/4`, `2sqrt3`, `2√3`, `3pi` and equivalent forms like `0.75` all work.
 - **Recap**: when the raid ends you get every question, the answers, and the worked solution under each one you missed.
 
@@ -158,6 +158,15 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.3.3: Speed decides raid damage
+- **75-second countdown** for every Team Raid question, in every division, instead of a time that depended on the
+  division and question number.
+- **Answer fast, hit hard**: a right answer within 25 seconds deals 2x damage to the boss, within 50 seconds 1x, within
+  75 seconds 0.5x. Wrong, skip or timeout still uses a random move, and it does no damage to the boss. Team Meteor
+  stacks on top. The battle log shows each player's multiplier every turn.
+- **No more snowballing boss**: wrong answers no longer give the boss +1. It still starts with +1 in every stat.
+- `raidseconds` and `raidtimescale` are gone from the config.
 
 ### 1.3.0--beta (Team Famat): Team Raid
 - **Team FAMAT is out in beta**: Team Raid, 3 players against a raid boss that attacks back, played with FAMAT Team

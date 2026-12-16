@@ -41,13 +41,11 @@ describe('Team Raid', () => {
 		}
 	});
 
-	describe('timing and divisions', () => {
-		it('gives later questions and harder divisions more time', () => {
-			const a1 = TeamRaid.secondsFor({ division: 'Algebra I', num: 1, of: 15 });
-			const a15 = TeamRaid.secondsFor({ division: 'Algebra I', num: 15, of: 15 });
-			const c1 = TeamRaid.secondsFor({ division: 'Calculus', num: 1, of: 15 });
-			assert(a1 < a15);
-			assert(a1 < c1);
+	describe('answer speed', () => {
+		it('gives 2x within 25s, 1x within 50s, 0.5x within 75s and nothing after', () => {
+			assert.equal(TeamRaid.PART_SECONDS, 75);
+			const cases = [[0, 2], [25, 2], [25.1, 1], [50, 1], [50.5, 0.5], [75, 0.5], [75.1, 0]];
+			for (const [secs, mult] of cases) assert.equal(TeamRaid.speedMult(secs), mult, `${secs}s`);
 		});
 	});
 
@@ -63,6 +61,15 @@ describe('Team Raid', () => {
 			assert.equal(battle.p1.active[0].getLocOf(battle.p4.active[0]), 2);
 			return battle;
 		}
+
+		it('lets a 0x (slow or wrong) attacker do nothing to the boss', () => {
+			const battle = raid();
+			battle.raidSpeedMods = { p2: 0, p3: 2 };
+			battle.makeChoices('move helpinghand -2', 'move tackle', 'move tackle', 'move sleeptalk');
+			assert(battle.log.some(line => line.includes(`does no damage to the boss`)));
+			const hits = battle.log.filter(line => /^\|-damage\|p4\w: .*\/2305$/.test(line));
+			assert.equal(hits.length, 1, 'only the 2x attacker hurts the boss');
+		});
 
 		it('lets Helping Hand boost the teammate it was aimed at', () => {
 			const battle = raid();
@@ -310,7 +317,7 @@ describe('Team Raid', () => {
 			const key = { A: '11', B: '1/30', C: '55' };
 			const [u1, u2, u3] = users;
 			battle.answer(u1, key[round.assign.get('p1').label]); // right
-			battle.answer(u2, '999'); // wrong: random move, boss boost
+			battle.answer(u2, '999'); // wrong: random move, 0x, no boss boost
 			battle.answer(u3, 'skip');
 			assert.equal(round.open.size, 0);
 			assert(round.meteor, 'Team Meteor should start');
@@ -321,7 +328,10 @@ describe('Team Raid', () => {
 			await sleep(100);
 			assert(round.done);
 			assert.match(log(), /Team Meteor! 2 players got it right: the party deals 1\.5x damage/);
-			assert.match(log(), /Raider 2 got the answer wrong!.*Raid Boss's Snorlax gets \+1/);
+			assert.match(log(), /Raider 2 got the answer wrong! A random move was used\./);
+			assert.doesNotMatch(log(), /Raid Boss's \S+ gets \+1/);
+			assert.match(log(), /Answer speed: Raider 1 2x, Raider 2 0x, Raider 3 0x damage to the boss this turn/);
+			assert.deepEqual([...round.speed], [['p1', 2], ['p2', 0], ['p3', 0]]);
 			assert.equal(battle.turn, 2);
 			const review = battle.raid.logs.get('p1');
 			assert.equal(review.length, 2);

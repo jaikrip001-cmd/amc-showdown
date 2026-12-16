@@ -242,7 +242,8 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 	/**
 	 * Quiz Gate: `>quizresult p1 wrong atk` / `>quizresult p1 blank`
 	 * p1 is the player who answered. On "wrong", their opponent's active Pokemon gets +1 in the given stat.
-	 * An optional 4th word names the side that gets the boost (Team Raid: `>quizresult p2 wrong atk p4`).
+	 * An optional 4th word names the side that gets the boost.
+	 * Stat `none`: no boost (Team Raid: `>quizresult p2 wrong none`).
 	 */
 	quizresult(message: string) {
 		const battle = this.battle!;
@@ -255,6 +256,10 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 			return;
 		}
 		if (outcome !== 'wrong') return;
+		if (stat === 'none') {
+			battle.add('-message', `${side.name} got the answer wrong! A random move was used.`);
+			return;
+		}
 		const names: Record<string, string> = { atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def' };
 		if (!names[stat]) {
 			battle.add(`||<<< Error: Invalid quizresult stat "${stat}" (only atk, def, spa, spd)`);
@@ -271,15 +276,29 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 		battle.boost({ [stat]: 1 } as SparseBoostsTable, target);
 	}
 	/**
-	 * Team Raid: `>raidmult 1.5 2` sets the party's damage multiplier against the boss for this turn
-	 * (the second number is how many players got the Team Meteor question right, for the message).
+	 * Team Raid: `>raidmult 1.5 2 p1=2 p2=0.5 p3=0` sets the party's damage multiplier against the boss for this turn.
+	 * The second word is how many players got the Team Meteor question right (`-` if there was no Team Meteor),
+	 * for the message. Each `pN=x` is that player's multiplier from answer speed, on top of the Team Meteor one.
 	 */
 	raidmult(message: string) {
 		const battle = this.battle!;
-		const [multStr, rightStr] = message.trim().split(/\s+/);
+		const [multStr, rightArg, ...speedArgs] = message.trim().split(/\s+/);
 		const mult = parseFloat(multStr);
 		if (!(mult > 0 && mult <= 10)) return;
 		(battle as any).raidDamageMod = mult;
+		const speed: Record<string, number> = {};
+		const shown: string[] = [];
+		for (const arg of speedArgs) {
+			const [slot, value] = arg.split('=');
+			const m = parseFloat(value);
+			const side = /^p[1-4]$/.test(slot) ? battle.sides[parseInt(slot.slice(1)) - 1] : null;
+			if (!side || !(m >= 0 && m <= 10)) continue;
+			speed[slot] = m;
+			shown.push(`${side.name} ${m}x`);
+		}
+		(battle as any).raidSpeedMods = speed;
+		if (shown.length) battle.add('-message', `Answer speed: ${shown.join(', ')} damage to the boss this turn.`);
+		const rightStr = rightArg === '-' ? undefined : rightArg;
 		if (rightStr !== undefined && mult !== 1) {
 			battle.add('-message', `Team Meteor! ${rightStr} player${rightStr === '1' ? '' : 's'} got it right: the party deals ${mult}x damage to the boss this turn.`);
 		} else if (rightStr !== undefined) {

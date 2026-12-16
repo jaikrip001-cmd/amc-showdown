@@ -61,6 +61,7 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 			pokemon.hp = pokemon.maxhp;
 		}
 		(this as any).raidDamageMod = 1;
+		(this as any).raidSpeedMods = {};
 		this.add('-message', `A raid boss appears! The raid party wins by knocking it out.`);
 		this.add('-message', `Status conditions and percentage-based moves don't work on the boss.`);
 	},
@@ -108,6 +109,12 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 			this.hint(`In a raid, support moves like ${move.name} only work on teammates.`);
 			return null;
 		}
+		// too slow, wrong or no answer this turn (0x from answer speed): the attack does nothing to the boss
+		if (target.side === boss && source.side !== boss && move.category !== 'Status' &&
+			(this as any).raidSpeedMods?.[source.side.id] === 0) {
+			this.add('-message', `${source.side.name}'s answer came too late or was wrong, so ${move.name} does no damage to the boss.`);
+			return null;
+		}
 		// spread moves from the party skip their teammates
 		if (source.side !== boss && target.side !== boss && ['allAdjacent', 'allAdjacentFoes'].includes(move.target)) {
 			return null;
@@ -146,8 +153,10 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 	},
 	onModifyDamage(damage, source, target, move) {
 		const boss = this.sides[3]!;
-		const mod = (this as any).raidDamageMod || 1;
-		if (source && source.side !== boss && target.side === boss && mod !== 1) {
+		if (!source || source.side === boss || target.side !== boss) return;
+		const speed = (this as any).raidSpeedMods?.[source.side.id];
+		const mod = ((this as any).raidDamageMod || 1) * (speed > 0 ? speed : 1);
+		if (mod !== 1) {
 			return this.chainModify(mod);
 		}
 	},

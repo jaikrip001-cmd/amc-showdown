@@ -8,12 +8,13 @@ import type { RoomBattle, RoomBattlePlayer } from './room-battle';
  *
  * Three players (p1-p3) fight one raid boss bot (p4) that attacks back. Every turn is a round:
  *  - Each player who picks a move first answers their own part of a FAMAT Team question (A, B or C,
- *    rotating each round). Time depends on division and question number.
- *    Right: the move goes through. Wrong: random legal move and the boss gets +1 in a random stat.
- *    Skip or timeout: random legal move, no boost.
+ *    rotating each round). Every part gets a 75-second countdown, and how fast a right answer comes in
+ *    sets that player's damage against the boss for the turn: within 25s 2x, within 50s 1x, within 75s 0.5x.
+ *    Wrong, skip or timeout: random legal move that deals no damage to the boss (0x).
  *  - If the question has a part D, all three players then get 15 seconds to answer it ("Team Meteor").
  *    How many got it right sets the party's damage against the boss for that turn:
- *    0: 1x, 1: 1.25x, 2: 1.5x, 3: 3x. Questions without a D skip Team Meteor.
+ *    0: 1x, 1: 1.25x, 2: 1.5x, 3: 3x, on top of each player's speed multiplier.
+ *    Questions without a D skip Team Meteor.
  *  - Questions without answers for parts A-C are used whole: like the base format, each player gets
  *    their own Team question (graded on its final answer), and there is no Team Meteor that round.
  * The moves are held by the server until the round ends, then sent to the simulator together.
@@ -29,6 +30,13 @@ export type PartLabel = 'A' | 'B' | 'C' | 'D';
 /** '' = the whole question (graded on its final answer) */
 export type Label = PartLabel | '';
 export const METEOR_SECONDS = 15;
+/** the countdown for each part (or whole question) */
+export const PART_SECONDS = 75;
+/** damage multiplier by answer speed: [answered within this many seconds, multiplier]; slower or wrong: 0x */
+export const SPEED_TIERS: [number, number][] = [[25, 2], [50, 1], [75, 0.5]];
+export function speedMult(elapsedSeconds: number) {
+	return SPEED_TIERS.find(([secs]) => elapsedSeconds <= secs)?.[1] ?? 0;
+}
 /** damage multiplier by how many players got Team Meteor right */
 export const METEOR_MULT = [1, 1.25, 1.5, 3];
 export const BOSS_NAME = 'Raid Boss';
@@ -40,20 +48,6 @@ export function isRaidFormat(formatid: string) {
 	return id === FORMAT_ID || id === RANDOM_FORMAT_ID;
 }
 export const PARTY_TEAM_SIZE = 3;
-
-/** Base seconds per division: harder divisions get more time. Scaled further by question number. */
-export const DIVISION_SECONDS: Record<string, number> = {
-	'algebrai': 45,
-	'geometry': 60,
-	'algebraii': 60,
-	'statistics': 60,
-	'precalculus': 75,
-	'calculus': 90,
-	'calculusab': 90,
-	'calculusbc': 90,
-	'mu': 90,
-};
-export const DEFAULT_DIVISION_SECONDS = 60;
 
 export interface TeamQuestion {
 	id: string;
@@ -216,15 +210,6 @@ export function pickTeamQuestion(
 	const q = fresh[Math.floor(rng() * fresh.length)];
 	asked.add(q.id);
 	return q;
-}
-
-/** Seconds for a part: division base, from 0.8x (first question of a test) to 1.4x (last), rounded to 5s. */
-export function secondsFor(q: TeamQuestion, scale = 1): number {
-	const base = DIVISION_SECONDS[divisionId(q.division)] || DEFAULT_DIVISION_SECONDS;
-	const of = q.of && q.of > 1 ? q.of : 15;
-	const t = Math.min(Math.max((q.num - 1) / (of - 1), 0), 1);
-	const secs = base * (0.8 + 0.6 * t) * (scale > 0 ? scale : 1);
-	return Math.max(10, Math.round(secs / 5) * 5);
 }
 
 // ---- free-response answers ---------------------------------------------------
@@ -410,8 +395,8 @@ export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomi
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		answerForm(roomid, q.id, label) +
 		`<small>${label ? `Only part ${label} counts for you. ` : ``}` +
-		`Right: your move goes through. Wrong: random move and the boss gets a boost. ` +
-		`Skip or timeout: random move. You can also type <code>/answer 12</code>.</small></div>`;
+		`Right within 25s: 2x damage to the boss, within 50s: 1x, within 75s: 0.5x. ` +
+		`Wrong, skip or timeout: random move that does no damage to the boss. You can also type <code>/answer 12</code>.</small></div>`;
 }
 
 export function renderMeteor(q: TeamQuestion, roomid: string): string {
@@ -518,6 +503,7 @@ interface PartQuestion {
 	rqid: number;
 	timeout: NodeJS.Timeout | null;
 	ticker: NodeJS.Timeout | null;
+	startAt: number;
 	endAt: number;
 	total: number;
 }
@@ -534,6 +520,8 @@ interface Round {
 	/** slot -> final choice, held until the round ends */
 	held: Map<string, string>;
 	results: Map<string, RaidLogEntry['outcome']>;
+	/** slot -> damage multiplier from answer speed (0 for wrong, skip or timeout) */
+	speed: Map<string, number>;
 	meteor: {
 		answers: Map<string, string>,
 		timeout: NodeJS.Timeout | null,
@@ -638,7 +626,9 @@ export class RaidController {
 				assign.set(p.slot, { q: own, label: '' });
 			}
 		});
-		this.round = { num, kind, q, assign, open: new Map(), held: new Map(), results: new Map(), meteor: null, done: false };
+		this.round = {
+			num, kind, q, assign, open: new Map(), held: new Map(), results: new Map(), speed: new Map(), meteor: null, done: false,
+		};
 		return this.round;
 	}
 
@@ -669,8 +659,7 @@ export class RaidController {
 			return;
 		}
 		const { q, label } = assigned;
-		const flat = Number((Config as any).raidseconds);
-		const seconds = flat > 0 ? flat : secondsFor(q, Number((Config as any).raidtimescale) || 1);
+		const seconds = PART_SECONDS;
 		let html;
 		try {
 			html = renderPart(q, label, seconds, this.battle.roomid);
@@ -683,6 +672,7 @@ export class RaidController {
 			q, label, choice, rqid,
 			timeout: setTimeout(() => this.resolvePart(player, ''), seconds * 1000),
 			ticker: null,
+			startAt: Date.now(),
 			endAt: Date.now() + seconds * 1000,
 			total: seconds,
 		};
@@ -715,18 +705,16 @@ export class RaidController {
 		const key = answerKey(pq.q, pq.label);
 		const outcome: RaidLogEntry['outcome'] = !typed ? 'blank' : isCorrectAnswer(key, typed) ? 'correct' : 'wrong';
 		round.results.set(player.slot, outcome);
+		const elapsed = Math.min((Date.now() - pq.startAt) / 1000, PART_SECONDS);
+		round.speed.set(player.slot, outcome === 'correct' ? speedMult(elapsed) : 0);
 		this.log(player).push({ q: pq.q, label: pq.label, picked: typed, outcome });
 		player.sendRoom(`|uhtmlchange|${id}|${renderPartResolved(pq.q, pq.label, typed, outcome)}`);
 		let choice = pq.choice;
 		const request = player.request;
 		if (outcome !== 'correct' && request.rqid === pq.rqid) {
 			choice = QuizGate.randomMoveChoice(request.request) || choice;
-			const boss = this.boss();
-			if (outcome === 'wrong' && boss) {
-				void this.battle.stream.write(`>quizresult ${player.slot} wrong ${QuizGate.pickBoostStat()} ${boss.slot}`);
-			} else {
-				void this.battle.stream.write(`>quizresult ${player.slot} blank`);
-			}
+			// no boost for the boss on a wrong answer: the 0x damage is the penalty
+			void this.battle.stream.write(`>quizresult ${player.slot} ${outcome === 'wrong' ? 'wrong none' : 'blank'}`);
 		}
 		if (this.battle.ended || request.rqid !== pq.rqid || request.isWait !== false) return;
 		this.hold(player, choice);
@@ -825,7 +813,8 @@ export class RaidController {
 			const head = round.kind === 'parts' ? `, ${esc(round.q.exam)} #${round.q.num}` : ``;
 			this.battle.room.add(`|html|<div class="infobox"><small>Raid round ${round.num}${head}: ${parts.join(', ')}</small></div>`);
 		}
-		void this.battle.stream.write(meteor ? `>raidmult ${mult} ${right}` : `>raidmult 1`);
+		const speed = [...round.speed].map(([slot, m]) => `${slot}=${m}`).join(' ');
+		void this.battle.stream.write(`>raidmult ${mult} ${meteor ? right : '-'}${speed ? ` ${speed}` : ''}`);
 		for (const [slot, choice] of round.held) {
 			const player = this.battle[slot as 'p1'];
 			if (player?.request.isWait === true) void this.battle.stream.write(`>${slot} ${choice}`);
@@ -845,6 +834,7 @@ export class RaidController {
 		void this.battle.stream.write(`>quizresult ${player.slot} blank`);
 		if (!round || round.done) this.startRound();
 		if (!this.round) return false;
+		this.round.speed.set(player.slot, 0);
 		this.hold(player, choice);
 		return true;
 	}

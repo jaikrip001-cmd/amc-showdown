@@ -275,7 +275,8 @@ export const commands: Chat.ChatCommands = {
 		`[Gen 9] AMC Random Team Raid in the format list and click Battle! The raid starts once 3 players are searching.`,
 		`With friends: challenge one of them in either raid format, then invite the third with /raid invite [name] or the ` +
 		`Add Player box. Or open a random-teams lobby with /raid new. The boss (p4) is always a random bot.`,
-		`In the battle: each player answers their part (A, B or C) of a FAMAT Team question to land their move; ` +
-		`if the question has a part D, everyone gets 15 seconds for Team Meteor (1/2/3 right: 1.25x/1.5x/3x damage that turn).`,
+		`In the battle: each player answers their part (A, B or C) of a FAMAT Team question to land their move, with 75 seconds ` +
+		`on the clock. Right within 25s deals 2x damage to the boss, 50s 1x, 75s 0.5x; wrong, skip or timeout deals none. ` +
+		`If the question has a part D, everyone gets 15 seconds for Team Meteor (1/2/3 right: 1.25x/1.5x/3x damage that turn).`,
 	],
 };
