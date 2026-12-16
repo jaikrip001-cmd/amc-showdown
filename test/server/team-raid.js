@@ -241,8 +241,9 @@ describe('Team Raid', () => {
 			oldData = Config.famatdata;
 			const parts = { A: '11', B: '1/30', C: '55', D: '11/5' };
 			Config.famatdata = makeBank([
-				{ id: 'famat-test-1', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', round: 'February Regional', num: 1, of: 15, parts },
-				{ id: 'famat-test-2', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', round: 'State', num: 2, of: 15, parts },
+				{ id: 'famat-test-1', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', round: 'February Regional', year: 2015, num: 1, of: 15, parts },
+				{ id: 'famat-test-3', division: 'Algebra I', exam: 'Test Regional Algebra I Team', round: 'February Regional', year: 2016, num: 1, of: 15, parts },
+				{ id: 'famat-test-2', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', round: 'State', year: 2015, num: 2, of: 15, parts },
 				{ id: 'famat-test-nod', division: 'Geometry', exam: 'Test Geometry Team', num: 3, of: 15, parts: { A: '1', B: '2', C: '3' } },
 				// no part answers: used whole
 				{ id: 'famat-test-w1', division: 'Calculus', exam: 'Test Calculus Team', num: 5, of: 15, ans: '7' },
@@ -280,7 +281,7 @@ describe('Team Raid', () => {
 
 		it('only lists questions with answers', () => {
 			assert.deepEqual(TeamRaid.divisions(), ['Algebra I', 'Calculus', 'Geometry']);
-			assert.equal(TeamRaid.questionCount('Algebra I'), 2);
+			assert.equal(TeamRaid.questionCount('Algebra I'), 3);
 			assert.equal(TeamRaid.parseDivision('alg 1'), 'Algebra I');
 		});
 
@@ -374,23 +375,52 @@ describe('Team Raid', () => {
 			assert.equal(TeamRaid.parseTest('feb reg'), 'February Regional');
 			for (let i = 0; i < 10; i++) {
 				assert.equal(TeamRaid.pickTeamQuestion('Algebra I', new Set(), Math.random, false, 'State').id, 'famat-test-2');
-				assert.equal(TeamRaid.pickTeamQuestion('', new Set(), Math.random, false, 'Regional').id, 'famat-test-1');
+				assert.equal(TeamRaid.pickTeamQuestion('', new Set(), Math.random, false, 'Regional', 2015).id, 'famat-test-1');
+				assert.equal(TeamRaid.pickTeamQuestion('Algebra I', new Set(), Math.random, false, 'February Regional', 2016).id,
+					'famat-test-3');
 			}
 		});
 
-		it('lets the party change the competition from the battle', async () => {
+		it('picks one exact test with a year', () => {
+			assert.equal(TeamRaid.parseYear('2015'), 2015);
+			assert.equal(TeamRaid.parseYear("'16"), 2016);
+			assert.equal(TeamRaid.parseYear('any'), 0);
+			assert.equal(TeamRaid.parseYear('soon'), null);
+			assert.deepEqual(TeamRaid.years('Algebra I', 'February Regional'), [2016, 2015]);
+			assert.equal(TeamRaid.questionCount('Algebra I', 'February Regional', 2016), 1);
+			assert.equal(TeamRaid.filterName('Algebra I', 'February Regional', 2016), 'Algebra I, 2016 February Regional');
+			// nothing from that year: falls back to the competition
+			const q = TeamRaid.pickTeamQuestion('Algebra I', new Set(), Math.random, false, 'State', 2010);
+			assert.equal(q.id, 'famat-test-2');
+		});
+
+		it('only lets the host change the question set in the battle', async () => {
 			create('Algebra I');
 			await sleep(50);
 			assert.match(log(), /Raid questions/);
+			assert.equal(battle.raid.host, users[0].id);
 			for (const user of users) Users.users.set(user.id, user);
+			users[0].joinRoom(room.roomid);
 			users[1].joinRoom(room.roomid);
 			await Chat.parse(`/raid test state`, room, users[1], users[1].connections[0]);
+			assert.equal(battle.raid.test, '', 'a teammate cannot change it');
+			await Chat.parse(`/raid test state`, room, users[0], users[0].connections[0]);
 			assert.equal(battle.raid.test, 'State');
 			assert.equal(battle.raid.division, 'Algebra I');
 			for (const user of users) battle.choose(user, 'move 4');
 			assert.equal(battle.raid.round.q.id, 'famat-test-2');
-			await Chat.parse(`/raid test national`, room, users[1], users[1].connections[0]);
+			await Chat.parse(`/raid test national`, room, users[0], users[0].connections[0]);
 			assert.equal(battle.raid.test, 'State', 'no Algebra I Team questions from Nationals');
+			await Chat.parse(`/raid test feb reg`, room, users[0], users[0].connections[0]);
+			await Chat.parse(`/raid year 2016`, room, users[0], users[0].connections[0]);
+			assert.equal(battle.raid.year, 2016);
+			await Chat.parse(`/raid test state`, room, users[0], users[0].connections[0]);
+			assert.equal(battle.raid.year, 0, 'no 2016 State questions: back to any year');
+			for (const n of [0, 1]) {
+				TeamRaid.setDivision(users[n].id, '');
+				TeamRaid.setTest(users[n].id, '');
+				TeamRaid.setYear(users[n].id, 0);
+			}
 		});
 
 		it('uses the host\'s competition in a new lobby', async () => {
@@ -403,10 +433,15 @@ describe('Team Raid', () => {
 				await Chat.parse(`/raid new`, lobbyRoom, users[0], users[0].connections[0]);
 				const lobby = TeamRaid.lobbies.get(users[0].id);
 				assert.equal(lobby.test, 'February Regional');
+				await Chat.parse(`/raid year 2016`, lobbyRoom, users[0], users[0].connections[0]);
+				assert.equal(lobby.year, 2016);
+				assert.match(TeamRaid.renderLobby(lobby), /2016 February Regional/);
 				await Chat.parse(`/raid test state`, lobbyRoom, users[0], users[0].connections[0]);
 				assert.equal(lobby.test, 'State');
+				assert.equal(lobby.year, 0);
 			} finally {
 				TeamRaid.lobbies.delete(users[0].id);
+				TeamRaid.setYear(users[0].id, 0);
 				TeamRaid.setTest(users[0].id, '');
 				TeamRaid.setDivision(users[0].id, '');
 				lobbyRoom.destroy();

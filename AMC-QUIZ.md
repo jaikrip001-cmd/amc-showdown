@@ -54,8 +54,11 @@ Starting one:
 - `/raid division Algebra II` (or `any`) picks the division for raids you start; `/raid divisions` lists them.
 - `/raid test feb reg` picks the competition (January/February/March Regional, the Invitationals, State, National, or
   `regional`/`invitational` for all of them, or `any`); `/raid tests` lists the ones with Team questions in your division.
-- Both are also dropdowns on the lobby card (host only) and on a card in the raid battle, where any player can change
-  them; a change applies from the next round.
+- `/raid year 2015` picks the year (or `any`); `/raid years` lists them. Division + competition + year is one exact
+  test, e.g. Algebra I, January Regional, 2015, so the whole party works the same paper.
+- All three are dropdowns on the lobby card and on a card in the raid battle. The host sets the question set for
+  everyone: the lobby host, the challenger, or in Find a battle the first player matched. Teammates can't change it
+  (if the host leaves the battle, anyone can). A change applies from the next round.
 
 The raid recap at the end shows the worked solution under each Team question you missed (where the test has one) and
 a **Solution** button for the rest (`/quizsolution`).

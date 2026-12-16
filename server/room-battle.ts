@@ -516,6 +516,8 @@ export interface RoomBattleOptions {
 	raidDivision?: string;
 	/** Team Raid: the FAMAT competition ('' = any); defaults to the first player's /raid test */
 	raidTest?: string;
+	/** Team Raid: the year of the test (0 = any); defaults to the first player's /raid year */
+	raidYear?: number;
 }
 
 export class RoomBattle extends RoomGame<RoomBattlePlayer> {
@@ -619,8 +621,10 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				boss.knownActive = true;
 				boss.hasTeam = true;
 				const host = options.players[0]?.user;
+				// the first player (lobby host, challenger, or first in the Find a battle queue) sets the question set
 				this.raid = new TeamRaid.RaidController(this, options.raidDivision ?? (host ? TeamRaid.getDivision(host.id) : ''),
-					options.raidTest ?? (host ? TeamRaid.getTest(host.id) : ''));
+					options.raidTest ?? (host ? TeamRaid.getTest(host.id) : ''),
+					options.raidYear ?? (host ? TeamRaid.getYear(host.id) : 0), host?.id || '' as ID);
 				continue;
 			}
 			const player = this.addPlayer(p?.user || null, p || null);

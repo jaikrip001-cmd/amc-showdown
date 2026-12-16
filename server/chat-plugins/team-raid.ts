@@ -5,29 +5,50 @@
  */
 import * as TeamRaid from '../team-raid';
 
-/** The division/competition in effect where the user is: their raid battle, their lobby, or their own setting. */
+/** The division/competition/year in effect where the user is: their raid battle, their lobby, or their own setting. */
 function currentFilter(room: Room | null, user: User) {
 	const raid = room?.battle?.raid;
-	if (raid && room!.battle!.playerTable[user.id]) return { division: raid.division, test: raid.test };
+	if (raid && room!.battle!.playerTable[user.id]) return { division: raid.division, test: raid.test, year: raid.year };
 	const lobby = TeamRaid.lobbies.get(user.id);
-	if (lobby) return { division: lobby.division, test: lobby.test };
-	return { division: TeamRaid.getDivision(user.id), test: TeamRaid.getTest(user.id) };
+	if (lobby) return { division: lobby.division, test: lobby.test, year: lobby.year || 0 };
+	return { division: TeamRaid.getDivision(user.id), test: TeamRaid.getTest(user.id), year: TeamRaid.getYear(user.id) };
 }
-/** Save the new division/competition and apply it to the user's raid battle or the lobby they host. */
-function applyFilter(context: Chat.CommandContext, room: Room | null, user: User, division: string, test: string) {
+/** In a raid battle only the host picks the questions, so everyone works from the same set. */
+function checkHost(room: Room | null, user: User) {
+	const raid = room?.battle?.raid;
+	if (raid && room!.battle!.playerTable[user.id] && !raid.canChangeFilter(user.id)) {
+		throw new Chat.ErrorMessage(`Only ${raid.hostName()}, the raid host, can change the question set ` +
+			`(now ${TeamRaid.filterName(raid.division, raid.test, raid.year)}).`);
+	}
+}
+/** Save the new division/competition/year and apply it to the user's raid battle or the lobby they host. */
+function applyFilter(
+	context: Chat.CommandContext, room: Room | null, user: User, division: string, test: string, year: number
+) {
 	const battle = room?.battle;
-	const name = TeamRaid.filterName(division, test);
+	const name = TeamRaid.filterName(division, test, year);
+	TeamRaid.setDivision(user.id, division);
+	TeamRaid.setTest(user.id, test);
+	TeamRaid.setYear(user.id, year);
 	if (battle?.raid && battle.playerTable[user.id] && !battle.playerTable[user.id].isRaidBoss) {
-		battle.raid.setFilter(division, test);
-		return context.sendReply(`This raid now uses ${name} Team questions (from the next round).`);
+		battle.raid.setFilter(division, test, year);
+		return context.sendReply(`This raid now uses ${name} Team questions for everyone (from the next round).`);
 	}
 	const lobby = TeamRaid.lobbies.get(user.id);
 	if (lobby) {
 		lobby.division = division;
 		lobby.test = test;
+		lobby.year = year;
 		updateCard(lobby);
+		return context.sendReply(`Your raid will use ${name} Team questions for everyone.`);
 	}
 	context.sendReply(`Raids you start will use ${name} Team questions.`);
+}
+/** A competition or year with nothing left in the new choice goes back to "any". */
+function fitFilter(division: string, test: string, year: number) {
+	if (test && !TeamRaid.questionCount(division, test)) test = '';
+	if (year && !TeamRaid.questionCount(division, test, year)) year = 0;
+	return { division, test, year };
 }
 
 function updateCard(lobby: TeamRaid.RaidLobby, closed = '') {
@@ -59,8 +80,12 @@ export const commands: Chat.ChatCommands = {
 				if (err instanceof Chat.ErrorMessage) throw err;
 				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx). Tell the host.`);
 			}
-			const test = TeamRaid.getTest(user.id);
-			const lobby: TeamRaid.RaidLobby = { host: user.id, roomid: room.roomid, division, test, members: [user.id] };
+			let test = TeamRaid.getTest(user.id);
+			let year = TeamRaid.getYear(user.id);
+			try {
+				({ test, year } = fitFilter(division, test, year));
+			} catch {}
+			const lobby: TeamRaid.RaidLobby = { host: user.id, roomid: room.roomid, division, test, year, members: [user.id] };
 			TeamRaid.lobbies.set(user.id, lobby);
 			room.add(`|uhtml|teamraid-${user.id}|${TeamRaid.renderLobby(lobby)}`).update();
 		},
@@ -139,27 +164,27 @@ export const commands: Chat.ChatCommands = {
 			if (division === null) {
 				throw new Chat.ErrorMessage(`Unknown division "${target}". Choose from: ${TeamRaid.divisions().join(', ')}, or "any".`);
 			}
-			TeamRaid.setDivision(user.id, division);
-			// a competition that has nothing in the new division goes back to "any"
-			let test = TeamRaid.getTest(user.id);
-			if (test && !TeamRaid.questionCount(division, test)) {
-				test = '';
-				TeamRaid.setTest(user.id, '');
-			}
-			applyFilter(this, room, user, division, test);
+			checkHost(room, user);
+			// a competition or year that has nothing in the new division goes back to "any"
+			const cur = currentFilter(room, user);
+			const next = fitFilter(division, cur.test, cur.year);
+			applyFilter(this, room, user, next.division, next.test, next.year);
 		},
 		test: 'competition',
 		comp: 'competition',
 		competition(target, room, user) {
 			if (!target.trim()) {
-				return this.sendReply(`Your raids use ${TeamRaid.filterName(TeamRaid.getDivision(user.id), TeamRaid.getTest(user.id))}. ` +
+				const cur = currentFilter(room, user);
+				return this.sendReply(`Your raids use ${TeamRaid.filterName(cur.division, cur.test, cur.year)}. ` +
 					`Change the competition with /raid test [name] (like "feb reg", "state", "invitational" or "any"); /raid tests lists them.`);
 			}
 			const test = TeamRaid.parseTest(target);
 			if (test === null) {
 				throw new Chat.ErrorMessage(`Unknown competition "${target}". Try "feb reg", "march inv", "state", "national", "regional", "invitational" or "any".`);
 			}
-			const division = currentFilter(room, user).division;
+			checkHost(room, user);
+			const cur = currentFilter(room, user);
+			const division = cur.division;
 			let count: number;
 			try {
 				count = TeamRaid.questionCount(division, test);
@@ -170,8 +195,41 @@ export const commands: Chat.ChatCommands = {
 				throw new Chat.ErrorMessage(`There are no ${division || ''} Team questions from ${test}. ` +
 					`Ones that have them: ${TeamRaid.tests(division).join(', ') || 'none'}.`);
 			}
-			TeamRaid.setTest(user.id, test);
-			applyFilter(this, room, user, division, test);
+			// a year with nothing in the new competition goes back to "any"
+			const next = fitFilter(division, test, cur.year);
+			applyFilter(this, room, user, division, test, next.year);
+		},
+		year(target, room, user) {
+			const cur = currentFilter(room, user);
+			if (!target.trim()) {
+				return this.sendReply(`Your raids use ${TeamRaid.filterName(cur.division, cur.test, cur.year)}. ` +
+					`Change the year with /raid year [year] (or "any"); /raid years lists them.`);
+			}
+			const year = TeamRaid.parseYear(target);
+			if (year === null) throw new Chat.ErrorMessage(`Unknown year "${target}". Try "2015" or "any".`);
+			checkHost(room, user);
+			let count: number;
+			try {
+				count = TeamRaid.questionCount(cur.division, cur.test, year);
+			} catch {
+				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+			}
+			if (year && !count) {
+				throw new Chat.ErrorMessage(`There are no ${TeamRaid.filterName(cur.division, cur.test)} Team questions from ${year}. ` +
+					`Years that have them: ${TeamRaid.years(cur.division, cur.test).join(', ') || 'none'}.`);
+			}
+			applyFilter(this, room, user, cur.division, cur.test, year);
+		},
+		years(target, room, user) {
+			const cur = currentFilter(room, user);
+			let list: string[];
+			try {
+				list = TeamRaid.years(cur.division, cur.test)
+					.map(y => `${y} (${TeamRaid.questionCount(cur.division, cur.test, y)})`);
+			} catch {
+				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+			}
+			this.sendReply(`Years with ${TeamRaid.filterName(cur.division, cur.test)} Team questions: ${list.join(', ') || 'none'}`);
 		},
 		tests(target, room, user) {
 			const division = target.trim() ? TeamRaid.parseDivision(target) : currentFilter(room, user).division;
@@ -207,9 +265,11 @@ export const commands: Chat.ChatCommands = {
 		`that's waiting for players, it adds them to the next open slot (same as the Add Player box).`,
 		`/raid leave - Leave the lobby you're in. /raid cancel - Close the lobby you're hosting.`,
 		`/raid division [name|any] - Choose the FAMAT division for raids you start (also for challenge battles you start). ` +
-		`In a raid battle, any player can change it for the next round.`,
+		`In a raid battle, the host (the lobby host or challenger) can change it for the next round; it applies to everyone.`,
 		`/raid test [competition|any] - Choose the FAMAT competition, e.g. "feb reg", "march inv", "state", "national", ` +
 		`or "regional"/"invitational" for all of them. Works like /raid division. /raid tests lists the ones with Team questions.`,
+		`/raid year [year|any] - Choose the year, e.g. 2015. With a division and competition this is one exact test ` +
+		`(like 2015 January Regional Algebra I Team), so the whole party works the same paper. /raid years lists them.`,
 		`/raid divisions - List the divisions that have FAMAT Team questions.`,
 		`Quickest way in: pick [Gen 9] AMC Team Raid (your own teams, Doubles Ubers rules, 3 Pokémon) or ` +
 		`[Gen 9] AMC Random Team Raid in the format list and click Battle! The raid starts once 3 players are searching.`,
