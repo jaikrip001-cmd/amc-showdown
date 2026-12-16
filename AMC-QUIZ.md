@@ -17,6 +17,9 @@ can't pick again and get a fresh problem. After a right answer, Cancel works as 
 - `/amchome` (or `/amc`) shows your AMC Showdown card: a 1v1 Battle / Team Raid toggle, the level, FAMAT division and
   test (or raid division and competition) as buttons, and Rules and Commands views. Clicks redraw the same card instead
   of posting chat lines, and a status bar shows what's in effect. Everyone who joins the lobby gets it automatically.
+  The FAMAT division and test, and the raid question set (division, competition, year), are dropdowns with one Apply
+  button. In Team Raid mode the set is the host's choice for the whole party: hosting a lobby, it applies to the lobby
+  at once; in someone else's lobby the card shows their set instead.
 
 Every problem card has clickable buttons for these (A-E and Skip, plus a dropdown for AMC 8 / 10 / 12 / Mix / FAMAT); typing works too.
 - `/answer A-E`, `/skip`
