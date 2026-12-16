@@ -1350,7 +1350,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			const options = {
 				name: player.name,
 				avatar: user ? `${user.avatar}` : '',
-				team: playerOpts.team || undefined,
+				// Random Team Raid: party teams come from the Doubles Ubers pool (see TeamRaid.makePartyTeam)
+				team: playerOpts.team || (toID(this.format) === TeamRaid.RANDOM_FORMAT_ID ? TeamRaid.makePartyTeam() : undefined),
 				rating: Math.round(playerOpts.rating || 0),
 			};
 			void this.stream.write(`>player ${slot} ${JSON.stringify(options)}`);

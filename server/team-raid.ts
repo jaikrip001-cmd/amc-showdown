@@ -1050,8 +1050,35 @@ export function makeBoss(kind?: BossKind, rng: () => number = Math.random): stri
 	set.name = kind === 'tera' ? `Tera ${set.name || base.baseSpecies}` : set.name || base.baseSpecies;
 	return Teams.pack([set]);
 }
-export function makePartyTeam(): string {
-	return Teams.pack(Teams.generate('gen9freeforallrandombattle').slice(0, PARTY_TEAM_SIZE));
+/** random party teams come from the Gen 9 Random Doubles sets, which cover the Doubles Ubers pool */
+export const PARTY_TEAM_FORMAT_ID = 'gen9randomdoublesbattle';
+/** at most this many Restricted Legendaries (Koraidon, Calyrex-Shadow, Zacian...) per party team */
+export const PARTY_RESTRICTED_LIMIT = 1;
+/**
+ * A random 3-Pokemon party team from the Gen 9 Doubles Ubers pool: Doubles Random Battle sets,
+ * no repeated species, and only one Restricted Legendary.
+ */
+export function makePartyTeam(rng: () => number = Math.random): string {
+	const gen: any = Teams.getGenerator(PARTY_TEAM_FORMAT_ID);
+	const doublesUbers = Dex.formats.getRuleTable(Dex.formats.get('gen9doublesubers'));
+	const pool = Object.keys(gen.randomDoublesSets as object)
+		.map(id => Dex.species.get(id))
+		.filter(sp => sp.exists && !doublesUbers.isBannedSpecies(sp));
+	const isRestricted = (sp: Species) => sp.tags.includes('Restricted Legendary');
+	const team: PokemonSet[] = [];
+	const used = new Set<string>();
+	let restricted = 0;
+	const teamDetails = {};
+	while (team.length < PARTY_TEAM_SIZE) {
+		const options = pool.filter(sp => !used.has(sp.baseSpecies) &&
+			(!isRestricted(sp) || restricted < PARTY_RESTRICTED_LIMIT));
+		if (!options.length) break;
+		const species = pick(options, rng);
+		used.add(species.baseSpecies);
+		if (isRestricted(species)) restricted++;
+		team.push(gen.randomSet(species, teamDetails, !team.length, true));
+	}
+	return Teams.pack(team);
 }
 
 export function startRaid(lobby: RaidLobby) {

@@ -49,6 +49,24 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('random party teams', () => {
+		it('draws 3 Doubles Ubers Pokemon with at most one Restricted Legendary', () => {
+			const ruleTable = Dex.formats.getRuleTable(Dex.formats.get('gen9doublesubers'));
+			let sawRestricted = false;
+			for (let i = 0; i < 300; i++) {
+				const team = Teams.unpack(TeamRaid.makePartyTeam());
+				assert.equal(team.length, 3);
+				const species = team.map(set => Dex.species.get(set.species));
+				assert.equal(new Set(species.map(sp => sp.baseSpecies)).size, 3);
+				for (const sp of species) assert(!ruleTable.isBannedSpecies(sp), `${sp.name} is banned in Doubles Ubers`);
+				const restricted = species.filter(sp => sp.tags.includes('Restricted Legendary')).length;
+				assert(restricted <= 1, `${species.map(sp => sp.name).join(', ')} has ${restricted} restricted`);
+				if (restricted) sawRestricted = true;
+			}
+			assert(sawRestricted);
+		});
+	});
+
 	describe('support moves', () => {
 		// p1 sees p2 at 1, p4 (the boss) at 2 and p3 at -2
 		function raid() {
