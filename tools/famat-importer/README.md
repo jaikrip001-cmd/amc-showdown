@@ -85,7 +85,12 @@ twice per page), so the cropper runs in `pixel_bounds` mode:
 - A crop that still holds two copies of a question (a line of five or more words twice) or two questions with the
   same number is dropped.
 - `team-build-log-*.txt` lists every test and every drop.
-About 1,100 questions come out, roughly 200 with parts.
+Keys: a question's final answer is the value on its numbered line (of an answer list, or of a worked solution when it
+stands alone or is set off by "---" or a wide gap), or a "The answer is ..." line; parts are "A = 11", "A: 11" or a
+line that is only "A. 72". Roots and pi are kept when the raid's grader can evaluate them (`5√2`, `3π`, `2π/3`), and
+two documents must agree numerically ("2.25" and "9/4" do; both forms are then accepted).
+About 2,050 of the roughly 16,000 Team questions in the source come out, 255 with parts. Most of the rest have keys
+that can't be read as text: equations typed as pictures, handwritten 1990s scans, or answers only inside the working.
 
 ## Team solutions (`build_team_solutions.py`)
 `build_team_solutions.py OUTDIR data/famat/team.idx` does the same for the Team Raid questions, from each test's

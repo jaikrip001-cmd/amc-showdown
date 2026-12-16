@@ -159,6 +159,14 @@ and diagrams survive. The short version:
 
 Newest first.
 
+### 1.3.6: Almost twice the Team Raid questions
+- **2,045 FAMAT Team questions** (up from 1,104): the answer-key reader now finds final answers written on a question's
+  line of a worked solution ("2. 76--- ..."), answers with roots and pi (`5√2`, `3025π`), answers given two ways
+  (`2.25 or 9/4`, both accepted), "A. 72" style parts and "The answer is ..." lines.
+- When two key documents for a test disagree on an answer, the question is still left out rather than risk a wrong key.
+- A crop that held a second copy of its question is now cut at the copy instead of being dropped.
+- Get the new `famat-team-data.zip`.
+
 ### 1.3.3: Speed decides raid damage
 - **75-second countdown** for every Team Raid question, in every division, instead of a time that depended on the
   division and question number.

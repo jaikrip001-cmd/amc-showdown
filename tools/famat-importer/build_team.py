@@ -4,8 +4,9 @@ Reuses the Individual importer's line reader and cropper (lines.py, crop.py) wit
 A FAMAT Team question usually defines parts A, B, C (and often D) and may combine them ("Find (A+C)B").
 For each question this keeps:
   parts  {A, B, C, D}: per-part answers, read from the solutions / answer key where they are written "A = 11"
-  ans    the final answer, read from "Answers" documents (a numbered list)
-Only plain numbers are kept (integers, decimals, fractions written on one line, tuples of integers), because a
+  ans    the final answer: the value on a question's numbered line of an answer list or worked solution
+         ("1.  46"), or "The answer is 46" in a solution; forms that agree ("2.25 or 9/4") are all accepted
+Only plain numbers, roots and pi are kept (integers, decimals, one-line fractions, 5√2, 3π, tuples), because a
 wrong key would mark right answers wrong: a value with a fraction bar or root sign over it (half of a stacked fraction)
 is dropped. Values read by OCR from scans are kept only when two key documents agree.
 When the question text says "Find <formula in A-D>" and both the parts and the final answer are known, the parts
@@ -130,6 +131,8 @@ SIMPLE = re.compile(rf'^\s*(?:{NUM}|\(\s*{NUM}(?:\s*,\s*{NUM})+\s*\))\s*$')
 # "A = 11", "A: 11", "A=10/3   6A+24=..." (the value must not run on into an expression: "A = 5 + 6 = 11" keeps 11)
 ASSIGN = re.compile(r'(?<![A-Za-z0-9.\'\-−+*/^(])([A-D])\s*(?:=|:)\s*([^=]*?)(?=(?:\s{2,}|\s*[,;]\s*|\.\s+|\s+(?=[A-D]\s*[=:])|$))')
 LAST_EQ = re.compile(r'=\s*(' + NUM + r')\s*\.?\s*$')
+PARTLINE = re.compile(r'^\s*\(?([A-D])[.)]\s+(.+?)\s*$')
+SAYS = re.compile(r'(?:final answer|the answer is|answer\s*[:=]|answer is)\s*:?\s*([^,;=]+?)\s*(?:\.\s|\.?$)', re.I)
 NUMSTART = re.compile(r'^\s*[(\[]?(\d{1,2})\s*[.):]\s*')
 BARESTART = re.compile(r'^\s*(\d{1,2})\s+(?=\S)')      # "1 24" in plain answer lists
 QSTART = re.compile(r'^\s*(?:question|problem)\s*(?:#|no\.?)?\s*(\d{1,2})\b|^\s*#\s*(\d{1,2})\b', re.I)
@@ -157,6 +160,51 @@ def value(s):
     if '.' in s:
         return s          # keep decimals as written (they may be rounded)
     return str(f.numerator) if f.denominator == 1 else f'{f.numerator}/{f.denominator}'
+
+
+# answers with roots and pi, as the raid's grader reads them: "3025π", "5√2", "147√3 − 49π", "2π/3", "(3, -4)"
+_T = r'(?:\d+(?:\.\d+)?)?\s*(?:√\s*\d+)?\s*π?'
+RADPI = re.compile(rf'^\s*[-−–]?\s*{_T}(?:\s*/\s*\d+)?(?:\s*[-+−–]\s*{_T}(?:\s*/\s*\d+)?)*\s*$')
+ALT_SPLIT = re.compile(r'\s+or\s+|\s*;\s*|\s*\|\s*', re.I)
+
+
+def numeric(v):
+    """Float value of a stored answer ("9/4", "147√3-49π", "2.25"), or None (tuples, text)."""
+    if v is None or v.startswith('('): return None
+    e = v.replace('−', '-').replace('–', '-').replace(' ', '')
+    e = re.sub(r'√(\d+)', r'sqrt(\1)', e).replace('π', 'pi')
+    e = re.sub(r'(?<=[0-9)i])(?=[sp(])', '*', e)          # implied multiplication: 2sqrt(3), 3pi, 2(5)
+    e = re.sub(r'(?<=\))(?=\d)', '*', e)
+    if not re.fullmatch(r'[0-9.+\-*/()sqrtpi]+', e): return None
+    try:
+        import math
+        x = eval(e, {'__builtins__': {}}, {'sqrt': math.sqrt, 'pi': math.pi})
+        return float(x)
+    except Exception:
+        return None
+
+
+def rich_value(s):
+    """value(), plus answers with √ and π that the raid's grader can evaluate. A term with a √ needs a digit right
+    after it ("5√2"): the text layer of a radical whose bar spans more than one number is ambiguous."""
+    v = value(s)
+    if v is not None: return v
+    t = UNITS.sub('', s.strip().rstrip('.')).strip()
+    if not re.search(r'[√π]', t) or not RADPI.match(t) or not re.search(r'\d|π', t): return None
+    if re.search(r'√\s*\(', t): return None
+    t = re.sub(r'\s+', '', t).replace('−', '-').replace('–', '-')
+    return t if numeric(t) is not None else None
+
+
+def answer_alts(s):
+    """'2.25 or 9/4' -> '2.25|9/4' (each alternative must read as a value), else None."""
+    alts = [a for a in ALT_SPLIT.split(s.strip()) if a.strip()]
+    if not alts or len(alts) > 4: return None
+    vals = [rich_value(a) for a in alts]
+    if any(v is None for v in vals): return None
+    nums = [numeric(v) for v in vals]
+    if len(set(round(n, 6) for n in nums if n is not None)) > 1: return None      # "3 or 5": two different answers
+    return '|'.join(dict.fromkeys(vals))
 
 
 def lone_number(text):
@@ -207,6 +255,8 @@ def doc_rows(file, p0, p1):
     pages, words, scanned = [], {}, False
     for p in range(p0 - 1, min(p1, len(doc))):
         ls, sc = page_lines(doc, p, ocr=OCR, doc_key=file)
+        # some PDFs put "\t\r \xa0" between every word: make it one space (real double spaces stay)
+        ls = [tuple(l[:4]) + (re.sub(r'(?:[\t\r\xa0] ?)+', ' ', l[4]),) + tuple(l[5:]) for l in ls]
         pages.append(line_order([tuple(l[:5]) + (p,) for l in team_column(ls)]))
         if not sc:
             bars = [pymupdf.Rect(d['rect']) for d in doc[p].get_drawings()]
@@ -252,40 +302,71 @@ def blocks(rows, bare=False):
 
 
 def parse_key(rows, words, answers_doc):
-    """-> {num: {'ans': v or None, 'parts': {L: v}}}. Final answers only from Answers documents."""
+    """-> {num: {'ans': v or None, 'parts': {L: v}}}, values as (text, read by OCR?).
+    Final answers: the value right after the number ("1.  46", "2.  2.25 or 9/4") when the line holds only that or
+    sets it off from the working with "---" or a wide gap, or a "The answer is 46" / "Answer: 46" line in a worked solution.
+    Parts: "A = 11", "A: 11" anywhere in the block, or a line that is only "A.  72" / "A) 72"."""
     out = {}
     for n, brows in blocks(rows, bare=answers_doc).items():
         parts, bad = {}, set()
+
+        def put(L, raw, row):
+            v = rich_value(raw)
+            if v is None:
+                mm = LAST_EQ.search(raw)
+                raw = mm.group(1) if mm else raw
+                v = value(raw) if mm else None
+            if v is None or stacked(row, rows, raw, words): return
+            v = (v, row[5] not in words)          # (value, read by OCR?)
+            if L in parts and parts[L][0] != v[0]: bad.add(L)
+            parts.setdefault(L, v)
         for row, rest in brows:
             line = row[4] if rest is None else rest
             for m in ASSIGN.finditer(line):
-                L, raw = m.group(1), m.group(2)
                 if re.match(r'\s*,\s*[-−]?\d', line[m.end():]): continue      # a list ("A = -2, 3, 4"): not one value
-                v = value(raw)
-                if v is None:
-                    mm = LAST_EQ.search(raw)
-                    raw = mm.group(1) if mm else raw
-                    v = value(raw) if mm else None
-                if v is None or stacked(row, rows, raw, words): continue
-                v = (v, row[5] not in words)          # (value, read by OCR?)
-                if L in parts and parts[L][0] != v[0]: bad.add(L)
-                parts.setdefault(L, v)
+                put(m.group(1), m.group(2), row)
+            pm = PARTLINE.match(line)
+            if pm:
+                put(pm.group(1), re.split(r'\s{2,}', pm.group(2))[0], row)
         for L in bad: del parts[L]
         ans = None
         first, rest = brows[0]
-        if answers_doc and rest is not None:
-            text = re.split(r'\s{2,}|\s+(?=[A-D]\s*[=:])|\s+(?=[a-z]\s*=)', rest.strip())[0]
-            v = value(text)
+        if rest is not None and rest.strip():
+            if answers_doc:
+                text = re.split(r'\s{2,}|\s+(?=[A-D]\s*[=:])|\s+(?=[a-z]\s*=)', rest.strip())[0]
+            else:
+                # a worked solution: the answer alone, or set off from the working ("2. 76--- A = ...",
+                # "1.  2.25 or 9/4   For part A, ...")
+                text = re.split(r'\s*(?:-{2,}|—|–\s)\s*|\s{2,}(?!or\b)', rest.strip())[0]
+            v = answer_alts(text)
             if v is not None and not stacked(first, rows, text, words):
                 ans = (v, first[5] not in words)
+        if ans is None and not answers_doc:
+            for row, r in brows:
+                m = SAYS.search(row[4] if r is None else r)
+                if m:
+                    v = answer_alts(m.group(1))
+                    if v is not None and not stacked(row, rows, m.group(1), words):
+                        ans = (v, row[5] not in words); break
         if parts or ans:
             out[n] = {'ans': ans, 'parts': parts}
     return out
 
 
+def same(a, b):
+    """Two key values say the same answer ("9/4" and "2.25|9/4")."""
+    if a == b: return True
+    na, nb = numeric(a.split('|')[0]), numeric(b.split('|')[0])
+    if na is None or nb is None: return False
+    if ('.' in a) != ('.' in b) and '|' not in a + b:
+        return abs(na - nb) <= 0.005 * max(1, abs(na))     # a rounded decimal against the exact value
+    return abs(na - nb) <= 1e-6 * max(1, abs(na))
+
+
 def merge(keys):
     """keys: parsed key documents, values as (value, read by OCR?). Text values win; OCR values need a second
-    document agreeing. A value two text documents disagree on is dropped."""
+    document agreeing. A value two text documents disagree on is dropped; when they agree, their written forms are
+    all accepted ("2.25|9/4")."""
     final = {}
     nums = set().union(*[k.keys() for k in keys]) if keys else set()
     for n in nums:
@@ -298,13 +379,12 @@ def merge(keys):
                 v = e['ans'] if field == 'ans' else e['parts'].get(field)
                 if v is None: continue
                 (ocr_vals if v[1] else text_vals).append(v[0])
+            v = None
             if text_vals:
-                if len(set(text_vals)) == 1 and all(v == text_vals[0] for v in ocr_vals if False): v = text_vals[0]
-                else: v = text_vals[0] if len(set(text_vals)) == 1 else None
-            elif len(ocr_vals) >= 2 and len(set(ocr_vals)) == 1:
+                if all(same(text_vals[0], x) for x in text_vals):
+                    v = '|'.join(dict.fromkeys(a for x in text_vals for a in x.split('|')))
+            elif len(ocr_vals) >= 2 and all(x == ocr_vals[0] for x in ocr_vals):
                 v = ocr_vals[0]
-            else:
-                v = None
             if v is None: continue
             if field == 'ans': entry['ans'] = v
             else: entry['parts'][field] = v
@@ -329,9 +409,12 @@ def check_formula(text, parts, ans):
     # implied multiplication: 2A, AB, (A+C)B, A(B)
     expr = re.sub(r'(?<=[0-9A-D)])(?=[A-D(])', '*', expr)
     try:
-        env = {L: Fraction(parts[L]) for L in parts if not parts[L].startswith('(')}
+        env = {L: numeric(parts[L].split('|')[0]) for L in parts if not parts[L].startswith('(')}
+        if any(x is None for x in env.values()): return None
         got = eval(expr, {'__builtins__': {}}, env)
-        return abs(Fraction(got) - Fraction(ans)) <= Fraction(1, 10**6) * max(1, abs(Fraction(ans)))
+        want = [numeric(a) for a in ans.split('|')]
+        if any(w is None for w in want): return None
+        return any(abs(got - w) <= max(1e-6, 0.005 if '.' in a else 0) * max(1, abs(w)) for w, a in zip(want, ans.split('|')))
     except Exception:
         return None
 

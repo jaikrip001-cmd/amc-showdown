@@ -302,6 +302,17 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
                         y0 = max(y0, l[3] + 1)
                     else:
                         started = True
+                # a second copy of the question with no header between: cut where the copy starts
+                own = sorted((l for l in lines_all if x0 - 2 <= l[0] < x1 and y0 - 1 <= l[1] < y1), key=lambda l: l[1])
+                seen = {}
+                for l in own:
+                    k = re.sub(r'\W+', '', l[4]).lower()
+                    if len(l[4].split()) < 5: continue
+                    if k in seen:
+                        cut = l[1] - (seen[k][1] - own[0][1]) - 2
+                        if cut > y0 + 10: y1 = min(y1, cut)
+                        break
+                    seen[k] = l
                 ls = lines_in(x0, x1, y0, y1)
                 if not ls: return None, ''
             if scanned and not pixel_bounds:
