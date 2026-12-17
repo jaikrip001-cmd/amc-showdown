@@ -614,12 +614,68 @@ describe('Team Raid', () => {
 			assert.match(log(), /\|-message\|Status conditions and percentage-based moves don't work on the boss/);
 		});
 
+		it('shows every part at the start of the turn, on one clock, before anyone picks a move', async () => {
+			create('Algebra I');
+			await sleep(50);
+			const round = battle.raid.round;
+			assert(round, 'the round starts with the turn');
+			assert.equal(round.open.size, 3);
+			assert.equal(round.held.size, 0);
+			assert(round.endAt - round.startAt === TeamRaid.PART_SECONDS * 1000);
+			const opens = [...round.open.values()];
+			assert(opens.every(o => o.endAt === round.endAt), 'one shared deadline');
+		});
+
+		it('lets a player answer first and pick the move after', async () => {
+			create('Algebra I');
+			await sleep(50);
+			const round = battle.raid.round;
+			const key = { A: '11', B: '1/30', C: '55' };
+			const [u1, u2, u3] = users;
+			battle.answer(u1, key[round.assign.get('p1').label]);
+			assert.equal(round.results.get('p1'), 'correct');
+			assert(!round.held.has('p1'), 'no move yet');
+			battle.choose(u1, 'move 4');
+			assert.equal(round.held.get('p1'), 'move 4', 'a right answer keeps the picked move');
+			battle.answer(u2, '999');
+			battle.choose(u2, 'move 4');
+			assert(round.held.has('p2'));
+			battle.choose(u3, 'move 4');
+			battle.answer(u3, key[round.assign.get('p3').label]);
+			assert(round.meteor, 'Team Meteor once all three are in');
+			await sleep(50);
+			assert.match(log(), /Raider 2 got the answer wrong! A random move was used\./);
+		});
+
+		it('ends the round on the shared clock, with random moves for anyone who did not pick', async () => {
+			create('Geometry');
+			await sleep(50);
+			const round = battle.raid.round;
+			battle.choose(users[0], 'move 4');
+			battle.answer(users[0], String({ A: 1, B: 2, C: 3 }[round.assign.get('p1').label]));
+			battle.raid.deadline(round);
+			await sleep(100);
+			assert(round.done);
+			assert.equal(battle.turn, 2);
+			assert.equal(battle.raid.logs.get('p2')[0].outcome, 'blank');
+		});
+
+		it('shows who the round is waiting on', () => {
+			const html = TeamRaid.renderStatus(3, [
+				{ name: 'Ann', label: 'A', outcome: 'correct', picked: true },
+				{ name: 'Bo', label: 'B', picked: false },
+				{ name: 'Cy', label: 'C', outcome: 'wrong', picked: false },
+			]);
+			assert.match(html, /waiting on Bo, Cy/);
+			assert.doesNotMatch(html, /waiting on Ann/);
+		});
+
 		it('does not gate switches', async () => {
 			create('Algebra I');
 			await sleep(50);
 			battle.choose(users[0], 'move 4');
 			const round = battle.raid.round;
-			assert.equal(round.open.size, 1);
+			assert.equal(round.open.size, 3, 'every question is up from the start of the turn');
 			// p2 and p3 have only one Pokemon, so "move" is all they can do; a held choice can't be undone
 			battle.answer(users[0], 'skip');
 			battle.undo(users[0], '');

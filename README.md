@@ -159,6 +159,16 @@ and diagrams survive. The short version:
 
 Newest first.
 
+### 1.3.9: Smoother Team Raid turns
+- **Your question shows up as soon as the turn starts**, so you can read it while you pick your move, and answer and
+  pick in any order.
+- **One clock for the whole party**: every part shares the same 75 seconds from the start of the turn, so a turn can't
+  drag on while one player hasn't picked yet. When it runs out, unanswered parts are skipped and anyone without a move
+  gets a random one.
+- **Who are we waiting on?** A live round bar shows each teammate's part, whether they've answered, and whether they've
+  picked a move.
+- Changing the question set before anyone has answered now swaps the current question too, not just the next one.
+
 ### 1.3.6: Almost twice the Team Raid questions
 - **2,045 FAMAT Team questions** (up from 1,104): the answer-key reader now finds final answers written on a question's
   line of a worked solution ("2. 76--- ..."), answers with roots and pi (`5√2`, `3025π`), answers given two ways
