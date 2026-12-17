@@ -982,8 +982,12 @@ export function renderFilterMenus(division: string, test: string, year = 0, room
 	} catch {}
 	const umbrella = ['Regional', 'Invitational'].filter(t => comps.some(c => c.endsWith(' ' + t)));
 	const divOptions: [string, string][] = [['any', 'All divisions'], ...divs.map(d => [d, d] as [string, string])];
+	// keep the current pick in the list even if this division has none of it, so the menus show what was set
+	if (test && !umbrella.includes(test) && !comps.includes(test)) comps.push(test);
+	if (year && !yrs.includes(year)) yrs.push(year);
 	const testOptions: [string, string][] = [['any', 'Any competition'],
 		...umbrella.map(t => [t, `All ${t}s`] as [string, string]), ...comps.map(t => [t, t] as [string, string])];
+	if (/^(Regional|Invitational)$/.test(test) && !umbrella.includes(test)) testOptions.push([test, `All ${test}s`]);
 	const yearOptions: [string, string][] = [['any', 'Any year'], ...yrs.map(y => [`${y}`, `${y}`] as [string, string])];
 	let cmd = '/raid set';
 	if (roomid) cmd = `/msgroom ${roomid},${cmd}`;
@@ -997,17 +1001,22 @@ export function renderFilterMenus(division: string, test: string, year = 0, room
  * Make a division/competition/year pick fit the Team data: a competition the division doesn't have, or a year that
  * competition doesn't have, goes back to "any", and notes say so (instead of the pick silently not sticking).
  */
-export function fitFilter(division: string, test: string, year: number) {
+export function fitFilter(division: string, test: string, year: number, keep = false) {
 	const notes: string[] = [];
 	if (test && !questionCount(division, test)) {
-		notes.push(`${division || 'No division'} has no ${filterName('', test).split(', ')[1]} Team questions, so the competition went back to any.`);
-		test = '';
+		const comp = filterName('', test).split(', ')[1];
+		notes.push(keep ?
+			`${division || 'No division'} has no ${comp} Team questions yet, so rounds will come from all of ${division || 'every division'}.` :
+			`${division || 'No division'} has no ${comp} Team questions, so the competition went back to any.`);
+		if (!keep) test = '';
 	}
 	if (year && !questionCount(division, test, year)) {
 		const have = years(division, test);
-		notes.push(`There are no ${filterName(division, test)} Team questions from ${year}, so the year went back to any` +
-			(have.length ? ` (years that have them: ${have.join(', ')}).` : `.`));
-		year = 0;
+		const also = have.length ? ` (years that have them: ${have.join(', ')})` : ``;
+		notes.push(keep ?
+			`There are no ${filterName(division, test)} Team questions from ${year}${also}, so rounds will use any year.` :
+			`There are no ${filterName(division, test)} Team questions from ${year}, so the year went back to any${also}.`);
+		if (!keep) year = 0;
 	}
 	return { division, test, year, notes };
 }

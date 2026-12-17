@@ -65,9 +65,12 @@ function select(field: string, options: [string, string][], current: string) {
 	return `<select name="${field}">${opts.join('')}</select>`;
 }
 /** Competition options: "Any", the umbrella "All Regionals/Invitationals", then each test that has questions. */
-function testOptions(tests: string[], any: string): [string, string][] {
+function testOptions(tests: string[], any: string, current = ''): [string, string][] {
 	const umbrella = ['Regional', 'Invitational'].filter(t => tests.some(c => c.endsWith(' ' + t)));
-	return [['any', any], ...[...umbrella, ...tests].map(t => [t, shortTest(t)] as [string, string])];
+	const all = [...umbrella, ...tests];
+	// keep the current pick in the list even if this division has none of it, so the menu shows what was set
+	if (current && !all.includes(current)) all.push(current);
+	return [['any', any], ...all.map(t => [t, shortTest(t)] as [string, string])];
 }
 function divisionOptions(divisions: string[]): [string, string][] {
 	return [['any', 'All divisions'], ...divisions.map(d => [d, d] as [string, string])];
@@ -113,7 +116,7 @@ function battleSettings(userid: string) {
 		} catch {}
 		html += dropdownForm('/amchome famat', [
 			['Division', select('famatdiv', divisionOptions(divisions), famat.division)],
-			['Test', select('famattest', testOptions(tests, 'Any test'), famat.test)],
+			['Test', select('famattest', testOptions(tests, 'Any test', famat.test), famat.test)],
 		], 'Apply');
 	}
 	html += `<div style="margin-top:6px"><b>Start:</b> pick any format in <b>Find a battle</b> and click <b>Battle!</b> ` +
@@ -138,8 +141,11 @@ function raidSettings(userid: ID) {
 		divisions = TeamRaid.divisions().sort((a, b) => order(a) - order(b));
 		tests = TeamRaid.tests(division);
 		years = TeamRaid.years(division);
+		if (year && !years.includes(year)) years.push(year);
 		count = TeamRaid.questionCount(division, test, year);
-		if (!count) note = 'No Team questions match this yet. Try another competition or year.';
+		if (!count) {
+			note = 'No Team questions match this exact set yet, so rounds fall back to the same competition, then the division.';
+		}
 	} catch {
 		note = 'FAMAT Team data is missing on this server (data/famat/team.idx).';
 	}
@@ -155,7 +161,7 @@ function raidSettings(userid: ID) {
 	} else {
 		html += dropdownForm('/amchome raidset', [
 			['Division', select('raiddiv', divisionOptions(divisions), division)],
-			['Competition', select('raidtest', testOptions(tests, 'Any competition'), test)],
+			['Competition', select('raidtest', testOptions(tests, 'Any competition', test), test)],
 			['Year', select('raidyear', [['any', 'Any year'], ...years.map(y => [`${y}`, `${y}`] as [string, string])],
 				year ? `${year}` : '')],
 		], lobby ? 'Set for my lobby' : 'Set for my raids');
@@ -234,9 +240,8 @@ export function renderHome(userid: string, note = '') {
 	const state = getState(userid);
 	const toggle = button('/amchome mode battle', '⚔️ 1v1 Battle', { active: state.mode === 'battle' }) + ' ' +
 		button('/amchome mode raid', '🛡️ Team Raid', { active: state.mode === 'raid' });
-	const header = `<div style="text-align:center"><b style="font-size:14pt">📐 AMC Showdown</b><br />` +
-		`<small>Pokémon battles where every move is earned by solving a real contest problem: ` +
-		`<b>AMC 8/10/12</b> or <b>FAMAT</b>.</small></div>`;
+	// one small title line: the room intro above already has the big header and the tagline
+	const header = `<div><b>📐 Your AMC Showdown setup</b></div>`;
 	let body: string;
 	if (state.view === 'main') {
 		body = `<div style="margin:6px 0">${toggle} <span style="float:right">` +
@@ -247,13 +252,17 @@ export function renderHome(userid: string, note = '') {
 			`<small>${state.mode === 'raid' ? 'Team Raid' : '1v1 Battle'}</small></div>` +
 			(state.view === 'rules' ? rulesView(state.mode) : commandsView(state.mode));
 	}
-	return `<div class="infobox">${header}${body}${note ? `<div><small>${esc(note)}</small></div>` : ``}</div>`;
+	const noteLine = note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
+	return `<div class="infobox">${header}${body}${noteLine}</div>`;
 }
 
 /** Change a raid setting quietly, and redraw the lobby the user hosts, if any. */
-function setRaidFilter(userid: ID, division: string, test: string, year = TeamRaid.getYear(userid)) {
-	// a competition or year with nothing in the new choice goes back to "any", like /raid division
-	const fit = TeamRaid.fitFilter(division, test, year);
+function setRaidFilter(
+	userid: ID, division: string, test: string, year = TeamRaid.getYear(userid), keep = false
+) {
+	// a competition or year with nothing in the new choice goes back to "any", like /raid division,
+	// except from the dropdowns (keep), which set exactly what was picked and only say what rounds fall back to
+	const fit = TeamRaid.fitFilter(division, test, year, keep);
 	({ test, year } = fit);
 	TeamRaid.setDivision(userid, division);
 	TeamRaid.setTest(userid, test);
@@ -270,105 +279,121 @@ function setRaidFilter(userid: ID, division: string, test: string, year = TeamRa
 
 export const commands: Chat.ChatCommands = {
 	amc: 'amchome',
-	amchome(target, room, user) {
-		room = this.requireRoom();
+	amchome(target, room, user, connection) {
+		// typed in a PM or the console: show the card in the lobby (joining it if needed)
+		if (!room) {
+			const roomid = ((Config as any).amchomerooms ?? ['lobby'])[0] || 'lobby';
+			const home = Rooms.get(roomid);
+			if (!home) throw new Chat.ErrorMessage(`Use /amchome in a chat room, like the lobby.`);
+			if (!user.inRooms.has(home.roomid)) user.joinRoom(home.roomid, connection);
+			getState(user.id).view = 'main';
+			connection.sendTo(home, `|uhtml|${UHTML_ID}|${renderHome(user.id)}`);
+			return;
+		}
 		const state = getState(user.id);
 		const [action, ...rest] = target.trim().split(' ');
 		const arg = rest.join(' ');
 		let note = '';
-		switch (toID(action)) {
-		case '':
+		if (!toID(action)) {
 			state.view = 'main';
 			return this.sendReply(`|uhtml|${UHTML_ID}|${renderHome(user.id)}`);
-		case 'mode':
-			state.mode = toID(arg) === 'raid' ? 'raid' : 'battle';
-			state.view = 'main';
-			break;
-		case 'view': {
-			const view = toID(arg);
-			state.view = view === 'rules' ? 'rules' : view === 'commands' ? 'commands' : 'main';
-			break;
 		}
-		case 'level': {
-			const level = QuizGate.parseLevel(arg);
-			if (!level) throw new Chat.ErrorMessage(`Usage: /amchome level 8, 10, 12, mix or famat`);
-			QuizGate.setLevel(user.id, level);
-			room.battle?.refreshQuizSetup(user);
-			break;
-		}
-		case 'division': {
-			const division = QuizGate.parseDivision(arg);
-			if (division === null) throw new Chat.ErrorMessage(`Unknown FAMAT division "${arg}".`);
-			QuizGate.setFamat(user.id, { division });
-			QuizGate.setLevel(user.id, 'famat');
-			room.battle?.refreshQuizSetup(user);
-			break;
-		}
-		case 'test': {
-			const test = QuizGate.parseTest(arg);
-			if (test === null) throw new Chat.ErrorMessage(`Unknown FAMAT test "${arg}".`);
-			QuizGate.setFamat(user.id, { test });
-			QuizGate.setLevel(user.id, 'famat');
-			room.battle?.refreshQuizSetup(user);
-			break;
-		}
-		case 'famat': {
+		try {
+			switch (toID(action)) {
+			case 'mode':
+				state.mode = toID(arg) === 'raid' ? 'raid' : 'battle';
+				state.view = 'main';
+				break;
+			case 'view': {
+				const view = toID(arg);
+				state.view = view === 'rules' ? 'rules' : view === 'commands' ? 'commands' : 'main';
+				break;
+			}
+			case 'level': {
+				const level = QuizGate.parseLevel(arg);
+				if (!level) throw new Chat.ErrorMessage(`Usage: /amchome level 8, 10, 12, mix or famat`);
+				QuizGate.setLevel(user.id, level);
+				room.battle?.refreshQuizSetup(user);
+				break;
+			}
+			case 'division': {
+				const division = QuizGate.parseDivision(arg);
+				if (division === null) throw new Chat.ErrorMessage(`Unknown FAMAT division "${arg}".`);
+				QuizGate.setFamat(user.id, { division });
+				QuizGate.setLevel(user.id, 'famat');
+				room.battle?.refreshQuizSetup(user);
+				break;
+			}
+			case 'test': {
+				const test = QuizGate.parseTest(arg);
+				if (test === null) throw new Chat.ErrorMessage(`Unknown FAMAT test "${arg}".`);
+				QuizGate.setFamat(user.id, { test });
+				QuizGate.setLevel(user.id, 'famat');
+				room.battle?.refreshQuizSetup(user);
+				break;
+			}
+			case 'famat': {
 			// the dropdown form: "division|test"
-			const [divText, testText] = arg.split('|');
-			const division = QuizGate.parseDivision(divText || '');
-			const test = QuizGate.parseTest(testText || '');
-			if (division === null || test === null) throw new Chat.ErrorMessage(`Unknown FAMAT division or test "${arg}".`);
-			// a test the new division doesn't have goes back to "any"
-			const missing = test && !/^(Regional|Invitational)$/.test(test) && !QuizGate.famatTests(division).includes(test);
-			QuizGate.setFamat(user.id, { division, test: missing ? '' : test });
-			QuizGate.setLevel(user.id, 'famat');
-			room.battle?.refreshQuizSetup(user);
-			break;
-		}
-		case 'raidset': {
+				const [divText, testText] = arg.split('|');
+				const division = QuizGate.parseDivision(divText || '');
+				const test = QuizGate.parseTest(testText || '');
+				if (division === null || test === null) throw new Chat.ErrorMessage(`Unknown FAMAT division or test "${arg}".`);
+				// set exactly what was picked; the status bar says if nothing matches
+				QuizGate.setFamat(user.id, { division, test });
+				QuizGate.setLevel(user.id, 'famat');
+				room.battle?.refreshQuizSetup(user);
+				break;
+			}
+			case 'raidset': {
 			// the dropdown form: "division|competition|year"
-			state.mode = 'raid';
-			const lobby = TeamRaid.findLobby(user.id);
-			if (lobby && lobby.host !== user.id) {
-				throw new Chat.ErrorMessage(`Only the raid host picks the question set for this lobby.`);
-			}
-			const [divText, testText, yearText] = arg.split('|');
-			try {
-				const division = TeamRaid.parseDivision(divText || '');
-				const test = TeamRaid.parseTest(testText || '');
-				const year = TeamRaid.parseYear(yearText || '');
-				if (division === null || test === null || year === null) {
-					throw new Chat.ErrorMessage(`Unknown division, competition or year "${arg}".`);
+				state.mode = 'raid';
+				const lobby = TeamRaid.findLobby(user.id);
+				if (lobby && lobby.host !== user.id) {
+					throw new Chat.ErrorMessage(`Only the raid host picks the question set for this lobby.`);
 				}
-				note = setRaidFilter(user.id, division, test, year);
-			} catch (err: any) {
-				if (err instanceof Chat.ErrorMessage) throw err;
-				note = `FAMAT Team data is missing on this server (data/famat/team.idx).`;
-			}
-			break;
-		}
-		case 'raid': {
-			const [what, ...valueParts] = arg.split(' ');
-			const value = valueParts.join(' ');
-			state.mode = 'raid';
-			try {
-				if (toID(what) === 'division') {
-					const division = TeamRaid.parseDivision(value);
-					if (division === null) throw new Chat.ErrorMessage(`Unknown division "${value}".`);
-					note = setRaidFilter(user.id, division, TeamRaid.getTest(user.id));
-				} else if (toID(what) === 'test') {
-					const test = TeamRaid.parseTest(value);
-					if (test === null) throw new Chat.ErrorMessage(`Unknown competition "${value}".`);
-					note = setRaidFilter(user.id, TeamRaid.getDivision(user.id), test);
+				const [divText, testText, yearText] = arg.split('|');
+				try {
+					const division = TeamRaid.parseDivision(divText || '');
+					const test = TeamRaid.parseTest(testText || '');
+					const year = TeamRaid.parseYear(yearText || '');
+					if (division === null || test === null || year === null) {
+						throw new Chat.ErrorMessage(`Unknown division, competition or year "${arg}".`);
+					}
+					note = setRaidFilter(user.id, division, test, year, true);
+				} catch (err: any) {
+					if (err instanceof Chat.ErrorMessage) throw err;
+					note = `FAMAT Team data is missing on this server (data/famat/team.idx).`;
 				}
-			} catch (err: any) {
-				if (err instanceof Chat.ErrorMessage) throw err;
-				note = `FAMAT Team data is missing on this server (data/famat/team.idx).`;
+				break;
 			}
-			break;
-		}
-		default:
-			throw new Chat.ErrorMessage(`Usage: /amchome (opens the AMC Showdown card)`);
+			case 'raid': {
+				const [what, ...valueParts] = arg.split(' ');
+				const value = valueParts.join(' ');
+				state.mode = 'raid';
+				try {
+					if (toID(what) === 'division') {
+						const division = TeamRaid.parseDivision(value);
+						if (division === null) throw new Chat.ErrorMessage(`Unknown division "${value}".`);
+						note = setRaidFilter(user.id, division, TeamRaid.getTest(user.id));
+					} else if (toID(what) === 'test') {
+						const test = TeamRaid.parseTest(value);
+						if (test === null) throw new Chat.ErrorMessage(`Unknown competition "${value}".`);
+						note = setRaidFilter(user.id, TeamRaid.getDivision(user.id), test);
+					}
+				} catch (err: any) {
+					if (err instanceof Chat.ErrorMessage) throw err;
+					note = `FAMAT Team data is missing on this server (data/famat/team.idx).`;
+				}
+				break;
+			}
+			default:
+				throw new Chat.ErrorMessage(`Usage: /amchome (opens the AMC Showdown card)`);
+			}
+		} catch (err: any) {
+			// show the problem on the card and redraw it: the client swaps a submitted form for "Submitted!",
+			// so without a redraw the dropdowns would be gone
+			if (!(err instanceof Chat.ErrorMessage)) throw err;
+			note = err.message;
 		}
 		this.sendReply(`|uhtmlchange|${UHTML_ID}|${renderHome(user.id, note)}`);
 	},

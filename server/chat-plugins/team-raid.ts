@@ -45,8 +45,8 @@ function applyFilter(
 	context.sendReply(`Raids you start will use ${name} Team questions.`);
 }
 /** A competition or year with nothing left in the new choice goes back to "any". */
-function fitFilter(division: string, test: string, year: number) {
-	return TeamRaid.fitFilter(division, test, year);
+function fitFilter(division: string, test: string, year: number, keep = false) {
+	return TeamRaid.fitFilter(division, test, year, keep);
 }
 
 function updateCard(lobby: TeamRaid.RaidLobby, closed = '') {
@@ -81,7 +81,7 @@ export const commands: Chat.ChatCommands = {
 			let test = TeamRaid.getTest(user.id);
 			let year = TeamRaid.getYear(user.id);
 			try {
-				({ test, year } = fitFilter(division, test, year));
+				({ test, year } = fitFilter(division, test, year, true));
 			} catch {}
 			const lobby: TeamRaid.RaidLobby = { host: user.id, roomid: room.roomid, division, test, year, members: [user.id] };
 			TeamRaid.lobbies.set(user.id, lobby);
@@ -199,23 +199,37 @@ export const commands: Chat.ChatCommands = {
 		},
 		/** The dropdown form: "division|competition|year", all three at once. */
 		set(target, room, user) {
-			const [divText, testText, yearText] = target.split('|');
-			let division: string | null;
 			try {
-				division = TeamRaid.parseDivision(divText || '');
-			} catch {
-				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+				const [divText, testText, yearText] = target.split('|');
+				let division: string | null;
+				try {
+					division = TeamRaid.parseDivision(divText || '');
+				} catch {
+					throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+				}
+				const test = TeamRaid.parseTest(testText || '');
+				const year = TeamRaid.parseYear(yearText || '');
+				if (division === null || test === null || year === null) {
+					throw new Chat.ErrorMessage(`Usage: /raid set [division]|[competition]|[year] (each can be "any").`);
+				}
+				checkHost(room, user);
+				// the dropdowns set exactly what was picked; if a part has no questions, say what rounds fall back to
+				const next = fitFilter(division, test, year, true);
+				for (const note of next.notes) this.sendReply(note);
+				applyFilter(this, room, user, next.division, next.test, next.year);
+			} catch (err) {
+				// the client swaps a submitted form for "Submitted!": redraw the card so the dropdowns come back
+				const raid = room?.battle?.raid;
+				if (raid) {
+					raid.showFilterCard(true);
+				} else {
+					const lobby = TeamRaid.findLobby(user.id);
+					if (lobby) this.sendReply(`|uhtmlchange|teamraid-${lobby.host}|${TeamRaid.renderLobby(lobby)}`);
+				}
+				throw err;
 			}
-			const test = TeamRaid.parseTest(testText || '');
-			const year = TeamRaid.parseYear(yearText || '');
-			if (division === null || test === null || year === null) {
-				throw new Chat.ErrorMessage(`Usage: /raid set [division]|[competition]|[year] (each can be "any").`);
-			}
-			checkHost(room, user);
-			const next = fitFilter(division, test, year);
-			for (const note of next.notes) this.sendReply(note);
-			applyFilter(this, room, user, next.division, next.test, next.year);
 		},
+
 		year(target, room, user) {
 			const cur = currentFilter(room, user);
 			if (!target.trim()) {
