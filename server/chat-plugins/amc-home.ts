@@ -58,12 +58,6 @@ function levelLabel(level: QuizGate.Level) {
 	return level === 'mix' ? 'AMC Mix' : level === 'famat' ? 'FAMAT' : `AMC ${level}`;
 }
 
-/** A <select> whose current choice is pre-selected; '' (any) is listed as "any". */
-function select(field: string, options: [string, string][], current: string) {
-	const opts = options.map(([v, t]) =>
-		`<option value="${esc(v)}"${v === (current || 'any') ? ' selected' : ''}>${esc(t)}</option>`);
-	return `<select name="${field}">${opts.join('')}</select>`;
-}
 /** Competition options: "Any", the umbrella "All Regionals/Invitationals", then each test that has questions. */
 function testOptions(tests: string[], any: string, current = ''): [string, string][] {
 	const umbrella = ['Regional', 'Invitational'].filter(t => tests.some(c => c.endsWith(' ' + t)));
@@ -74,13 +68,6 @@ function testOptions(tests: string[], any: string, current = ''): [string, strin
 }
 function divisionOptions(divisions: string[]): [string, string][] {
 	return [['any', 'All divisions'], ...divisions.map(d => [d, d] as [string, string])];
-}
-/** One form: the dropdowns side by side and one button that applies them all (the card redraws in place). */
-function dropdownForm(cmd: string, menus: [string, string][], buttonLabel: string) {
-	const fields = menus.map(([label, html]) => `<small>${esc(label)}:</small> ${html}`).join(' &nbsp;');
-	const names = [...menus.map(([, html]) => /name="(\w+)"/.exec(html)![1])].map(n => `{${n}}`).join('|');
-	return `<form data-submitsend="${esc(cmd)} ${names}" style="margin:4px 0">${fields} ` +
-		`<button class="button" type="submit" style="${ACTIVE_STYLE};padding:2px 10px">${esc(buttonLabel)}</button></form>`;
 }
 
 function statusBar(parts: string[], note = '') {
@@ -114,10 +101,11 @@ function battleSettings(userid: string) {
 			divisions = QuizGate.famatDivisions();
 			tests = QuizGate.famatTests(famat.division);
 		} catch {}
-		html += dropdownForm('/amchome famat', [
-			['Division', select('famatdiv', divisionOptions(divisions), famat.division)],
-			['Test', select('famattest', testOptions(tests, 'Any test', famat.test), famat.test)],
-		], 'Apply');
+		const d = famat.division || 'any', t = famat.test || 'any';
+		html += `<div style="margin:4px 0">` +
+			QuizGate.picker('Division', divisionOptions(divisions), d, v => `/amchome famat ${v}|${t}`) +
+			QuizGate.picker('Test', testOptions(tests, 'Any test', famat.test), t, v => `/amchome famat ${d}|${v}`) +
+			`</div>`;
 	}
 	html += `<div style="margin-top:6px"><b>Start:</b> pick any format in <b>Find a battle</b> and click <b>Battle!</b> ` +
 		`<small>(Random Battle is quickest)</small></div>`;
@@ -159,12 +147,15 @@ function raidSettings(userid: ID) {
 		html += `<div><small>You're in <b>${hostName}</b>'s raid lobby. ${hostName} is the host and picks this set ` +
 			`for everyone.</small> ${button('/raid leave', 'Leave lobby', { small: true })}</div>`;
 	} else {
-		html += dropdownForm('/amchome raidset', [
-			['Division', select('raiddiv', divisionOptions(divisions), division)],
-			['Competition', select('raidtest', testOptions(tests, 'Any competition', test), test)],
-			['Year', select('raidyear', [['any', 'Any year'], ...years.map(y => [`${y}`, `${y}`] as [string, string])],
-				year ? `${year}` : '')],
-		], lobby ? 'Set for my lobby' : 'Set for my raids');
+		const d = division || 'any', t = test || 'any', y = year ? `${year}` : 'any';
+		const yearOptions: [string, string][] = [['any', 'Any year'], ...years.map(n => [`${n}`, `${n}`] as [string, string])];
+		const set = (dv: string, tv: string, yv: string) => `/amchome raidset ${dv}|${tv}|${yv}`;
+		const menus = [
+			QuizGate.picker('Division', divisionOptions(divisions), d, v => set(v, t, y)),
+			QuizGate.picker('Competition', testOptions(tests, 'Any competition', test), t, v => set(d, v, y)),
+			QuizGate.picker('Year', yearOptions, y, v => set(d, t, v)),
+		];
+		html += `<div style="margin:4px 0">${menus.join('')}</div>`;
 		html += `<div><small>` + (lobby ?
 			`You're hosting a lobby: this applies to it now, and all 3 players get the same questions.` :
 			`When you host (Start Raid, or challenge friends), all 3 players get questions from this set and only you ` +
@@ -333,7 +324,7 @@ export const commands: Chat.ChatCommands = {
 				break;
 			}
 			case 'famat': {
-			// the dropdown form: "division|test"
+			// the Division/Test menus: "division|test"
 				const [divText, testText] = arg.split('|');
 				const division = QuizGate.parseDivision(divText || '');
 				const test = QuizGate.parseTest(testText || '');
@@ -345,7 +336,7 @@ export const commands: Chat.ChatCommands = {
 				break;
 			}
 			case 'raidset': {
-			// the dropdown form: "division|competition|year"
+			// the Division/Competition/Year menus: "division|competition|year"
 				state.mode = 'raid';
 				const lobby = TeamRaid.findLobby(user.id);
 				if (lobby && lobby.host !== user.id) {

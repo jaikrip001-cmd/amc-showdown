@@ -17,11 +17,11 @@ can't pick again and get a fresh problem. After a right answer, Cancel works as 
 - `/amchome` (or `/amc`) shows your AMC Showdown card: a 1v1 Battle / Team Raid toggle, the level, FAMAT division and
   test (or raid division and competition) as buttons, and Rules and Commands views. Clicks redraw the same card instead
   of posting chat lines, and a status bar shows what's in effect. Everyone who joins the lobby gets it automatically.
-  The FAMAT division and test, and the raid question set (division, competition, year), are dropdowns with one Apply
-  button. In Team Raid mode the set is the host's choice for the whole party: hosting a lobby, it applies to the lobby
+  The FAMAT division and test, and the raid question set (division, competition, year), are click-to-pick menus: open one,
+  click a choice, and it applies at once (no Go/Apply button). In Team Raid mode the set is the host's choice for the whole party: hosting a lobby, it applies to the lobby
   at once; in someone else's lobby the card shows their set instead.
 
-Every problem card has clickable buttons for these (A-E and Skip, plus a dropdown for AMC 8 / 10 / 12 / Mix / FAMAT); typing works too.
+Every problem card has clickable buttons for these (A-E and Skip, plus a click-to-pick menu for AMC 8 / 10 / 12 / Mix / FAMAT); typing works too.
 - `/answer A-E`, `/skip`
 - `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest)
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
@@ -105,8 +105,8 @@ Or copy an existing `data/amc/` folder from another install. Results: about 3,10
 A-E (E = NOTA) tests from the January/February/March Regionals, the Invitationals, State and Nationals.
 - `/famatdivision Algebra I | Geometry | Algebra II | Theta | Precalculus | Calculus | Statistics | all` (short forms: `alg 2`, `calc`, `geo`)
 - `/famattest February Regional | March Invitational | State | regional | invitational | any` (short forms: `feb reg`, `mar inv`)
-Both switch you into FAMAT mode, and the problem card shows dropdown menus for them.
-When a battle starts, each player also gets a setup card with the level, division and test dropdowns, so you can pick
+Both switch you into FAMAT mode, and the problem card shows click-to-pick menus for them.
+When a battle starts, each player also gets a setup card with the level, division and test menus, so you can pick
 before your first move; it folds into one line once your first problem appears. (Not in Team Raids, which use `/raid division`.)
 Timer: 45s for #1 rising to 150s for #30.
 After the battle, the review shows the worked solution under each FAMAT problem you missed (where the test has one),

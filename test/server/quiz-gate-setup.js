@@ -61,9 +61,8 @@ describe('Quiz gate: picking the FAMAT division at battle start', () => {
 		for (const user of users) {
 			const cards = lines(user, '|uhtml|quizsetup|');
 			assert.equal(cards.length, 1);
-			assert(cards[0].includes(`/msgroom ${battle.roomid},/famatdivision {famatdiv}`));
-			assert(cards[0].includes('<option value="Geometry">Geometry</option>'));
-			assert(cards[0].includes(`/msgroom ${battle.roomid},/quizlevel {quizlevel}`));
+			assert(cards[0].includes(`value="/msgroom ${battle.roomid},/famatdivision Geometry">Geometry</button>`));
+			assert(cards[0].includes(`value="/msgroom ${battle.roomid},/quizlevel `));
 		}
 		for (const user of users) battle.choose(user, 'team 1');
 		await sleep(50);
@@ -78,7 +77,7 @@ describe('Quiz gate: picking the FAMAT division at battle start', () => {
 		battle.refreshQuizSetup(u1);
 		const redraw = lines(u1, '|uhtmlchange|quizsetup|');
 		assert.equal(redraw.length, 1);
-		assert(redraw[0].includes('<option value="Geometry" selected>Geometry</option>'));
+		assert(redraw[0].includes('disabled>Geometry</button>'));
 		assert(redraw[0].includes('Now: <b>FAMAT (Geometry, any test)</b>'));
 
 		for (const user of users) battle.choose(user, 'team 1');

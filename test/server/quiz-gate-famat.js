@@ -69,24 +69,24 @@ describe('Quiz gate: FAMAT mode', () => {
 		assert.equal(QuizGate.secondsFor(last), QuizGate.FAMAT_TIME_RANGE[1]);
 	});
 
-	it('renders level, division and test dropdown menus on the card', () => {
+	it('renders level, division and test click-to-pick menus on the card', () => {
 		QuizGate.setFamat('famattester', { division: 'Algebra II', test: '' });
 		const html = QuizGate.renderQuestion(QuizGate.famatBank()[0], 60, 'famat', QuizGate.getFamat('famattester'),
 			'battle-gen9randombattle-1');
-		assert(html.includes('<form data-submitsend="/msgroom battle-gen9randombattle-1,/quizlevel {quizlevel}"'));
-		assert(html.includes('<option value="famat" selected>FAMAT</option>'));
-		assert(html.includes('<form data-submitsend="/msgroom battle-gen9randombattle-1,/famatdivision {famatdiv}"'));
-		assert(html.includes('<select name="famatdiv">'));
-		assert(html.includes('<option value="Calculus">Calculus</option>'));
-		assert(html.includes('<option value="Algebra II" selected>Algebra II</option>'));
-		assert(html.includes('<option value="any" selected>Any test</option>'));
-		assert(html.includes('<option value="February Regional">February Regional</option>'));
+		// each menu is a <details>: the current pick is a disabled button, every other option sends its command
+		assert(html.includes('name="send" value="/msgroom battle-gen9randombattle-1,/quizlevel 12"'));
+		assert(html.includes('disabled>FAMAT</button>'));
+		assert(html.includes('name="send" value="/msgroom battle-gen9randombattle-1,/famatdivision Calculus"'));
+		assert(html.includes('disabled>Algebra II</button>'));
+		assert(html.includes('disabled>Any test</button>'));
+		assert(html.includes('name="send" value="/msgroom battle-gen9randombattle-1,/famattest February Regional"'));
+		assert(!html.includes('data-submitsend'));
 		assert(!html.includes('name="send" value="/famatdivision'));
 	});
 
 	it('leaves out the FAMAT menus outside FAMAT mode', () => {
 		const html = QuizGate.renderQuestion(QuizGate.famatBank()[0], 60, '10', QuizGate.getFamat('famattester'));
-		assert(html.includes('<form data-submitsend="/quizlevel {quizlevel}"'));
+		assert(html.includes('name="send" value="/quizlevel 8"'));
 		assert(!html.includes('famatdiv'));
 	});
 

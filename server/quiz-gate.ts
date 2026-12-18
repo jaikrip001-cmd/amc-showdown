@@ -376,14 +376,28 @@ export function renderSolution(q: QuizQuestion): string {
  * A dropdown menu plus a Go button that sends `cmd` with the picked value (chat HTML has no onchange).
  * With a roomid, the command goes through /msgroom so its reply shows up in that room (the battle).
  */
+/**
+ * A click-to-pick menu: a <details> whose summary shows the current pick and holds one button per option, so one click
+ * applies it (no Go button). The client doesn't run scripts, so a <select> can't apply itself on change, and a
+ * submitted form turns into "Submitted!" until it's redrawn; buttons inside <details> have neither problem.
+ * Same look as the Team Raid menus.
+ */
+export function picker(label: string, options: [value: string, text: string][], current: string,
+	command: (value: string) => string) {
+	const now = options.find(([v]) => v === current)?.[1] || current;
+	const buttons = options.map(([v, t]) => v === current ?
+		`<button class="button disabled" style="margin:1px;font-weight:bold" disabled>${esc(t)}</button>` :
+		`<button class="button" style="margin:1px" name="send" value="${esc(command(v))}">${esc(t)}</button>`);
+	return `<details style="display:inline-block;vertical-align:top;margin:2px 6px 2px 0">` +
+		`<summary class="button" style="display:inline-block;cursor:pointer"><small>${esc(label)}:</small> ` +
+		`<b>${esc(now)}</b> &#9662;</summary>` +
+		`<div style="max-height:160px;overflow-y:auto;max-width:420px;padding:3px 0">${buttons.join('')}</div></details>`;
+}
+/** A picker that runs `cmd value` (in the battle room when roomid is given). */
 function dropdown(label: string, field: string, cmd: string, options: [value: string, text: string][], current: string,
 	roomid = '') {
 	if (roomid) cmd = `/msgroom ${roomid},${cmd}`;
-	const opts = options.map(([v, t]) =>
-		`<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(t)}</option>`).join('');
-	return `<form data-submitsend="${esc(cmd)} {${field}}" style="display:inline-block;margin:2px 8px 2px 0">` +
-		`<small>${esc(label)}:</small> <select name="${field}">${opts}</select> ` +
-		`<button class="button" type="submit">Go</button></form>`;
+	return picker(label, options, current, v => `${cmd} ${v}`);
 }
 
 /** Dropdown menus for FAMAT mode: division, then test type (only the ones the data has). */
