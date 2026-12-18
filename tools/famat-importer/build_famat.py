@@ -19,7 +19,8 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from crop import crop_test, CHOICE_E, EMPTY_CHOICES
 from keys import read_key, reading_order, merge_keys
-from lines import page_lines
+import lines
+from lines import page_lines, has_text_layer
 from solutions import crop_solutions
 
 SRC = os.environ.get('FAMAT_DIR', '.')
@@ -67,10 +68,38 @@ def save_png(im, path):
     g.quantize(16, dither=Image.NONE).save(path, optimize=True)
 
 
+KEY_LETTER_OCR = re.compile(r'^(\s*[(\[]?\d{1,2}\s*[.):]+\s*\(?)([A-E])(?:(?<=A)[aA]|(?<=B)[bB]|(?<=C)[cC]|(?<=D)[dD]|(?<=E)[eE])?[oO]?(?=[\s.,;)]|$)')
+
+
 def key_lines(file, p0, p1):
     doc = pymupdf.open(os.path.join(SRC, file + '.pdf'))
-    pages = [page_lines(doc, p, ocr=OCR, doc_key=file)[0] for p in range(p0 - 1, p1)]
+    pages = []
+    for p in range(p0 - 1, p1):
+        ls, sc = page_lines(doc, p, ocr=OCR, doc_key=file)
+        if sc:
+            # OCR reads a key letter with a speck after it: "1. Cc", "15. BO"
+            ls = [l[:4] + (KEY_LETTER_OCR.sub(r'\1\2', l[4]),) for l in ls]
+        pages.append(ls)
     return reading_order(pages, doc[0].rect.width)
+
+
+def best_key(file, p0, p1, n, div):
+    """The key read from a document; for a scan, both OCR readings are tried and joined."""
+    mode0 = lines.OCR_MODE
+    lines.OCR_MODE = 'auto'
+    key = read_key(key_lines(file, p0, p1), n, div)[0]
+    if is_scan(file, p0, p1):
+        # the block reading stays first (it is what earlier builds used); the row reading only fills numbers it missed
+        lines.OCR_MODE = 'rows'
+        for num, L in read_key(key_lines(file, p0, p1), n, div)[0].items():
+            key.setdefault(num, L)
+    lines.OCR_MODE = mode0
+    return key
+
+
+def is_scan(file, p0, p1):
+    doc = pymupdf.open(os.path.join(SRC, file + '.pdf'))
+    return any(not has_text_layer(doc[p]) for p in range(p0 - 1, min(p1, len(doc))))
 
 
 def solution_images(t, sols, key, n):
@@ -102,8 +131,39 @@ def save_solutions(t, sols, key, n, pids):
 
 
 def do_test(job):
-    """job: (division, test entry, [solution entries]) -> (problems, log lines)"""
+    """job: (division, test entry, [solution entries]) -> (problems, log lines). A scanned test is read with each OCR
+    reading (lines.OCR_MODES) and the one that keeps more problems wins."""
     div, t, sols = job
+    best = None
+    for mode in lines.OCR_MODES:
+        lines.OCR_MODE = mode
+        out, log, scanned = attempt(div, t, sols)
+        if best is None or len(out) > len(best[0]): best = (out, log, mode)
+        if not scanned: break
+    lines.OCR_MODE = 'auto'
+    out, log, mode = best
+    if scanned and out: log[-1] += f' [OCR {mode}]'
+    # images are saved under a per-document name: a T# listed twice (two scans of one test) must not overwrite
+    # the other copy's images; the build keeps one copy per test and renames its files (see finish())
+    for p in out:
+        p['_doc'] = t['did']
+        save_png(p.pop('_im'), os.path.join(OUT, 'images', f"{p['id']}~{t['did']}.png"))
+    sol_note = ''
+    if SOLS and out:
+        lines.OCR_MODE = mode
+        c, note = save_solutions(t, sols, p_key(out), max(p['of'] for p in out),
+                                 {p['num']: f"{p['id']}~{t['did']}" for p in out})
+        lines.OCR_MODE = 'auto'
+        log[-1] += f', solutions {c} ({note})'
+    return out, log
+
+
+def p_key(out):
+    return {p['num']: p['ans'] for p in out}
+
+
+def attempt(div, t, sols):
+    """One reading of a test -> (problems with their images under '_im', log lines, scanned?)"""
     log = []
     name = f"{t['year']} {t['round']} ({t['host']}) {div} Individual"
     doc = pymupdf.open(os.path.join(SRC, t['file'] + '.pdf'))
@@ -111,25 +171,26 @@ def do_test(job):
     try:
         probs, info = crop_test(doc, t['p0'], t['p1'], doc_key=t['file'], ocr=OCR, stop_on_restart=True)
     except Exception as e:
-        return [], [f'{t["tid"]} {name}: crop failed: {e!r}']
+        return [], [f'{t["tid"]} {name}: crop failed: {e!r}'], False
     n = max(probs) if probs else 0
+    sc = info['scanned']
     if n < 10:
-        return [], [f'{t["tid"]} {name}: only {len(probs)} problems found ({"scan" if info["scanned"] else "text"}), skipped']
+        return [], [f'{t["tid"]} {name}: only {len(probs)} problems found ({"scan" if sc else "text"}), skipped'], sc
     mc = sum(1 for k in probs if CHOICE_E.search(info['texts'].get(k, '')))
     if mc < 0.4 * len(probs):
-        return [], [f'{t["tid"]} {name}: does not look multiple choice ({mc}/{len(probs)}), skipped']
+        return [], [f'{t["tid"]} {name}: does not look multiple choice ({mc}/{len(probs)}), skipped'], sc
     keys = []
     if combined:
-        keys.append(read_key(key_lines(t['file'], info['end_page'] + 1 if info['end_page'] < t['p1'] else t['p0'], t['p1']), n, div)[0])
+        keys.append(best_key(t['file'], info['end_page'] + 1 if info['end_page'] < t['p1'] else t['p0'], t['p1'], n, div))
     # an "Answers" doc is the most reliable, so read it first
     for s in sorted(sols, key=lambda s: s['kind'] != 'Answers'):
-        keys.append(read_key(key_lines(s['file'], s['p0'], s['p1']), n, div)[0])
+        keys.append(best_key(s['file'], s['p0'], s['p1'], n, div))
     # a key that runs well past the last problem found means the crop and the key are not the same test
     # (a mislabeled scan, or a cropper that lost the second half); trust neither
     for s in sols[:1]:
         full = read_key(key_lines(s['file'], s['p0'], s['p1']), 40, div)[0]
         if full and max(full) > n + 3:
-            return [], log + [f'{t["tid"]} {name}: key has {max(full)} answers but only {n} problems were found, skipped']
+            return [], log + [f'{t["tid"]} {name}: key has {max(full)} answers but only {n} problems were found, skipped'], sc
     key, conflicts = merge_keys(keys)
     if conflicts: log.append(f'{t["tid"]} {name}: keys disagree on {sorted(conflicts)}, dropped')
     out = []
@@ -141,16 +202,11 @@ def do_test(job):
             log.append(f'{t["tid"]} #{num}: answer choices are blank in the PDF, dropped'); continue
         if im.height * 1000 / max(im.width, 1000) > MAX_H: log.append(f'{t["tid"]} #{num}: crop too tall, dropped'); continue
         pid = f"famat-{slug(div)}-{t['tid'].lower()}-{num:02d}"
-        save_png(im, os.path.join(OUT, 'images', pid + '.png'))
         out.append({'id': pid, 'contest': 'famat', 'level': 0, 'division': div, 'round': t['round'], 'host': t['host'],
                     'exam': name, 'year': t['year'], 'num': num, 'of': n, 'ans': ans, 'sol': '',
-                    'scan': bool(info['scanned'])})
-    sol_note = ''
-    if SOLS and out:
-        c, note = save_solutions(t, sols, key, n, {p['num']: p['id'] for p in out})
-        sol_note = f', solutions {c} ({note})'
-    log.append(f'{t["tid"]} {name}: {len(out)}/{n} kept ({"scan" if info["scanned"] else "text"}, key {len(key)}){sol_note}')
-    return out, log
+                    'scan': bool(sc), '_im': im})
+    log.append(f'{t["tid"]} {name}: {len(out)}/{n} kept ({"scan" if sc else "text"}, key {len(key)})')
+    return out, log, sc
 
 
 def jobs():
@@ -171,6 +227,22 @@ def jobs():
             yield (div, t, sols.get(t['tid'], []))
 
 
+def finish(best):
+    """Rename the kept copy's files to <id>.png and delete the other copies'. -> the kept problems."""
+    keep = {f"{p['id']}~{p['_doc']}" for ps in best.values() for p in ps}
+    for sub in ('images', 'solutions'):
+        d = os.path.join(OUT, sub)
+        if not os.path.isdir(d): continue
+        for f in os.listdir(d):
+            if '~' not in f: continue
+            stem = f[:-4]
+            if stem in keep: os.replace(os.path.join(d, f), os.path.join(d, stem.split('~')[0] + '.png'))
+            else: os.remove(os.path.join(d, f))
+    out = [p for ps in best.values() for p in ps]
+    for p in out: p.pop('_doc', None)
+    return out
+
+
 if __name__ == '__main__':
     os.makedirs(os.path.join(OUT, 'images'), exist_ok=True)
     js, log = [], []
@@ -178,13 +250,16 @@ if __name__ == '__main__':
         if j[0] == 'nokey': log.append(f"{j[2]['tid']} {j[2]['year']} {j[2]['round']} {j[1]}: no answer key in the folder, skipped")
         else: js.append(j)
     # a test listed twice (two scans of the same T#) keeps only the copy that yields more problems
-    problems = {}
+    best, n_found = {}, 0
     with Pool(int(os.environ.get('FAMAT_JOBS', os.cpu_count() or 2))) as pool:
         for i, (ps, lg) in enumerate(pool.imap_unordered(do_test, js)):
             log += lg
-            for p in ps: problems.setdefault(p['id'], p)
-            if i % 20 == 0: print(f'{i + 1}/{len(js)} tests, {len(problems)} problems', flush=True)
-    probs = sorted(problems.values(), key=lambda p: (p['division'], p['year'], p['round'], p['id']))
+            if ps:
+                k = (ps[0]['division'], ps[0]['id'].rsplit('-', 1)[0])
+                if k not in best or len(ps) > len(best[k]): best[k] = ps
+            if i % 20 == 0: print(f'{i + 1}/{len(js)} tests, {sum(len(v) for v in best.values())} problems', flush=True)
+    probs = finish(best)
+    probs.sort(key=lambda p: (p['division'], p['year'], p['round'], p['id']))
     tag = 'all' if not ONLY else '-'.join(sorted(slug(x) for x in ONLY))
     json.dump({'source': 'FAMAT (Florida Association of Mu Alpha Theta) past tests; problems (c) their writers and FAMAT.',
                'problems': probs}, open(os.path.join(OUT, f'part-{tag}.json'), 'w'))

@@ -12,15 +12,26 @@ PAIR = re.compile(r'(?<![\w.])(\d{1,2})\s*[.):]+\s*\(?([A-E])\)?(?=$|[\s.,;)—�
 PAIR_LOWER_LINE = re.compile(r'^\s*(\d{1,2})\s*[.):]+\s*\(?([a-e])\)?\s*[.)]?(\s*$|\s{2,})')
 OPEN = re.compile(r'^\s*\(?(\d{1,2})\s*[.):]')
 SAID = re.compile(r'(?:answer\s*(?:is|:|=)?|ans\s*[:.=]?|choice)\s*\(?\s*([A-Ea-e])\b(?!\w)', re.I)
-LEAD = re.compile(r'^\s*\(?(\d{1,2})\s*[.):]+\s*\(?([A-E])\)?(?=$|[\s.,;:)—–-])|^\s*\(?(\d{1,2})\s*[.):]+\s*\(?([a-e])\)?(?:\s*$|\s{2,})')
+LEAD = re.compile(r'^\s*\(?(\d{1,2})\s*[.):]+\s*\(?([A-E])\)?(?=$|[\s.,;:)—–-])|^\s*\(?(\d{1,2})\s*[.):]+\s*\(?([a-e])\)?(?:\s*$|\s{2,}|\s*[—–]|\s-\s)')
 TAIL = re.compile(r'[\s.,]\(?([A-E])\)?\.?\s*$')
 LONE = re.compile(r'^\s*\(?([A-Ea-e])\s*[).]?\s*(?:$|[-−\d(]|NOTA|none)', re.I)
+
+
+# more key shapes: "C 1. 2.9 x 10" (letter before the number), "Question 1 [A]", "1.  b—Since ..." (lower case + dash)
+LETTER_FIRST = re.compile(r'^\s*\(?([A-E])\)?\.?\s+(\d{1,2})\s*[.)]\s')
+BRACKETED = re.compile(r'(?:question|problem|#)\s*(\d{1,2})\s*[:.]?\s*[\[(]\s*([A-Ea-e])\s*[\])]', re.I)
+LOWER_DASH = re.compile(r'^\s*(\d{1,2})\s*[.)]\s*\(?([a-e])\)?\s*[—–:]|^\s*(\d{1,2})\s*[.)]\s*\(?([a-e])\)?\s*-\s')
 
 
 def grid(lines, n_max=40):
     key = {}
     for l in lines:
         t = l[4] if isinstance(l, tuple) else l
+        for m in [LETTER_FIRST.match(t), LOWER_DASH.match(t)] + list(BRACKETED.finditer(t)):
+            if not m: continue
+            g = [x for x in m.groups() if x]
+            a, b = (g[1], g[0]) if g[0].isalpha() else (g[0], g[1])
+            if 1 <= int(a) <= n_max: key.setdefault(int(a), b.upper())
         m = PAIR_LOWER_LINE.match(t)
         if m:
             n = int(m.group(1))

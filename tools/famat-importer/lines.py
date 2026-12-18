@@ -7,6 +7,12 @@ import pymupdf
 
 OCR_DPI = 200
 CACHE = os.environ.get('FAMAT_OCR_CACHE', os.path.expanduser('~/.cache/famat-ocr'))
+# How scanned pages are read. 'auto' (psm 3) lets Tesseract find text blocks; it reads prose well but drops lone
+# question numbers ("7." in the margin) and reads an answer list ("1. C" / "2. C" ...) down its columns as nonsense.
+# 'rows' (psm 6) reads the page as rows of words, which keeps both; its rows are split at wide gaps so two columns stay
+# apart. Callers try both and keep the reading that gives more (see crop_test / build_famat).
+OCR_MODES = ('rows', 'auto')
+OCR_MODE = 'auto'
 
 
 NUMBERED = re.compile(r'^\s*[(\[]?\d{1,2}\s*[.):]\s')
@@ -61,8 +67,11 @@ def has_text_layer(page, min_chars=60):
     return len(page.get_text().strip()) >= min_chars
 
 
-def ocr_lines(page, key=None):
-    """OCR the page with Tesseract (TSV), cached on disk by (key or page hash)."""
+def ocr_lines(page, key=None, mode=None):
+    """OCR the page with Tesseract (TSV), cached on disk by (key or page hash) and mode."""
+    mode = mode or OCR_MODE
+    if mode == 'rows':
+        return ocr_rows(page, key)
     os.makedirs(CACHE, exist_ok=True)
     # cap the bitmap at ~2400px on its long side: some scans have oversized pages, and OCR time grows with area
     dpi = min(OCR_DPI, int(2400 * 72 / max(page.rect.width, page.rect.height)))
@@ -94,11 +103,87 @@ def ocr_lines(page, key=None):
     return out
 
 
-def page_lines(doc, pno, ocr=True, doc_key=''):
-    """-> (lines, scanned?) for 0-based page pno."""
+def page_image(page, dpi=OCR_DPI):
+    # cap the bitmap at ~2400px on its long side: some scans have oversized pages, and OCR time grows with area
+    dpi = min(dpi, int(2400 * 72 / max(page.rect.width, page.rect.height)))
+    pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    return pix.tobytes('png'), dpi
+
+
+def tsv_words(png, psm):
+    env = dict(os.environ, OMP_THREAD_LIMIT='1')
+    r = subprocess.run(['tesseract', 'stdin', 'stdout', '--psm', str(psm), 'tsv'], input=png, capture_output=True,
+                       env=env, timeout=300)
+    out = []
+    for row in csv.DictReader(io.StringIO(r.stdout.decode('utf-8', 'replace')), delimiter='\t', quoting=csv.QUOTE_NONE):
+        if row.get('level') != '5' or not (row.get('text') or '').strip():
+            continue
+        try:
+            conf = float(row['conf'])
+        except ValueError:
+            continue
+        x, y, w, hh = (int(row[c]) for c in ('left', 'top', 'width', 'height'))
+        out.append({'k': (int(row['block_num']), int(row['par_num']), int(row['line_num'])), 'x0': x, 'y0': y,
+                    'x1': x + w, 'y1': y + hh, 't': row['text'], 'conf': conf})
+    return out
+
+
+BARE_NUM = re.compile(r'^[(\[]?([0-9lIoOS|]{1,2})[.),:;]?$')
+WORDISH = re.compile(r'[A-Za-z]{2,}')
+GAP_PT = 45          # a gap this wide inside a row of words is a column gutter
+
+
+def ocr_rows(page, key=None):
+    """psm 6 reading: Tesseract rows of words, split where words are more than GAP_PT apart. A row piece that starts
+    with a bare number followed by words ("8 Evaluate", "12 A spherical ...") gets its dot back ("8. Evaluate"), since
+    scans often lose it; the cropper still accepts only numbers in sequence near a column's left edge."""
+    os.makedirs(CACHE, exist_ok=True)
+    png, dpi = page_image(page)
+    h = (key or hashlib.sha1(png).hexdigest()) + '-rows'
+    cp = os.path.join(CACHE, h + '.json')
+    if os.path.exists(cp):
+        return [tuple(x) for x in json.load(open(cp))]
+    sc = 72.0 / dpi
+    groups = {}
+    for w in tsv_words(png, 6):
+        if w['conf'] < 5: continue
+        groups.setdefault(w['k'], []).append(w)
+    out = []
+    for ws in groups.values():
+        ws.sort(key=lambda w: w['x0'])
+        pieces = [[ws[0]]]
+        for j, w in enumerate(ws[1:], 1):
+            gap = (w['x0'] - pieces[-1][-1]['x1']) * sc
+            nxt = ws[j + 1]['t'] if j + 1 < len(ws) else ''
+            # a gutter, or the next column's question number ("16. Find ...") after a shorter gap
+            num = re.fullmatch(r'\d{1,2}[.)]', w['t'])
+            mid = 0.38 * page.rect.width < w['x0'] * sc < 0.65 * page.rect.width
+            if gap > GAP_PT or (gap > 12 and num and (WORDISH.search(nxt) or mid)):
+                pieces.append([w])
+            else:
+                pieces[-1].append(w)
+        for i, p in enumerate(pieces):
+            words = [w['t'] for w in p]
+            m = BARE_NUM.match(words[0])
+            if m and not re.search(r'[.):]$', words[0]):
+                # what follows the number: the rest of this piece, or a piece just to its right (hanging indent)
+                after = ' '.join(words[1:3]) if len(words) > 1 else \
+                    (' '.join(w['t'] for w in pieces[i + 1][:2]) if i + 1 < len(pieces) and
+                     (pieces[i + 1][0]['x0'] - p[-1]['x1']) * sc < 60 else '')
+                if WORDISH.search(after):
+                    words[0] = m.group(1) + '.'
+            out.append((min(w['x0'] for w in p) * sc, min(w['y0'] for w in p) * sc, max(w['x1'] for w in p) * sc,
+                        max(w['y1'] for w in p) * sc, ' '.join(words)))
+    out.sort(key=lambda r: (r[1], r[0]))
+    json.dump(out, open(cp, 'w'))
+    return out
+
+
+def page_lines(doc, pno, ocr=True, doc_key='', mode=None):
+    """-> (lines, scanned?) for 0-based page pno. mode: the OCR reading for scanned pages (default OCR_MODE)."""
     page = doc[pno]
     if has_text_layer(page):
         return text_lines(page), False
     if not ocr:
         return [], True
-    return ocr_lines(page, key=f'{doc_key}-{pno}' if doc_key else None), True
+    return ocr_lines(page, key=f'{doc_key}-{pno}' if doc_key else None, mode=mode), True

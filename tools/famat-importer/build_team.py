@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import crop
 from build_famat import read_map, division_name, slug, save_png, SRC, OCR
 from keys import reading_order
+import lines
 from lines import page_lines
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'famat-team-out'
@@ -39,6 +40,7 @@ SKIP_TESTS = {'T1791'}
 class TeamAnchor:
     """'QUESTION #3', 'Question 3', 'Question No. 3', '#3' or '3.' / '3)' at a line start. group(1) is the number."""
     RE = re.compile(r'^\s*(?:(?:question|problem|prob\.?)\s*(?:#|no\.?|number)?\s*:?\s*(\d{1,2})\b|#\s*(\d{1,2})\b|'
+                    r'team\s*(?:#|no\.?)?\s*(\d{1,2})\s*$|'
                     r'[(\[]?(\d{1,2})\s*[.):,]\s*(?!\d))', re.I)
 
     class M:
@@ -61,7 +63,8 @@ class TeamAnchor:
 
 ANCHOR = TeamAnchor()
 crop.ANCHOR = ANCHOR      # the cropper and its column finder read this module global
-_HEADING = re.compile(r'^\s*(?:question|problem|prob\.?)\s*(?:#|no\.?|number)?\s*:?\s*\d{1,2}\b|^\s*#\s*\d{1,2}\b', re.I)
+_HEADING = re.compile(r'^\s*(?:question|problem|prob\.?)\s*(?:#|no\.?|number)?\s*:?\s*\d{1,2}\b|^\s*#\s*\d{1,2}\b|'
+                      r'^\s*team\s*(?:#|no\.?)?\s*\d{1,2}\s*$', re.I)      # "Team 3": a Tallahassee heading
 
 
 class _Heading:
@@ -83,9 +86,9 @@ def heading_only(s):
 _columns, _candidates = crop.columns, crop.candidates
 
 
-def team_columns(lines, W, solutions=False):
+def team_columns(lines, W, solutions=False, scanned=False):
     # "QUESTION #3" headings are often centered: they are not a second column
-    return _columns([l for l in lines if not HEADING.match(l[4])], W, solutions)
+    return _columns([l for l in lines if not HEADING.match(l[4])], W, solutions, scanned)
 
 
 def team_candidates(body, cols, W):
@@ -132,8 +135,8 @@ SIMPLE = re.compile(rf'^\s*(?:{NUM}|\(\s*{NUM}(?:\s*,\s*{NUM})+\s*\))\s*$')
 ASSIGN = re.compile(r'(?<![A-Za-z0-9.\'\-−+*/^(])([A-D])\s*(?:=|:)\s*([^=]*?)(?=(?:\s{2,}|\s*[,;]\s*|\.\s+|\s+(?=[A-D]\s*[=:])|$))')
 LAST_EQ = re.compile(r'=\s*(' + NUM + r')\s*\.?\s*$')
 PARTLINE = re.compile(r'^\s*\(?([A-D])[.)]\s+(.+?)\s*$')
-SAYS = re.compile(r'(?:final answer|the answer is|answer\s*[:=]|answer is)\s*:?\s*([^,;=]+?)\s*(?:\.\s|\.?$)', re.I)
-NUMSTART = re.compile(r'^\s*[(\[]?(\d{1,2})\s*[.):]\s*')
+SAYS = re.compile(r'(?:final answer|the answer is|answer\s*[:=]|answer is|\bfinal\s*[:=])\s*:?\s*([^,;=]+?)\s*(?:\.\s|\.?$)', re.I)
+NUMSTART = re.compile(r'^\s*[(\[]?(\d{1,2})\s*[.):]+(?!\d)\s*')      # not "9.10222" (a decimal)
 BARESTART = re.compile(r'^\s*(\d{1,2})\s+(?=\S)')      # "1 24" in plain answer lists
 QSTART = re.compile(r'^\s*(?:question|problem)\s*(?:#|no\.?)?\s*(\d{1,2})\b|^\s*#\s*(\d{1,2})\b', re.I)
 
@@ -147,6 +150,7 @@ def value(s):
     """Canonical text of a plain numeric answer, or None."""
     s = s.strip().rstrip('.').replace('−', '-').replace('–', '-')
     s = UNITS.sub('', s).strip()
+    if re.search(r'\d\s{2,}/', s): return None      # "12  /5": something (a root sign) is missing from the text
     if re.fullmatch(r'-?\d{1,3}(,\d{3})+', s): s = s.replace(',', '')
     if not SIMPLE.match(s):
         return None
@@ -301,7 +305,61 @@ def blocks(rows, bare=False):
     return out
 
 
+KEY_FORMULA = re.compile(r'^\s*([A-D()][A-D0-9+\-*/^()\s.]*?)\s*=\s*(-?[\d.,/]+)\s*\.?\s*$')
+TABLE_HEAD = re.compile(r'^\s*(?:part\s*)?([A-D]|final(?:\s*answer)?|answer|total|ans\.?)\s*:?\s*$', re.I)
+
+
+def table_key(rows, words):
+    """Answer keys set as a table: a header row "Question  A  B  C  D  (Final)" and one row per question number,
+    each value under its column. -> {num: {'ans': v or None, 'parts': {L: v}}} like parse_key."""
+    out = {}
+    by_line = defaultdict(list)
+    for r in rows:
+        by_line[(r[5], round((r[1] + r[3]) / 2 / 3))].append(r)
+    # rows of a visual line can straddle a rounding boundary: merge neighbours
+    lines_ = []
+    for k in sorted(by_line, key=lambda k: (k[0], k[1])):
+        if lines_ and lines_[-1][0] == k[0] and k[1] - lines_[-1][1] <= 1:
+            lines_[-1][2].extend(by_line[k]); lines_[-1][1] = k[1]
+        else:
+            lines_.append([k[0], k[1], list(by_line[k])])
+    cols = None
+    for pg, _, rs in lines_:
+        rs = sorted(rs, key=lambda r: r[0])
+        heads = [(TABLE_HEAD.match(r[4]), r) for r in rs]
+        named = [(m.group(1), r) for m, r in heads if m]
+        letters = [n for n, _ in named if len(n) == 1]
+        if len(letters) >= 3 and len(named) >= len(rs) - 1:
+            cols = (pg, [((r[0] + r[2]) / 2, 'ans' if len(n) > 1 else n.upper()) for n, r in named])
+            continue
+        if not cols or cols[0] != pg: continue
+        m = re.match(r'^\s*(?:#|q(?:uestion)?\.?\s*)?(\d{1,2})[.):]?\s*$', rs[0][4], re.I)
+        if not m: continue
+        n = int(m.group(1))
+        e = out.setdefault(n, {'ans': None, 'parts': {}})
+        for r in rs[1:]:
+            cx = (r[0] + r[2]) / 2
+            dist, name = min((abs(cx - x), nm) for x, nm in cols[1])
+            if dist > 40: continue
+            raw = r[4].strip()
+            v = answer_alts(raw) if name == 'ans' else rich_value(raw)
+            if v is None or stacked(r, rows, raw, words): continue
+            v = (v, r[5] not in words)
+            if name == 'ans': e['ans'] = v
+            else: e['parts'][name] = v
+    return {n: e for n, e in out.items() if e['ans'] or e['parts']}
+
+
 def parse_key(rows, words, answers_doc):
+    out = _parse_key(rows, words, answers_doc)
+    for n, e in table_key(rows, words).items():
+        o = out.setdefault(n, {'ans': None, 'parts': {}})
+        if o['ans'] is None: o['ans'] = e['ans']
+        for L, v in e['parts'].items(): o['parts'].setdefault(L, v)
+    return out
+
+
+def _parse_key(rows, words, answers_doc):
     """-> {num: {'ans': v or None, 'parts': {L: v}}}, values as (text, read by OCR?).
     Final answers: the value right after the number ("1.  46", "2.  2.25 or 9/4") when the line holds only that or
     sets it off from the working with "---" or a wide gap, or a "The answer is 46" / "Answer: 46" line in a worked solution.
@@ -324,6 +382,8 @@ def parse_key(rows, words, answers_doc):
             line = row[4] if rest is None else rest
             for m in ASSIGN.finditer(line):
                 if re.match(r'\s*,\s*[-−]?\d', line[m.end():]): continue      # a list ("A = -2, 3, 4"): not one value
+                # the end of a formula ("A + B + C = 0"): that is the final answer, not part C
+                if re.search(r'[+\-−*/^(·×]\s*$', line[:m.start()]): continue
                 put(m.group(1), m.group(2), row)
             pm = PARTLINE.match(line)
             if pm:
@@ -339,6 +399,8 @@ def parse_key(rows, words, answers_doc):
                 # "1.  2.25 or 9/4   For part A, ...")
                 text = re.split(r'\s*(?:-{2,}|—|–\s)\s*|\s{2,}(?!or\b)', rest.strip())[0]
             v = answer_alts(text)
+            # "3. 1 — False (Rectangle Property)": the first item of a true/false list, not the answer
+            if re.match(r'^\s*\S+\s*(?:-{1,}|—|–)\s*(?:true|false)\b', rest, re.I): v = None
             if v is not None and not stacked(first, rows, text, words):
                 ans = (v, first[5] not in words)
         if ans is None and not answers_doc:
@@ -347,6 +409,17 @@ def parse_key(rows, words, answers_doc):
                 if m:
                     v = answer_alts(m.group(1))
                     if v is not None and not stacked(row, rows, m.group(1), words):
+                        ans = (v, row[5] not in words); break
+        if ans is None:
+            # the key's own formula line: "A+B+C = 261", "(ABC)/D = 70"
+            for row, r in brows:
+                m = KEY_FORMULA.match(row[4] if r is None else r)
+                # the part letters stand alone ("2A+B", "(ABC)/D"); "A) 4C2*(-4)^2 = 96" is part A's working
+                if m and (re.search(r'[A-D]\)|[A-D]\d|^\s*[A-D]\s*$', m.group(1)) or not re.search(r'[+\-*/^]|[A-D]{2}', m.group(1))):
+                    m = None
+                if m and len(set(re.findall(r'[A-D]', m.group(1)))) >= 2:
+                    v = answer_alts(m.group(2))
+                    if v is not None and not stacked(row, rows, m.group(2), words):
                         ans = (v, row[5] not in words); break
         if parts or ans:
             out[n] = {'ans': ans, 'parts': parts}
@@ -420,8 +493,46 @@ def check_formula(text, parts, ans):
 
 
 def defines_parts(text, letters):
-    """The question text names these parts (A = ..., A. ..., Let A be ..., A) ...)."""
-    return all(re.search(rf'(?<![A-Za-z]){L}\s*[=.):,]|\b(?:let|find|and|values? of)\s+{L}\b', text) for L in letters)
+    """The question text names these parts (A = ..., A. ..., Let A be ..., A) ...). In tests typed with an equation
+    editor the letters themselves are often missing from the text layer ("Let   be the perimeter ..."): one such
+    "Let ... be" line per part counts too."""
+    blank_lets = len(re.findall(r'(?:^|\n)\s*let\s+(?:\W{0,3}\s*)?(?:be|equal|denote|represent)\b', text, re.I))
+    if blank_lets >= len(letters) and len(letters) >= 1:
+        return True
+    return all(re.search(rf'(?<![A-Za-z]){L}\s*[=.):,]|\b(?:let|find|and|values? of)\s+{L}\b|'
+                         rf'(?:^|\n)\s*{L}\s+(?:is|be|equals|represents|denotes)\b', text) for L in letters)
+
+
+def read_doc_key(file, p0, p1, answers_doc):
+    """parse_key of one key document. A scanned one is read with both OCR readings: a value both readings give alike
+    counts as confirmed, like a value from the text layer (marked not-OCR); one only a single reading gives stays an
+    OCR value, which merge() keeps only when another key document agrees."""
+    mode0 = lines.OCR_MODE
+    rows, words, sc = doc_rows(file, p0, p1)
+    k = parse_key(rows, words, answers_doc)
+    if not sc: return k
+    other = {}
+    for mode in lines.OCR_MODES:
+        if mode == mode0: continue
+        lines.OCR_MODE = mode
+        rows2, words2, _ = doc_rows(file, p0, p1)
+        other = parse_key(rows2, words2, answers_doc)
+    lines.OCR_MODE = mode0
+    out = {}
+    for n in set(k) | set(other):
+        a, b = k.get(n, {'ans': None, 'parts': {}}), other.get(n, {'ans': None, 'parts': {}})
+        e = {'ans': None, 'parts': {}}
+        for field in ['ans'] + list(PARTS):
+            va = a['ans'] if field == 'ans' else a['parts'].get(field)
+            vb = b['ans'] if field == 'ans' else b['parts'].get(field)
+            if va and vb and va[0] == vb[0]: v = (va[0], va[1] and vb[1] and False)
+            elif va and vb: v = None                 # the readings disagree: neither is trusted
+            else: v = va or vb
+            if v is None: continue
+            if field == 'ans': e['ans'] = v
+            else: e['parts'][field] = v
+        if e['ans'] or e['parts']: out[n] = e
+    return out
 
 
 def crop_doc(div, t, keydocs):
@@ -442,11 +553,9 @@ def crop_doc(div, t, keydocs):
                     f'({"scan" if info["scanned"] else "text"}), skipped']
     sources = []
     if combined and info['end_page'] < t['p1']:
-        rows, words, sc = doc_rows(t['file'], info['end_page'] + 1, t['p1'])
-        sources.append(parse_key(rows, words, False))
+        sources.append(read_doc_key(t['file'], info['end_page'] + 1, t['p1'], False))
     for s in keydocs:
-        rows, words, sc = doc_rows(s['file'], s['p0'], s['p1'])
-        sources.append(parse_key(rows, words, s['kind'] == 'Answers'))
+        sources.append(read_doc_key(s['file'], s['p0'], s['p1'], s['kind'] == 'Answers'))
     key = merge(sources)
     out = []
     for num, im in sorted(probs.items()):
@@ -492,9 +601,16 @@ def do_test(job):
     div, docs, keydocs = job
     best, logs = [], []
     for t in docs:
-        out, log = crop_doc(div, t, keydocs)
-        logs += log
-        if len(out) > len(best): best = out
+        # a scanned document is read with each OCR reading (lines.OCR_MODES); the one giving more questions wins
+        for mode in lines.OCR_MODES:
+            lines.OCR_MODE = mode
+            out, log = crop_doc(div, t, keydocs)
+            scanned = any('(scan' in l for l in log)
+            if scanned and log: log[-1] += f' [OCR {mode}]'
+            logs += log
+            if len(out) > len(best): best = out
+            if not scanned: break
+        lines.OCR_MODE = 'auto'
     for e, im in best:
         save_png(im, os.path.join(OUT, 'images', e['id'] + '.png'))
     return [e for e, _ in best], logs

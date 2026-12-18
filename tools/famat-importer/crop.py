@@ -12,7 +12,7 @@ from lines import page_lines
 
 DPI = 150
 ANCHOR = re.compile(r'^\s*[(\[]?(\d{1,2})\s*[.):,]\s*(?!\d)')
-OCR_FIX = str.maketrans({'l': '1', 'I': '1', '|': '1', 'O': '0', 'o': '0', 'S': '5'})
+OCR_FIX = str.maketrans({'l': '1', 'I': '1', 'O': '0', 'o': '0', 'S': '5'})
 # choices with nothing after the letters: the equations were lost when the test was converted to PDF
 EMPTY_CHOICES = re.compile(r'(^|\n)\s*\(?A[.)]\s*\(?B[.)]\s*\(?C[.)]\s*\(?D[.)]', re.I)
 CHOICE_E = re.compile(r'(\(E\)|\bE[.):]|\bNOTA\b|None of (the|these))', re.I)
@@ -42,7 +42,7 @@ def preface_range(text, after):
 def norm_num(text, scanned):
     t = text.lstrip()
     if scanned:
-        m = re.match(r'^[(\[]?([0-9lIoOS|]{1,2})\s*[.):,]', t)
+        m = re.match(r'^[(\[]?([0-9lIoOS]{1,2})\s*[.):,]', t)
         if m:
             return re.sub(r'^[(\[]?[0-9lIoOS|]{1,2}', m.group(1).translate(OCR_FIX), t, count=1)
     return t
@@ -53,14 +53,23 @@ def norm_num(text, scanned):
 SOL_COL_ANCHOR = re.compile(r'^\s*\d{1,2}\s*[.)]\s+\S')
 
 
-def columns(lines, W, solutions=False):
+def columns(lines, W, solutions=False, scanned=False):
     """Left edges of text columns: 1 or 2. A second column needs several lines starting near mid-page."""
     if not lines: return [0.0]
     left = min(l[0] for l in lines)
     pat = SOL_COL_ANCHOR if solutions else ANCHOR
     mid = [l for l in lines if 0.40 * W < l[0] < 0.62 * W and pat.match(l[4])]
-    if len(mid) >= (3 if solutions else 2):
+    if len(mid) >= (3 if solutions else 2) and not scanned:
         return [left, min(l[0] for l in mid)]
+    if len(mid) >= (3 if solutions else 2):
+        # on a scan, the right column continues the left one: its numbers are distinct and larger (OCR reads stray
+        # "1." and "5." off math and the column rule of a one-column scan)
+        num = lambda l: int(re.match(r'\D*(\d+)', l[4]).group(1)) if re.match(r'\D*(\d+)', l[4]) else 0
+        lnums = [num(l) for l in lines if l[0] < 0.40 * W and pat.match(l[4])]
+        if lnums: mid = [l for l in mid if num(l) > min(lnums)]
+        mnums = [num(l) for l in mid]
+        if len(mid) >= (3 if solutions else 2) and len(set(mnums)) >= 0.8 * len(mnums):
+            return [left, min(l[0] for l in mid)]
     return [left]
 
 
@@ -72,13 +81,16 @@ def page_info(doc, pno, scanned_ok=True, doc_key='', solutions=False):
     W, H = page.rect.width, page.rect.height
     lines, scanned = page_lines(doc, pno, ocr=scanned_ok, doc_key=doc_key)
     lines = [(x0, y0, x1, y1, norm_num(t, scanned)) for x0, y0, x1, y1, t in lines]
+    if scanned:
+        # OCR specks and the column rule read as ";", "|", "i": they would set a column's left edge
+        lines = [l for l in lines if len(re.findall(r'[A-Za-z0-9]', l[4])) >= 2 or re.match(r'\s*\d\s*[.)]', l[4])]
     if solutions:
         # Team solutions often head each one "Question 4" / "Problem 4:" / "#4": read those as "4."
         lines = [(x0, y0, x1, y1, SOL_HEADING.sub(r'\1. ', t, count=1)) for x0, y0, x1, y1, t in lines]
     # footer: short lines in the bottom 7% of the page
     body = [l for l in lines if not (l[1] > 0.93 * H and len(l[4].strip()) < 50)
             and not (l[1] > 0.80 * H and PAGE_NO.match(l[4]))]
-    cols = columns(body, W, solutions)
+    cols = columns(body, W, solutions, scanned)
     return page, W, H, body, cols, scanned
 
 
@@ -134,7 +146,7 @@ def blank_runs(im, thresh=170):
 PROSE = re.compile(r'[A-Za-z]{3,}')
 
 
-def pixel_cut(page, x0, x1, floor, y, scanned, lines=(), gap_pt=2.4):
+def pixel_cut(page, x0, x1, floor, y, scanned, lines=(), gap_pt=2.4, barriers=(), fallback=None):
     """Where the problem whose first line starts at y begins, in page points: the first blank gap of at least gap_pt
     going up from that line. Math set above the first line (the top of a matrix, a fraction's numerator, an
     integral's upper limit) touches it or nearly does, so it stays with its problem, while lines of text, including
@@ -143,6 +155,7 @@ def pixel_cut(page, x0, x1, floor, y, scanned, lines=(), gap_pt=2.4):
     top = max(floor, y - 70)
     if y - top < 3: return y
     prose = [l[3] for l in lines if top < l[3] <= y + 1 and l[1] < y - 2 and len(PROSE.findall(l[4])) >= 2]
+    prose += [b for b in barriers if top < b <= y + 1]
     if prose: top = max(top, max(prose) - 2)
     if y - top < 3: return y
     # look a few points into the first line too, so the gap right above its letters counts as a gap
@@ -151,6 +164,8 @@ def pixel_cut(page, x0, x1, floor, y, scanned, lines=(), gap_pt=2.4):
     scale = (y_look - top) / max(im.height, 1)
     need = gap_pt / scale
     runs = [(a, b) for a, b in blank_runs(im) if b - a >= need and b < im.height - 1]
+    if not runs and fallback is not None:
+        return fallback          # no clean gap: keep the caller's own estimate rather than cut through a line
     if not runs:
         if not prose: return top
         # no clean gap under the line of words: take the lowest blank row there is
@@ -371,7 +386,15 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
             def start_of(i):
                 """Top of problem i in this column, in points."""
                 y = col_acc[i][1]
-                if not pixel_bounds: return top_of(y) - 3
+                if not pixel_bounds:
+                    t = top_of(y) - 3
+                    if scanned: return t
+                    # text PDFs: the text layer's boxes can sit below the ink of a numerator, an exponent or the top
+                    # row of a piecewise function, so go up from there to the first blank pixel gap; never past a
+                    # line starting at the column's left edge (the previous problem's last line)
+                    floor = floor0 if i == 0 else col_acc[i - 1][1] + 4
+                    bars = [l[3] for l in body if l[0] < x0c + 25 and l[3] <= t + 1 and l[1] < t - 2]
+                    return min(t, pixel_cut(page, x0c, x1c, max(floor, t - 25), t, False, barriers=bars, fallback=t))
                 line = next((l for l in body if l[1] == y), None)
                 if heading and line and heading(line[4]):
                     return y        # a heading line: the cut is above it, the crop starts below it (see y0)

@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.3.11** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
@@ -178,6 +178,22 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.4.0: Full cropper rebuild
+- **20,311 FAMAT Individual problems** (up from 17,598) and **2,211 Team questions** (up from 2,045; 329 with parts
+  A-D, up from 255). Most of the new ones come from scanned tests.
+- Scans are now read twice by OCR, once by page layout and once row by row. The row reading keeps question numbers that
+  sit alone in the margin and answer lists like "1. C / 2. C", which the old reading lost. Each test keeps whichever
+  reading gives more problems.
+- More answer-key shapes are read: "C 1." (letter first), "Question 1 [A]", "1. b—", Team answer tables
+  (Question / A / B / C / D), "Final = 23", "A+B+C = 261" lines, and "Team N" headings on Tallahassee tests. A Team key
+  read from a single scan now counts when both OCR readings agree on it.
+- Text-PDF crops no longer cut off the top of a fraction, exponent or piecewise function on a problem's first line.
+- Fixes: a test scanned twice under one number no longer mixes images and answers between the two copies (this fixed
+  a wrong key), problems whose answer choices are missing from the PDF are left out, and "A + B + C = 0" in a key is no
+  longer read as C = 0.
+- Get the new `famat-data-*.zip` (all 7), `famat-team-data.zip`, and the two `*-solutions-1.4.0.zip` add-ons. The
+  earlier solution zips still apply.
 
 ### 1.3.14: Fullscreen for Team questions
 - Raid questions and Team Meteor now have a **Fullscreen** button, like the AMC and FAMAT Individual problem cards. It
