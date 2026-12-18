@@ -121,6 +121,14 @@ export function divisions(): string[] {
 	return [...new Set(getBank().map(q => q.division))].sort();
 }
 /** Match a typed division ("alg 2", "Algebra II", "calc") to one in the bank; '' means any. */
+/** parseDivision, or null when the data is missing too. */
+export function parseDivisionSafe(text: string): string | null {
+	try {
+		return parseDivision(text);
+	} catch {
+		return null;
+	}
+}
 export function parseDivision(text: string): string | null {
 	const t = divisionId(text.replace(/\b2\b/, 'ii').replace(/\b1\b/, 'i'));
 	if (!t || t === 'any' || t === 'all' || t === 'mix' || t === 'mixed') return '';
@@ -1047,6 +1055,45 @@ export class RaidController {
 				} catch {}
 			}
 		}
+		// one click to go again with the same party, no re-inviting
+		const want = this.party().filter(p => p.id).length;
+		if (want) this.battle.room.add(`|uhtml|raidagain|${renderAgain(this.battle.roomid, 0, want, [])}`).update();
+	}
+	/** party members who clicked Raid again */
+	againVotes = new Set<ID>();
+	/** After the raid: when everyone in the party has asked, start a new raid with the same players and questions. */
+	again(user: User): string | null {
+		if (!this.battle.ended) return `The raid isn't over yet.`;
+		const party = this.party().filter(p => p.id);
+		if (!party.some(p => p.id === user.id)) return `Only the raid party can start the next raid.`;
+		this.againVotes.add(user.id);
+		const want = party.map(p => p.id);
+		const ready = want.filter(id => this.againVotes.has(id));
+		if (ready.length < want.length) {
+			const waiting = party.filter(p => !this.againVotes.has(p.id)).map(p => esc(p.name));
+			this.battle.room.add(`|uhtmlchange|raidagain|${renderAgain(this.battle.roomid, ready.length, want.length, waiting)}`).update();
+			return null;
+		}
+		const host = want.includes(this.host) ? this.host : want[0];
+		const lobby: RaidLobby = {
+			host, roomid: this.battle.roomid, division: this.division, test: this.test, year: this.year,
+			members: [host, ...want.filter(id => id !== host)],
+		};
+		if (want.length < 3) {
+			// someone left: open a lobby with whoever's here, so the host can invite a third
+			const home = Rooms.get('lobby');
+			if (!home) return `Someone left the raid, and there's no lobby room to find a third player in.`;
+			lobby.roomid = home.roomid;
+			lobbies.set(host, lobby);
+			home.add(`|uhtml|teamraid-${host}|${renderLobby(lobby)}`).update();
+			this.battle.room.add(`|uhtmlchange|raidagain|<div class="infobox">A new raid lobby is open in the Lobby room. ` +
+				`Invite a third player with <code>/raid invite [name]</code>.</div>`).update();
+			return null;
+		}
+		const error = startRaid(lobby);
+		if (error) return `Couldn't start the next raid: ${error}`;
+		this.battle.room.add(`|uhtmlchange|raidagain|<div class="infobox">&#9876;&#65039; The next raid has started!</div>`).update();
+		return null;
 	}
 	review(player: RoomBattlePlayer) {
 		for (const html of renderReviewMessages(this.logs.get(player.slot) || [])) player.sendRoom(`|html|${html}`);
@@ -1071,6 +1118,8 @@ export interface RaidLobby {
 	/** year (0 = any) */
 	year?: number;
 	members: ID[];
+	/** invited, not joined yet (shown on the card) */
+	invited?: ID[];
 }
 export const lobbies = new Map<ID, RaidLobby>();
 
@@ -1086,13 +1135,14 @@ export function renderLobby(lobby: RaidLobby, closed = '') {
 		return `<div class="infobox">&#9876;&#65039; Team Raid (${div}) by ${names[0] || lobby.host}: ${closed}</div>`;
 	}
 	return `<div class="infobox"><b>&#9876;&#65039; Team Raid</b> <small>FAMAT ${div} Team questions</small><br />` +
-		`3 players vs. a raid boss. Players (${lobby.members.length}/3): <b>${names.join(', ')}</b><br />` +
+		`3 players vs. a raid boss. Players (${lobby.members.length}/3): <b>${names.join(', ')}</b>` +
+		`${lobby.invited?.length ? ` <small>(invited: ${lobby.invited.map(id => esc(Users.get(id)?.name || id)).join(', ')})</small>` : ``}<br />` +
 		`${renderFilterMenus(lobby.division, lobby.test, lobby.year)}<small>(only ${names[0] || lobby.host} can change these; ` +
 		`click a menu, then an option)</small><br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button> ` +
 		`<button class="button" name="send" value="/raid leave">Leave</button>` +
 		`<form data-submitsend="/raid invite {username}" style="margin-top:4px">` +
-		`<input name="username" class="textbox" placeholder="Username" /> ` +
+		`<input name="username" class="textbox" placeholder="Names, comma separated" /> ` +
 		`<button class="button" type="submit">Invite</button></form></div>`;
 }
 
@@ -1164,13 +1214,23 @@ export function fitFilter(division: string, test: string, year: number, keep = f
 	return { division, test, year, notes };
 }
 
+/** The card at the end of a raid: Raid again with the same party. */
+export function renderAgain(roomid: string, ready: number, total: number, waiting: string[]) {
+	const wait = waiting.length ? `, waiting on ${waiting.join(', ')}` : ``;
+	const status = ready ? ` <small>(${ready}/${total} ready${wait})</small>` : ``;
+	return `<div class="infobox"><b>&#9876;&#65039; Raid again with the same party?</b> ` +
+		`<button class="button" name="send" value="/msgroom ${roomid},/raid again"><b>Raid again</b></button>${status}<br />` +
+		`<small>The next raid starts when everyone has clicked. Same questions setting, new boss and teams.</small></div>`;
+}
+
 /** The PM a lobby invite sends: who's in, and a Join button. */
 export function renderInvite(lobby: RaidLobby, from: string) {
 	const names = lobby.members.map(id => esc(Users.get(id)?.name || id));
 	return `<div class="infobox"><b>&#9876;&#65039; ${esc(from)} invited you to a Team Raid</b> ` +
 		`<small>FAMAT ${esc(filterName(lobby.division, lobby.test, lobby.year))} Team questions, random teams</small><br />` +
 		`Players (${lobby.members.length}/3): ${names.join(', ')}<br />` +
-		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button></div>`;
+		`<button class="button" name="send" value="/raid join ${lobby.host}"><b>Join</b></button> ` +
+		`<button class="button" name="send" value="/raid decline ${lobby.host}">Can't now</button></div>`;
 }
 
 export type BossKind = 'legendary' | 'tera' | 'mega' | 'dynamax' | 'eternamax';

@@ -55,6 +55,55 @@ function updateCard(lobby: TeamRaid.RaidLobby, closed = '') {
 	room.add(`|uhtmlchange|teamraid-${lobby.host}|${TeamRaid.renderLobby(lobby, closed)}`).update();
 }
 
+/** The chat room a lobby opened from here lives in: this room, or the main lobby from a battle, PM or nowhere. */
+function lobbyRoom(room: Room | null) {
+	if (room && !room.battle && room.type === 'chat') return room;
+	return Rooms.get('lobby') || null;
+}
+/** Open a raid lobby for this user (with their saved question set) and post its card. */
+function openLobby(user: User, room: Room) {
+	let division = TeamRaid.getDivision(user.id);
+	let test = TeamRaid.getTest(user.id);
+	let year = TeamRaid.getYear(user.id);
+	try {
+		({ division, test, year } = fitFilter(division, test, year, true));
+	} catch {}
+	const lobby: TeamRaid.RaidLobby = { host: user.id, roomid: room.roomid, division, test, year, members: [user.id] };
+	TeamRaid.lobbies.set(user.id, lobby);
+	if (!user.inRooms.has(room.roomid)) void user.tryJoinRoom(room.roomid, user.connections[0]);
+	room.add(`|uhtml|teamraid-${user.id}|${TeamRaid.renderLobby(lobby)}`).update();
+	return lobby;
+}
+/** PM each name a Join button for the lobby. Returns what to tell the inviter, one line per name. */
+function inviteToLobby(lobby: TeamRaid.RaidLobby, user: User, names: string[]) {
+	const out: string[] = [];
+	for (const name of names) {
+		const targetUser = Users.get(name);
+		if (!targetUser?.connected) {
+			out.push(`${name} is not online.`);
+		} else if (targetUser.id === user.id) {
+			out.push(`You're already in your raid.`);
+		} else if (lobby.members.includes(targetUser.id)) {
+			out.push(`${targetUser.name} is already in your raid.`);
+		} else if (lobby.members.length >= 3) {
+			out.push(`Your raid is full.`);
+		} else if (targetUser.settings.blockChallenges && !user.can('bypassblocks', targetUser)) {
+			Chat.maybeNotifyBlocked('challenge', targetUser, user);
+			out.push(`${targetUser.name} is not accepting challenges right now.`);
+		} else {
+			if (!lobby.invited) lobby.invited = [];
+			if (!lobby.invited.includes(targetUser.id)) lobby.invited.push(targetUser.id);
+			Chat.PrivateMessages.send(`/raw ${TeamRaid.renderInvite(lobby, user.name)}`, user, targetUser);
+			out.push(`Invited ${targetUser.name}: they got a PM with a Join button.`);
+		}
+	}
+	updateCard(lobby);
+	return out;
+}
+function nameList(target: string) {
+	return target.split(/[,;]/).map(n => n.trim()).filter(Boolean).slice(0, 4);
+}
+
 export const commands: Chat.ChatCommands = {
 	teamraid: 'raid',
 	raid: {
@@ -66,6 +115,10 @@ export const commands: Chat.ChatCommands = {
 			room = this.requireRoom();
 			if (room.battle) throw new Chat.ErrorMessage(`Start a raid from a chat room (like the lobby), not a battle.`);
 			this.checkChat();
+			// "/raid new alice, bob": open it and invite them in one go
+			if (target.includes(',') || (target.trim() && Users.get(target.trim()) && !TeamRaid.parseDivisionSafe(target))) {
+				return this.parse(`/raid with ${target}`);
+			}
 			if (TeamRaid.findLobby(user.id)) throw new Chat.ErrorMessage(`You're already in a raid lobby. Use /raid leave first.`);
 			let division = TeamRaid.getDivision(user.id);
 			if (target.trim()) try {
@@ -87,6 +140,21 @@ export const commands: Chat.ChatCommands = {
 			TeamRaid.lobbies.set(user.id, lobby);
 			room.add(`|uhtml|teamraid-${user.id}|${TeamRaid.renderLobby(lobby)}`).update();
 		},
+		party: 'with',
+		with(target, room, user) {
+			const names = nameList(target);
+			if (!names.length) throw new Chat.ErrorMessage(`Usage: /raid with [name], [name] - start a raid and invite them both.`);
+			let lobby = TeamRaid.findLobby(user.id);
+			if (lobby && lobby.host !== user.id) {
+				throw new Chat.ErrorMessage(`You're in someone else's raid lobby. /raid leave first.`);
+			}
+			if (!lobby) {
+				const home = lobbyRoom(room);
+				if (!home) throw new Chat.ErrorMessage(`Use this in a chat room.`);
+				lobby = openLobby(user, home);
+			}
+			for (const line of inviteToLobby(lobby, user, names)) this.sendReply(line);
+		},
 		join(target, room, user) {
 			const host = toID(target);
 			const lobby = TeamRaid.lobbies.get(host);
@@ -97,6 +165,16 @@ export const commands: Chat.ChatCommands = {
 			}
 			if (lobby.members.length >= 3) throw new Chat.ErrorMessage(`This raid is full.`);
 			lobby.members.push(user.id);
+			lobby.invited = lobby.invited?.filter(id => id !== user.id);
+			// clicked Join in a PM: bring them to the lobby so they see the card
+			const lobbyHome = Rooms.get(lobby.roomid);
+			if (lobbyHome && !user.inRooms.has(lobbyHome.roomid) && lobby.members.length < 3) {
+				void user.tryJoinRoom(lobbyHome.roomid, this.connection);
+			}
+			const hostUser = Users.get(lobby.host);
+			if (hostUser && lobby.members.length < 3) {
+				hostUser.popup(`${user.name} joined your Team Raid (${lobby.members.length}/3).`);
+			}
 			if (lobby.members.length < 3) return updateCard(lobby);
 			const error = TeamRaid.startRaid(lobby);
 			if (error) {
@@ -107,31 +185,42 @@ export const commands: Chat.ChatCommands = {
 			updateCard(lobby, `started!`);
 		},
 		invite(target, room, user) {
-			const name = target.trim();
-			if (!name) throw new Chat.ErrorMessage(`Usage: /raid invite [username]`);
-			// in a raid battle that's still waiting for players: invite them into the first open slot
+			const names = nameList(target);
+			if (!names.length) throw new Chat.ErrorMessage(`Usage: /raid invite [name], [name]`);
+			// in a raid battle that's still waiting for players: invite them into the open slots
 			const battle = room?.battle;
 			if (battle?.raid) {
 				if (battle.started) throw new Chat.ErrorMessage(`This raid has already started.`);
-				const open = battle.players.find(player => !player.isRaidBoss && !player.id && !player.invite);
-				if (!open) throw new Chat.ErrorMessage(`Every slot in this raid is already filled or invited.`);
-				return this.parse(`/invitebattle ${name}, p${open.num}`);
+				for (const name of names) {
+					const open = battle.players.find(player => !player.isRaidBoss && !player.id && !player.invite);
+					if (!open) throw new Chat.ErrorMessage(`Every slot in this raid is already filled or invited.`);
+					this.parse(`/invitebattle ${name}, p${open.num}`);
+				}
+				return;
 			}
-			// otherwise: invite them to the random-teams lobby you're in
-			const lobby = TeamRaid.findLobby(user.id);
+			// otherwise: the lobby you're in, or a new one if you aren't in any
+			let lobby = TeamRaid.findLobby(user.id);
 			if (!lobby) {
-				throw new Chat.ErrorMessage(`You're not in a raid. Open one with /raid new, or use this in a Team Raid battle that's waiting for players.`);
+				const home = lobbyRoom(room);
+				if (!home) throw new Chat.ErrorMessage(`Use this in a chat room.`);
+				lobby = openLobby(user, home);
 			}
-			const targetUser = Users.get(name);
-			if (!targetUser?.connected) throw new Chat.ErrorMessage(`User ${name} is not online.`);
-			if (lobby.members.includes(targetUser.id)) throw new Chat.ErrorMessage(`${targetUser.name} is already in your raid.`);
-			if (lobby.members.length >= 3) throw new Chat.ErrorMessage(`Your raid is full.`);
-			if (targetUser.settings.blockChallenges && !user.can('bypassblocks', targetUser)) {
-				Chat.maybeNotifyBlocked('challenge', targetUser, user);
-				throw new Chat.ErrorMessage(`${targetUser.name} is not accepting challenges right now.`);
-			}
-			Chat.PrivateMessages.send(`/raw ${TeamRaid.renderInvite(lobby, user.name)}`, user, targetUser);
-			this.sendReply(`Invited ${targetUser.name} to your raid.`);
+			for (const line of inviteToLobby(lobby, user, names)) this.sendReply(line);
+		},
+		decline(target, room, user) {
+			const lobby = TeamRaid.lobbies.get(toID(target));
+			if (!lobby?.invited?.includes(user.id)) throw new Chat.ErrorMessage(`That invite isn't open anymore.`);
+			lobby.invited = lobby.invited.filter(id => id !== user.id);
+			updateCard(lobby);
+			Users.get(lobby.host)?.popup(`${user.name} can't join your Team Raid right now.`);
+			this.sendReply(`You declined the raid invite.`);
+		},
+		rematch: 'again',
+		again(target, room, user) {
+			const raid = room?.battle?.raid;
+			if (!raid) throw new Chat.ErrorMessage(`Use this in a Team Raid battle that has ended.`);
+			const error = raid.again(user);
+			if (error) throw new Chat.ErrorMessage(error);
 		},
 		leave(target, room, user) {
 			const lobby = TeamRaid.findLobby(user.id);
@@ -292,8 +381,11 @@ export const commands: Chat.ChatCommands = {
 		`/raid new [division] - Open a random-teams Team Raid lobby in this room (3 players vs. a raid boss). ` +
 		`Division is optional, e.g. "Algebra II".`,
 		`/raid join [host] - Join a raid lobby (or click Join). The battle starts when the third player joins.`,
-		`/raid invite [username] - Invite someone to your raid: they get a PM with a Join button. In a Team Raid battle ` +
-		`that's waiting for players, it adds them to the next open slot (same as the Add Player box).`,
+		`/raid with [name], [name] - The quick way: opens a raid lobby and PMs both of them a Join button. ` +
+		`The battle starts the moment both join. (/raid new [name], [name] does the same.)`,
+		`/raid invite [name], [name] - Invite people to your raid (opens a lobby if you aren't in one). In a Team Raid ` +
+		`battle that's waiting for players, it fills the open slots instead.`,
+		`/raid again - After a raid, click Raid again: when the whole party has, a new raid starts with the same players.`,
 		`/raid leave - Leave the lobby you're in. /raid cancel - Close the lobby you're hosting.`,
 		`/raid division [name|any] - Choose the FAMAT division for raids you start (also for challenge battles you start). ` +
 		`In a raid battle, the host (the lobby host or challenger) can change it for the next round; it applies to everyone.`,

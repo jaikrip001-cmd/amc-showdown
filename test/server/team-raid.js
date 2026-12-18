@@ -608,6 +608,68 @@ describe('Team Raid', () => {
 			}
 		});
 
+		it('/raid with opens a lobby, invites both, and starts once both click Join', async () => {
+			const lobbyRoom = Rooms.createChatRoom('raidtest3', 'Raid Test 3', {});
+			for (const user of users) Users.users.set(user.id, user);
+			users[0].joinRoom(lobbyRoom.roomid);
+			const sent = [[], []];
+			users[1].send = msg => sent[0].push(msg);
+			users[2].send = msg => sent[1].push(msg);
+			try {
+				await Chat.parse(`/raid with ${users[1].name}, ${users[2].name}`, lobbyRoom, users[0], users[0].connections[0]);
+				const lobby = TeamRaid.lobbies.get(users[0].id);
+				assert(lobby, 'a lobby opened');
+				assert.deepEqual(lobby.invited, [users[1].id, users[2].id]);
+				for (const msgs of sent) assert(msgs.some(m => m.includes(`/raid join ${users[0].id}`) && m.includes('/raid decline')));
+				await Chat.parse(`/raid join ${users[0].id}`, null, users[1], users[1].connections[0]);
+				assert.equal(lobby.members.length, 2);
+				const before = Rooms.rooms.size;
+				await Chat.parse(`/raid join ${users[0].id}`, null, users[2], users[2].connections[0]);
+				assert(!TeamRaid.lobbies.has(users[0].id), 'the raid started');
+				assert(Rooms.rooms.size > before, 'a battle room was made');
+				const made = [...Rooms.rooms.values()].find(r => r.battle?.raid && r.battle.playerTable[users[2].id]);
+				made?.destroy();
+			} finally {
+				TeamRaid.lobbies.delete(users[0].id);
+				lobbyRoom.destroy();
+			}
+		});
+
+		it('/raid decline takes the invite back and tells the host', async () => {
+			const lobbyRoom = Rooms.createChatRoom('raidtest4', 'Raid Test 4', {});
+			for (const user of users) Users.users.set(user.id, user);
+			users[0].joinRoom(lobbyRoom.roomid);
+			try {
+				await Chat.parse(`/raid invite ${users[1].name}`, lobbyRoom, users[0], users[0].connections[0]);
+				const lobby = TeamRaid.lobbies.get(users[0].id);
+				assert(lobby, '/raid invite opens a lobby when you have none');
+				await Chat.parse(`/raid decline ${users[0].id}`, null, users[1], users[1].connections[0]);
+				assert.deepEqual(lobby.invited, []);
+			} finally {
+				TeamRaid.lobbies.delete(users[0].id);
+				lobbyRoom.destroy();
+			}
+		});
+
+		it('Raid again starts a new raid once the whole party clicks it', async () => {
+			create('Algebra I');
+			await sleep(50);
+			for (const user of users) Users.users.set(user.id, user);
+			battle.end(TeamRaid.BOSS_NAME);
+			assert(battle.ended);
+			assert.match(log(), /Raid again with the same party/);
+			assert.equal(battle.raid.again(users[0]), null);
+			assert.match(log(), /1\/3 ready/);
+			battle.raid.again(users[1]);
+			const before = Rooms.rooms.size;
+			assert.equal(battle.raid.again(users[2]), null);
+			assert(Rooms.rooms.size > before, 'a new raid battle started');
+			const made = [...Rooms.rooms.values()].find(r => r !== room && r.battle?.raid && r.battle.playerTable[users[0].id]);
+			assert(made);
+			assert.equal(made.battle.raid.division, 'Algebra I', 'same question set');
+			made.destroy();
+		});
+
 		it('trims random teams to 3 Pokemon and makes status fail on the boss', async () => {
 			room = Rooms.createBattle({
 				format: TeamRaid.RANDOM_FORMAT_ID,

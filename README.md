@@ -79,7 +79,8 @@ Starting one:
 | How                    | What to do                                                                                     |
 |------------------------|------------------------------------------------------------------------------------------------|
 | Find a battle          | Pick a raid format and click **Battle!** It starts once 3 players are searching it.             |
-| With friends           | Challenge one in a raid format, then `/raid invite name` (or the **Add Player** box) for the third |
+| With friends           | `/raid with name, name`: both get a PM with a **Join** button, and the raid starts when they've both clicked |
+| Again                  | After a raid, everyone clicks **Raid again** for a new one with the same party                  |
 | Lobby                  | `/raid new [division]` in a chat room; others click **Join**, or you `/raid invite name` them   |
 
 **The question set is the host's pick for the whole party** (the lobby host, the challenger, or in Find a battle the
@@ -176,6 +177,15 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.3.12: Easy raid invites
+- **`/raid with name, name`**: one command opens the raid and invites both friends. Each gets a PM with **Join** and
+  **Can't now** buttons, and the raid starts the moment the second one joins. `/raid new name, name` does the same.
+- **`/raid invite` takes several names** and opens a lobby for you if you don't have one. The lobby's invite box takes
+  comma-separated names too, and the card shows who's been invited but hasn't joined.
+- Clicking **Join** from the PM takes you to the lobby, and the host gets a popup when someone joins or can't come.
+- **Raid again**: at the end of a raid, everyone gets a button. Once the whole party has clicked it, a new raid starts
+  with the same players and question set. No inviting at all.
 
 ### 1.3.11: Click-to-pick menus everywhere
 - **No more Go and Apply buttons**: the FAMAT Division and Test menus and the Team Raid Division, Competition and Year

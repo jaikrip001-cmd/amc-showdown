@@ -53,6 +53,8 @@ Each turn is a round built from one FAMAT Team question:
 Starting one:
 - Find a battle: pick [Gen 9] AMC Team Raid (your own teams) or [Gen 9] AMC Random Team Raid in the format list and
   click **Battle!** The raid starts as soon as 3 players are searching that format.
+- Quickest with friends: `/raid with name, name` opens a raid and PMs both a Join button; it starts when both join.
+  After a raid, **Raid again** starts the next one with the same party once everyone clicks it.
 - With friends: challenge one of them in either raid format, then invite the third with `/raid invite name` or the
   **Add Player** box in the battle (the boss fills p4).
 - Random-teams lobby: `/raid new [division]` in a chat room. Others click **Join**, or you invite them with the
