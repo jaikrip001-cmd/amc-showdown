@@ -42,9 +42,9 @@ describe('Team Raid', () => {
 	});
 
 	describe('answer speed', () => {
-		it('gives 2x within 25s, 1x within 50s, 0.5x within 75s and nothing after', () => {
+		it('gives 2x within 25s, 1x within 50s and 0.5x after that', () => {
 			assert.equal(TeamRaid.PART_SECONDS, 75);
-			const cases = [[0, 2], [25, 2], [25.1, 1], [50, 1], [50.5, 0.5], [75, 0.5], [75.1, 0]];
+			const cases = [[0, 2], [25, 2], [25.1, 1], [50, 1], [50.5, 0.5], [75, 0.5], [75.1, 0.5]];
 			for (const [secs, mult] of cases) assert.equal(TeamRaid.speedMult(secs), mult, `${secs}s`);
 		});
 	});
@@ -185,6 +185,15 @@ describe('Team Raid', () => {
 				for (const side of [battle.p1, battle.p2, battle.p3]) assert(side.sideConditions[move], `${move} on ${side.id}`);
 				assert(!battle.p4.sideConditions[move]);
 			}
+		});
+
+		it('speeds up every party member with Tailwind, never the boss', () => {
+			const battle = raid(['tailwind']);
+			const before = battle.sides.map(side => side.active[0].getActionSpeed());
+			battle.makeChoices('move 1', 'move splash', 'move splash', 'move sleeptalk');
+			const after = battle.sides.map(side => side.active[0].getActionSpeed());
+			for (const i of [0, 1, 2]) assert.equal(after[i], before[i] * 2, `p${i + 1} doubled`);
+			assert.equal(after[3], before[3], 'the boss is not affected');
 		});
 
 		it('heals and boosts every teammate with Life Dew and Howl', () => {
@@ -348,8 +357,8 @@ describe('Team Raid', () => {
 			assert.match(log(), /Team Meteor! 2 players got it right: the party deals 1\.5x damage/);
 			assert.match(log(), /Raider 2 got the answer wrong! A random move was used\./);
 			assert.doesNotMatch(log(), /Raid Boss's \S+ gets \+1/);
-			assert.match(log(), /Answer speed: Raider 1 2x, Raider 2 0x, Raider 3 0x damage to the boss this turn/);
-			assert.deepEqual([...round.speed], [['p1', 2], ['p2', 0], ['p3', 0]]);
+			assert.match(log(), /Answer speed: Raider 1 2x, Raider 2 0x, Raider 3 0.5x damage to the boss this turn/);
+			assert.deepEqual([...round.speed], [['p1', 2], ['p2', 0], ['p3', 0.5]]);
 			assert.equal(battle.turn, 2);
 			const review = battle.raid.logs.get('p1');
 			assert.equal(review.length, 2);
@@ -500,14 +509,14 @@ describe('Team Raid', () => {
 			assert.notEqual(battle.raid.round.assign.get('p1').label, first);
 		});
 
-		it('gives each player a whole question when part answers are missing', async () => {
+		it('gives the whole party the same question when part answers are missing', async () => {
 			create('Calculus');
 			await sleep(50);
 			for (const user of users) battle.choose(user, 'move 4');
 			const round = battle.raid.round;
 			assert.equal(round.kind, 'whole');
 			const qs = [...round.assign.values()];
-			assert.equal(new Set(qs.map(a => a.q.id)).size, 3, 'everyone gets their own question');
+			assert.equal(new Set(qs.map(a => a.q.id)).size, 1, 'everyone gets the same Team question');
 			assert(qs.every(a => a.label === ''));
 			for (const [i, user] of users.entries()) battle.answer(user, round.assign.get(`p${i + 1}`).q.ans);
 			await sleep(100);
@@ -658,6 +667,7 @@ describe('Team Raid', () => {
 			assert(round.done);
 			assert.equal(battle.turn, 2);
 			assert.equal(battle.raid.logs.get('p2')[0].outcome, 'blank');
+			assert.equal(round.speed.get('p2'), TeamRaid.TIMEOUT_MULT, 'running out still hits, at 0.5x');
 		});
 
 		it('shows who the round is waiting on', () => {

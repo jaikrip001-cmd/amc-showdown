@@ -109,10 +109,10 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 			this.hint(`In a raid, support moves like ${move.name} only work on teammates.`);
 			return null;
 		}
-		// too slow, wrong or no answer this turn (0x from answer speed): the attack does nothing to the boss
+		// a wrong answer this turn (0x from the quiz): the attack does nothing to the boss
 		if (target.side === boss && source.side !== boss && move.category !== 'Status' &&
 			(this as any).raidSpeedMods?.[source.side.id] === 0) {
-			this.add('-message', `${source.side.name}'s answer came too late or was wrong, so ${move.name} does no damage to the boss.`);
+			this.add('-message', `${source.side.name}'s answer was wrong, so ${move.name} does no damage to the boss.`);
 			return null;
 		}
 		// spread moves from the party skip their teammates
@@ -131,6 +131,8 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 				// only if it worked for the user (Mat Block after turn 1, Quick Guard twice in a row, etc. don't)
 				if (!source.side.sideConditions[move.sideCondition]) return;
 				for (const side of otherSides) side.addSideCondition(move.sideCondition, source, move);
+				// the client labels some teammates' sides as "opposing", which reads like the boss got it too
+				this.add('-message', `${move.name} covers the whole raid party. The Raid Boss is not affected.`);
 			} else if (move.onHitSide) {
 				for (const side of otherSides) move.onHitSide.call(this, side, source, move);
 			}

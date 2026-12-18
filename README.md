@@ -159,6 +159,16 @@ and diagrams survive. The short version:
 
 Newest first.
 
+### 1.3.10: Team Raid fixes from playtesting
+- **One question for the whole team**: when a Team question has no per-part answers, all three players now get the
+  same question instead of three different ones.
+- **Running out of time isn't 0x anymore**: right answers deal 2x (within 25s), 1x (within 50s) or 0.5x (after that),
+  and running out of time or skipping uses a random move at 0.5x. Only a wrong answer does no damage to the boss.
+- **Click-to-pick menus**: the raid's Division, Competition and Year menus apply the moment you click an option, with no
+  Set button and no "Submitted!" box. In a raid battle only the host sees them; teammates see what's set.
+- **Tailwind**: it only ever sped up the party, but the client showed some teammates' Tailwind as the "opposing"
+  side's. The battle now says plainly that it covers the whole party and not the boss.
+
 ### 1.3.9: Smoother Team Raid turns
 - **Your question shows up as soon as the turn starts**, so you can read it while you pick your move, and answer and
   pick in any order.

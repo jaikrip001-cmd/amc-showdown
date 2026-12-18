@@ -32,10 +32,12 @@ export type Label = PartLabel | '';
 export const METEOR_SECONDS = 15;
 /** the countdown for each part (or whole question) */
 export const PART_SECONDS = 75;
-/** damage multiplier by answer speed: [answered within this many seconds, multiplier]; slower or wrong: 0x */
+/** damage multiplier by answer speed: [answered within this many seconds, multiplier]; slower: 0.5x */
 export const SPEED_TIERS: [number, number][] = [[25, 2], [50, 1], [75, 0.5]];
+/** damage multiplier when the clock runs out (or you skip): your random move still hits, at half damage */
+export const TIMEOUT_MULT = 0.5;
 export function speedMult(elapsedSeconds: number) {
-	return SPEED_TIERS.find(([secs]) => elapsedSeconds <= secs)?.[1] ?? 0;
+	return SPEED_TIERS.find(([secs]) => elapsedSeconds <= secs)?.[1] ?? TIMEOUT_MULT;
 }
 /** damage multiplier by how many players got Team Meteor right */
 export const METEOR_MULT = [1, 1.25, 1.5, 3];
@@ -396,8 +398,9 @@ export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomi
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		answerForm(roomid, q.id, label) +
 		`<small>${label ? `Only part ${label} counts for you. ` : ``}` +
-		`Right within 25s: 2x damage to the boss, within 50s: 1x, within 75s: 0.5x. ` +
-		`Wrong, skip or timeout: random move that does no damage to the boss. You can also type <code>/answer 12</code>.</small></div>`;
+		`Right within 25s: 2x damage to the boss, within 50s: 1x, after that: 0.5x. ` +
+		`Skip or time runs out: random move at 0.5x. Wrong: random move that does no damage to the boss. ` +
+		`You can also type <code>/answer 12</code>.</small></div>`;
 }
 
 export function renderMeteor(q: TeamQuestion, roomid: string): string {
@@ -616,14 +619,26 @@ export class RaidController {
 			this.startRound();
 		}
 	}
-	/** The card with the raid's division, competition and year dropdowns (only the host can change them). */
+	/**
+	 * The card with the raid's question set. Only the host gets the menus (a teammate's click would just be refused);
+	 * everyone else sees what is set and who sets it. If the host left, the menus go to the whole room.
+	 */
 	showFilterCard(change = false) {
-		const who = this.host && this.battle.playerTable[this.host] ?
-			`only ${esc(this.hostName())}, the raid host, can change these` : `any player can change these`;
-		const html = `<div class="infobox"><b>&#128218; Raid questions</b> <small>(${filterName(this.division, this.test, this.year)}` +
-			` for everyone; ${who}; a change applies from the next round, or now if nobody has answered yet)</small>` +
-			`${renderFilterMenus(this.division, this.test, this.year, this.battle.roomid)}</div>`;
-		this.battle.room.add(`|${change ? 'uhtmlchange' : 'uhtml'}|raidfilter|${html}`).update();
+		const host = this.host && this.battle.playerTable[this.host];
+		const name = filterName(this.division, this.test, this.year);
+		const head = `<b>&#128218; Raid questions:</b> FAMAT ${esc(name)} Team`;
+		const when = `<small>A change applies from the next round, or right away if nobody has answered yet.</small>`;
+		const menus = renderFilterMenus(this.division, this.test, this.year, this.battle.roomid);
+		const verb = change ? 'uhtmlchange' : 'uhtml';
+		if (host) {
+			this.battle.room.add(`|${verb}|raidfilter|<div class="infobox">${head} <small>(set by ${esc(this.hostName())}, ` +
+				`the raid host)</small></div>`).update();
+			host.sendRoom(`|${verb}|raidfilterhost|<div class="infobox">${head} <small>(you're the host: pick below and ` +
+				`it's set for everyone)</small>${menus}${when}</div>`);
+		} else {
+			this.battle.room.add(`|${verb}|raidfilter|<div class="infobox">${head} <small>(any player can change it)</small>` +
+				`${menus}${when}</div>`).update();
+		}
 	}
 
 	party() {
@@ -670,8 +685,8 @@ export class RaidController {
 			if (kind === 'parts') {
 				assign.set(p.slot, { q, label: PART_LABELS[(i + num - 1) % PART_LABELS.length] });
 			} else {
-				const own = i ? pickTeamQuestion(this.division, this.asked, Math.random, true, this.test, this.year) : q;
-				assign.set(p.slot, { q: own, label: '' });
+				// a Team question is for the team: everyone answers the same one
+				assign.set(p.slot, { q, label: '' });
 			}
 		});
 		const now = Date.now();
@@ -749,7 +764,7 @@ export class RaidController {
 			if (round.held.has(p.slot)) continue;
 			const choice = QuizGate.randomMoveChoice(p.request.request) || 'default';
 			if (round.results.get(p.slot) !== 'correct') void this.battle.stream.write(`>quizresult ${p.slot} blank`);
-			if (!round.speed.has(p.slot)) round.speed.set(p.slot, 0);
+			if (!round.speed.has(p.slot)) round.speed.set(p.slot, TIMEOUT_MULT);
 			this.hold(p, choice);
 		}
 	}
@@ -817,7 +832,7 @@ export class RaidController {
 		const outcome: RaidLogEntry['outcome'] = !typed ? 'blank' : isCorrectAnswer(key, typed) ? 'correct' : 'wrong';
 		round.results.set(player.slot, outcome);
 		const elapsed = Math.min((Date.now() - pq.startAt) / 1000, PART_SECONDS);
-		round.speed.set(player.slot, outcome === 'correct' ? speedMult(elapsed) : 0);
+		round.speed.set(player.slot, outcome === 'correct' ? speedMult(elapsed) : outcome === 'blank' ? TIMEOUT_MULT : 0);
 		this.log(player).push({ q: pq.q, label: pq.label, picked: typed, outcome });
 		player.sendRoom(`|uhtmlchange|${id}|${renderPartResolved(pq.q, pq.label, typed, outcome, !pq.choice)}`);
 		if (!pq.choice) {
@@ -955,7 +970,7 @@ export class RaidController {
 		void this.battle.stream.write(`>quizresult ${player.slot} blank`);
 		if (!round || round.done) this.startRound();
 		if (!this.round) return false;
-		this.round.speed.set(player.slot, 0);
+		if (!this.round.speed.has(player.slot)) this.round.speed.set(player.slot, TIMEOUT_MULT);
 		this.hold(player, choice);
 		return true;
 	}
@@ -1072,7 +1087,8 @@ export function renderLobby(lobby: RaidLobby, closed = '') {
 	}
 	return `<div class="infobox"><b>&#9876;&#65039; Team Raid</b> <small>FAMAT ${div} Team questions</small><br />` +
 		`3 players vs. a raid boss. Players (${lobby.members.length}/3): <b>${names.join(', ')}</b><br />` +
-		`${renderFilterMenus(lobby.division, lobby.test, lobby.year)}<small>(only ${names[0] || lobby.host} can change these)</small><br />` +
+		`${renderFilterMenus(lobby.division, lobby.test, lobby.year)}<small>(only ${names[0] || lobby.host} can change these; ` +
+		`click a menu, then an option)</small><br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button> ` +
 		`<button class="button" name="send" value="/raid leave">Leave</button>` +
 		`<form data-submitsend="/raid invite {username}" style="margin-top:4px">` +
@@ -1080,13 +1096,23 @@ export function renderLobby(lobby: RaidLobby, closed = '') {
 		`<button class="button" type="submit">Invite</button></form></div>`;
 }
 
-function select(field: string, options: [string, string][], current: string) {
-	const opts = options.map(([v, t]) => `<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(t)}</option>`);
-	return `<select name="${field}">${opts.join('')}</select>`;
+/**
+ * One click-to-pick menu: a collapsed button showing the current pick; open it and click an option, and it is set at
+ * once (no Set button). The official client doesn't run scripts, so a <select> can't apply itself on change, and a
+ * submitted form turns into "Submitted!" until the card is redrawn: buttons inside <details> have neither problem.
+ */
+function picker(label: string, options: [string, string][], current: string, command: (value: string) => string) {
+	const now = options.find(([v]) => v === current)?.[1] || current;
+	const buttons = options.map(([v, t]) => v === current ?
+		`<button class="button disabled" style="margin:1px;font-weight:bold" disabled>${esc(t)}</button>` :
+		`<button class="button" style="margin:1px" name="send" value="${esc(command(v))}">${esc(t)}</button>`);
+	return `<details style="display:inline-block;vertical-align:top;margin:2px 6px 2px 0">` +
+		`<summary class="button" style="display:inline-block;cursor:pointer"><small>${label}:</small> <b>${esc(now)}</b> &#9662;</summary>` +
+		`<div style="max-height:160px;overflow-y:auto;max-width:420px;padding:3px 0">${buttons.join('')}</div></details>`;
 }
 /**
- * Dropdowns for the raid's division, competition and year in ONE form with one Set button, so whatever you picked in
- * all three goes in together (separate Go buttons dropped the other menus' picks). /raid set checks the combination.
+ * The raid's division, competition and year as click-to-pick menus: each click sends /raid set with the other two
+ * picks unchanged, and the card is redrawn with the new pick. /raid set checks the combination.
  */
 export function renderFilterMenus(division: string, test: string, year = 0, roomid = '') {
 	let divs: string[] = [];
@@ -1107,13 +1133,12 @@ export function renderFilterMenus(division: string, test: string, year = 0, room
 		...umbrella.map(t => [t, `All ${t}s`] as [string, string]), ...comps.map(t => [t, t] as [string, string])];
 	if (/^(Regional|Invitational)$/.test(test) && !umbrella.includes(test)) testOptions.push([test, `All ${test}s`]);
 	const yearOptions: [string, string][] = [['any', 'Any year'], ...yrs.map(y => [`${y}`, `${y}`] as [string, string])];
-	let cmd = '/raid set';
-	if (roomid) cmd = `/msgroom ${roomid},${cmd}`;
-	return `<form data-submitsend="${esc(cmd)} {raiddiv}|{raidtest}|{raidyear}" style="margin:4px 0">` +
-		`<small>Division:</small> ${select('raiddiv', divOptions, division || 'any')} ` +
-		`<small>Competition:</small> ${select('raidtest', testOptions, test || 'any')} ` +
-		`<small>Year:</small> ${select('raidyear', yearOptions, year ? `${year}` : 'any')} ` +
-		`<button class="button" type="submit">Set</button></form>`;
+	const d = division || 'any', t = test || 'any', y = year ? `${year}` : 'any';
+	const cmd = (args: string) => `${roomid ? `/msgroom ${roomid},` : ''}/raid set ${args}`;
+	return `<div style="margin:4px 0">` +
+		picker('Division', divOptions, d, v => cmd(`${v}|${t}|${y}`)) +
+		picker('Competition', testOptions, t, v => cmd(`${d}|${v}|${y}`)) +
+		picker('Year', yearOptions, y, v => cmd(`${d}|${t}|${v}`)) + `</div>`;
 }
 /**
  * Make a division/competition/year pick fit the Team data: a competition the division doesn't have, or a year that
