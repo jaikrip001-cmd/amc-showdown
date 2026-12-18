@@ -43,7 +43,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **FAMAT solutions**: in FAMAT mode the end-of-battle review shows the worked solution under every problem you missed,
   cropped from the FAMAT solution PDFs, and a **Solution** button for the rest.
 - **Team Raid (beta)**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
-  questions together, with **Team Meteor** damage boosts for part D (see [Team Raid](#team-raid)).
+  questions together, with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
@@ -69,7 +69,8 @@ Three players team up against one raid boss run by the server. Two formats, both
 - **One 75-second clock for the whole party**: the faster a right answer, the harder your move hits the boss: within
   25s 2x, within 50s 1x, after that 0.5x. Skip or run out of time: random move at 0.5x. Wrong: random move that does no
   damage to the boss. A live round bar shows who has answered and who has picked a move.
-- **Team Meteor**: if the question has a part D, all three get 15 seconds to answer it. 1 right gives the party 1.25x
+- **Team Meteor**: all three get 15 seconds to answer the question's final answer (the parts put together, like
+  "DC/AB"), or part D when the key only has the parts. 1 right gives the party 1.25x
   damage that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed bonus. No part D, no Team Meteor.
 - **Answers are free response**: `11`, `-3/4`, `2sqrt3`, `2√3`, `3pi` and equivalent forms like `0.75` all work.
 - **Recap**: when the raid ends you get every question, the answers, and the worked solution under each one you missed.
@@ -177,6 +178,12 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.3.13: Team Meteor asks for the final answer
+- On a multi-part question that combines its parts at the end ("Find DC/AB"), **Team Meteor now asks everyone for that
+  final answer** instead of part D, so putting the parts together is the team step. Questions whose key only has the
+  parts still use part D.
+- Questions with a final answer but no part D now get a Team Meteor too.
 
 ### 1.3.12: Easy raid invites
 - **`/raid with name, name`**: one command opens the raid and invites both friends. Each gets a PM with **Join** and

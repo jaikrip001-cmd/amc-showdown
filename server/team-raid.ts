@@ -10,8 +10,9 @@ import type { RoomBattle, RoomBattlePlayer } from './room-battle';
  *  - Each player who picks a move first answers their own part of a FAMAT Team question (A, B or C,
  *    rotating each round). Every part gets a 75-second countdown, and how fast a right answer comes in
  *    sets that player's damage against the boss for the turn: within 25s 2x, within 50s 1x, within 75s 0.5x.
- *    Wrong, skip or timeout: random legal move that deals no damage to the boss (0x).
- *  - If the question has a part D, all three players then get 15 seconds to answer it ("Team Meteor").
+ *    Wrong: random legal move that deals no damage to the boss (0x). Skip or timeout: random move at 0.5x.
+ *  - Then all three get 15 seconds for "Team Meteor": the question's final answer (what it combines the parts into)
+ *    when the key has it, else part D.
  *    How many got it right sets the party's damage against the boss for that turn:
  *    0: 1x, 1: 1.25x, 2: 1.5x, 3: 3x, on top of each player's speed multiplier.
  *    Questions without a D skip Team Meteor.
@@ -411,11 +412,26 @@ export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomi
 		`You can also type <code>/answer 12</code>.</small></div>`;
 }
 
+/**
+ * What Team Meteor asks on a multi-part question: the question's final answer (what it combines the parts into,
+ * like "DC/AB") when the key has it, else part D. null: no Team Meteor.
+ */
+export function meteorLabel(q: TeamQuestion): Label | null {
+	if (q.ans?.trim()) return '';
+	if (q.parts?.D?.trim()) return 'D';
+	return null;
+}
+function meteorWhat(label: Label) {
+	return label ? `part ${label}` : `the final answer`;
+}
+
 export function renderMeteor(q: TeamQuestion, roomid: string): string {
-	return `<div class="infobox"><b>&#9732;&#65039; Team Meteor! Everyone answers part D (${METEOR_SECONDS}s)</b> ` +
+	const label = meteorLabel(q) ?? 'D';
+	const hint = label ? `` : `<small>Put the parts together: the answer the question asks for at the end.</small><br />`;
+	return `<div class="infobox"><b>&#9732;&#65039; Team Meteor! Everyone answers ${meteorWhat(label)} (${METEOR_SECONDS}s)</b> ` +
 		`<small>${title(q)}</small>` +
-		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		answerForm(roomid, q.id, 'D') +
+		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` + hint +
+		answerForm(roomid, q.id, label) +
 		`<small>1 right: 1.25x damage to the boss this turn &middot; 2 right: 1.5x &middot; all 3 right: 3x.</small></div>`;
 }
 
@@ -443,11 +459,13 @@ export function renderPartResolved(
 }
 
 export function renderMeteorResolved(q: TeamQuestion, typed: string | undefined, right: boolean) {
-	const key = esc((q.parts?.D || '?').split('|')[0]);
+	const label = meteorLabel(q) ?? 'D';
+	const key = esc((answerKey(q, label) || '?').split('|')[0]);
 	let verdict = `&#10060; You said ${esc(typed || '(skip)')}. `;
 	if (typed === undefined) verdict = `&#8987; <b>Time's up.</b> `;
 	if (right) verdict = `&#9989; <b>Correct!</b> `;
-	return `<div class="infobox">&#9732;&#65039; <small>${title(q)} part D</small> &mdash; ${verdict}Part D was <b>${key}</b>.</div>`;
+	const what = label ? `Part ${label}` : `The final answer`;
+	return `<div class="infobox">&#9732;&#65039; <small>${title(q)} ${meteorWhat(label)}</small> &mdash; ${verdict}${what} was <b>${key}</b>.</div>`;
 }
 
 /**
@@ -873,7 +891,7 @@ export class RaidController {
 		const round = this.round;
 		if (!round || round.done || round.meteor) return;
 		if (round.open.size || this.participants().length) return;
-		const hasD = round.kind === 'parts' && !!round.q.parts?.D?.trim();
+		const hasD = round.kind === 'parts' && meteorLabel(round.q) !== null;
 		if (hasD && !(Config as any).raidnometeor) {
 			this.startMeteor(round);
 		} else {
@@ -897,7 +915,8 @@ export class RaidController {
 		};
 		round.meteor = meteor;
 		const id = `raidm${round.num}`;
-		this.battle.room.add(`|-message|Team Meteor! The party has ${seconds} seconds to answer part D.`).update();
+		this.battle.room.add(`|-message|Team Meteor! The party has ${seconds} seconds to answer ` +
+			`${meteorWhat(meteorLabel(round.q) ?? 'D')}.`).update();
 		for (const p of this.party()) {
 			p.sendRoom(`|uhtml|${id}|${html}`);
 			p.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(seconds, seconds)}`);
@@ -935,12 +954,13 @@ export class RaidController {
 			if (meteor.timeout) clearTimeout(meteor.timeout);
 			this.stopTicker(meteor);
 			const id = `raidm${round.num}`;
-			const key = round.q.parts?.D || '';
+			const label = meteorLabel(round.q) ?? 'D';
+			const key = answerKey(round.q, label);
 			for (const p of this.party()) {
 				const typed = meteor.answers.get(p.slot);
 				const ok = !!typed && isCorrectAnswer(key, typed);
 				if (ok) right++;
-				this.log(p).push({ q: round.q, label: 'D', picked: typed || '', outcome: ok ? 'correct' : typed ? 'wrong' : 'blank' });
+				this.log(p).push({ q: round.q, label, picked: typed || '', outcome: ok ? 'correct' : typed ? 'wrong' : 'blank' });
 				p.sendRoom(`|uhtmlchange|${id}t|<div></div>`);
 				p.sendRoom(`|uhtmlchange|${id}|${renderMeteorResolved(round.q, typed, ok)}`);
 			}
@@ -1001,11 +1021,12 @@ export class RaidController {
 		}
 		const pq = round.open.get(player.slot);
 		if (pq && (!tag || tag === `${pq.q.id}:${pq.label || 'Q'}`)) return this.resolvePart(player, text);
-		if (tag && !(round.meteor && tag === `${round.q.id}:D`)) {
+		const meteorTag = `${round.q.id}:${meteorLabel(round.q) || 'Q'}`;
+		if (tag && !(round.meteor && tag === meteorTag)) {
 			player.sendRoom(`|error|That question is already over. Answer the current one!`);
 			return;
 		}
-		if (round.meteor && (!tag || tag.endsWith(':D'))) return this.answerMeteor(player, text);
+		if (round.meteor && (!tag || tag === meteorTag)) return this.answerMeteor(player, text);
 		player.sendRoom(`|error|You don't have a raid question right now${round.assign.size ? ` (waiting for your teammates)` : ``}.`);
 	}
 

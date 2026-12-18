@@ -279,6 +279,8 @@ describe('Team Raid', () => {
 				{ id: 'famat-test-3', division: 'Algebra I', exam: 'Test Regional Algebra I Team', round: 'February Regional', year: 2016, num: 1, of: 15, parts },
 				{ id: 'famat-test-2', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', round: 'State', year: 2015, num: 2, of: 15, parts },
 				{ id: 'famat-test-nod', division: 'Geometry', exam: 'Test Geometry Team', num: 3, of: 15, parts: { A: '1', B: '2', C: '3' } },
+				// parts plus a final answer that combines them ("Find DC/AB"): Team Meteor asks for the final answer
+				{ id: 'famat-test-fin', division: 'Theta', exam: 'Test Theta Team', num: 8, of: 15, ans: '3/2', parts: { A: '1', B: '2', C: '3', D: '1' } },
 				// no part answers: used whole
 				{ id: 'famat-test-w1', division: 'Calculus', exam: 'Test Calculus Team', num: 5, of: 15, ans: '7' },
 				{ id: 'famat-test-w2', division: 'Calculus', exam: 'Test Calculus Team', num: 6, of: 15, ans: '8' },
@@ -314,7 +316,7 @@ describe('Team Raid', () => {
 		}
 
 		it('only lists questions with answers', () => {
-			assert.deepEqual(TeamRaid.divisions(), ['Algebra I', 'Calculus', 'Geometry']);
+			assert.deepEqual(TeamRaid.divisions(), ['Algebra I', 'Calculus', 'Geometry', 'Theta']);
 			assert.equal(TeamRaid.questionCount('Algebra I'), 3);
 			assert.equal(TeamRaid.parseDivision('alg 1'), 'Algebra I');
 		});
@@ -483,6 +485,24 @@ describe('Team Raid', () => {
 				TeamRaid.setDivision(users[0].id, '');
 				lobbyRoom.destroy();
 			}
+		});
+
+		it('asks for the final combined answer in Team Meteor when the key has it', async () => {
+			create('Theta');
+			await sleep(50);
+			const round = battle.raid.round;
+			assert.equal(TeamRaid.meteorLabel(round.q), '');
+			for (const user of users) battle.choose(user, 'move 4');
+			for (const [i, user] of users.entries()) battle.answer(user, String({ A: 1, B: 2, C: 3 }[round.assign.get(`p${i + 1}`).label]));
+			assert(round.meteor, 'Team Meteor starts');
+			assert.match(log(), /seconds to answer the final answer/);
+			battle.answer(users[0], '1.5');
+			battle.answer(users[1], '1'); // part D, not the final answer
+			battle.answer(users[2], '3/2');
+			await sleep(100);
+			assert(round.done);
+			assert.match(log(), /2 players got it right/);
+			assert.equal(battle.raid.logs.get('p2').at(-1).label, '');
 		});
 
 		it('skips Team Meteor for questions without a part D', async () => {
