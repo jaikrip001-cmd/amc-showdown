@@ -15,7 +15,7 @@ can't pick again and get a fresh problem. After a right answer, Cancel works as 
 
 ## Commands
 - `/amchome` (or `/amc`) shows your AMC Showdown card: a 1v1 Battle / Team Raid toggle, the level, FAMAT division and
-  test (or raid division and competition) as buttons, and Rules and Commands views. Clicks redraw the same card instead
+  test (or raid division, competition and year) as click-to-pick menus, and Rules and Commands views. Clicks redraw the same card instead
   of posting chat lines, and a status bar shows what's in effect. Everyone who joins the lobby gets it automatically.
   The FAMAT division and test, and the raid question set (division, competition, year), are click-to-pick menus: open one,
   click a choice, and it applies at once (no Go/Apply button). In Team Raid mode the set is the host's choice for the whole party: hosting a lobby, it applies to the lobby
@@ -38,14 +38,16 @@ never on the boss. Moves for your side or your allies (Reflect, Light Screen, Ta
 etc.) cover the whole party. The party wins by knocking the boss out.
 
 Each turn is a round built from one FAMAT Team question:
-- Each player who picks a move answers their own lettered part (A, B or C; the letters rotate every round) by typing
-  the answer, with a 75-second countdown. A right answer's speed sets that player's damage against the boss that turn:
-  within 25s 2x, within 50s 1x, within 75s 0.5x. Wrong, skip or timeout: random move that does no damage to the
-  boss (0x). The boss never gets boosts from wrong answers.
+- Each player answers their own lettered part (A, B or C; the letters rotate every round) by typing the answer. The
+  parts show up when the turn starts, so players read them while picking a move and can answer and pick in any order.
+  The whole party shares one 75-second clock from the start of the turn, and a round bar shows who has answered and
+  picked. A right answer's speed sets that player's damage against the boss that turn: within 25s 2x, within 50s 1x,
+  after that 0.5x. Skip or timeout: random move at 0.5x (players with no move when the clock runs out get a random
+  one). Wrong: random move that does no damage to the boss (0x). The boss never gets boosts from wrong answers.
 - If the question has a part D, all three players then get 15 seconds for **Team Meteor**: 1 right gives the party
   1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed multiplier.
   No part D: no Team Meteor.
-- Questions with no per-part answers are used whole: each player gets their own Team question, graded on its final answer.
+- Questions with no per-part answers are used whole: all three players get the same Team question, graded on its final answer.
 - Answers are free response: `11`, `-3/4`, `2sqrt3`, `2√3`, `3pi` and equivalent forms (like `0.75` for `3/4`) are accepted.
 
 Starting one:
@@ -60,9 +62,12 @@ Starting one:
   `regional`/`invitational` for all of them, or `any`); `/raid tests` lists the ones with Team questions in your division.
 - `/raid year 2015` picks the year (or `any`); `/raid years` lists them. Division + competition + year is one exact
   test, e.g. Algebra I, January Regional, 2015, so the whole party works the same paper.
-- All three are dropdowns on the lobby card and on a card in the raid battle. The host sets the question set for
-  everyone: the lobby host, the challenger, or in Find a battle the first player matched. Teammates can't change it
-  (if the host leaves the battle, anyone can). A change applies from the next round.
+- All three are click-to-pick menus (a click applies it, no Set button) on the `/amchome` card, the lobby card and a
+  card in the raid battle; `/raid set division|competition|year` is what they send. The host sets the question set
+  for everyone: the lobby host, the challenger, or in Find a battle the first player matched. In the battle only the
+  host gets the menus; teammates see what's set (if the host leaves the battle, anyone can change it). A change before
+  anyone has answered re-deals the current question; otherwise it applies from the next round. A pick with no Team
+  questions stays set, and rounds fall back to the same competition, then the division.
 
 The raid recap at the end shows the worked solution under each Team question you missed (where the test has one) and
 a **Solution** button for the rest (`/quizsolution`).

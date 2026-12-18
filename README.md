@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.3.0--beta (Team Famat)** (see [Updates](#updates))
+**Current version: 1.3.11** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
@@ -30,7 +30,11 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 ## Features
 - **Real contest problems**: about 3,100 from AMC 8 (1985-2026), AMC 10 (2000-2025, with gaps) and AMC 12 (2008-2025),
   shown as images so the math and diagrams look exactly as published.
-- **Click to answer**: each problem card has A-E buttons, a Skip button and a difficulty dropdown (typing `/answer C` still works). Once answered, the card collapses into a one-line result.
+- **Your AMC Showdown card**: `/amchome` (or `/amc`) opens one card with a 1v1 Battle / Team Raid toggle, every
+  setting as a click-to-pick menu, and Rules and Commands views. Clicks redraw the same card instead of posting chat
+  lines, and everyone who joins the lobby gets it automatically.
+- **Click to answer**: each problem card has A-E buttons, a Skip button and a click-to-pick difficulty menu (typing
+  `/answer C` still works). Once answered, the card collapses into a one-line result.
 - **Scaled timer with a live countdown**: more time for later, harder problems, and a bar that goes green, yellow, then red.
 - **Fullscreen questions**: a **Fullscreen** button on each card opens a wide tab with a much bigger problem and large answer buttons.
 - **Pick your difficulty**: `/quizlevel 8|10|12|mix`, per player, so a friend on AMC 8 can battle you on AMC 12.
@@ -58,10 +62,13 @@ Three players team up against one raid boss run by the server. Two formats, both
   KOs, uses Protect when it's low, sets up and heals when it makes sense).
   Status conditions and percentage moves (Super Fang, Ruination, Endeavor, Pain Split, ...) don't work on it.
 - **Your moves**: attacks always go to the boss, support moves (Helping Hand, Heal Pulse, Coaching, ...) only work on
-  teammates, and side moves (Reflect, Tailwind, Life Dew, Heal Bell, ...) cover the whole party.
+  teammates, and side moves (Reflect, Tailwind, Life Dew, Heal Bell, ...) cover the whole party and never the boss.
 - **Each turn is one FAMAT Team question**: every player answers their own part (A, B or C, rotating each round) by
-  typing it, with a 75-second countdown. The faster a right answer, the harder your move hits the boss: within 25s 2x,
-  within 50s 1x, within 75s 0.5x. Wrong, skip or timeout: random move that does no damage to the boss.
+  typing it. Your part shows up as soon as the turn starts, so you can read it while you pick your move, and answer
+  and pick in any order. A question with no per-part answers is played whole, and all three get the same one.
+- **One 75-second clock for the whole party**: the faster a right answer, the harder your move hits the boss: within
+  25s 2x, within 50s 1x, after that 0.5x. Skip or run out of time: random move at 0.5x. Wrong: random move that does no
+  damage to the boss. A live round bar shows who has answered and who has picked a move.
 - **Team Meteor**: if the question has a part D, all three get 15 seconds to answer it. 1 right gives the party 1.25x
   damage that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed bonus. No part D, no Team Meteor.
 - **Answers are free response**: `11`, `-3/4`, `2sqrt3`, `2√3`, `3pi` and equivalent forms like `0.75` all work.
@@ -75,9 +82,20 @@ Starting one:
 | With friends           | Challenge one in a raid format, then `/raid invite name` (or the **Add Player** box) for the third |
 | Lobby                  | `/raid new [division]` in a chat room; others click **Join**, or you `/raid invite name` them   |
 
-Pick the questions with `/raid division Algebra II` (`/raid divisions` lists them) and `/raid test feb reg` (any
-Regional, Invitational, State, National, or `any`; `/raid tests` lists them). Both are also dropdowns on the lobby card
-and on a card in the raid battle, where any player can change them for the next round.
+**The question set is the host's pick for the whole party** (the lobby host, the challenger, or in Find a battle the
+first player matched), so everyone works the same test. Division + competition + year is one exact paper, for example
+Algebra I, January Regional, 2015:
+
+- `/raid division Algebra II` (`/raid divisions` lists them)
+- `/raid test feb reg` (any Regional, Invitational, State, National, `regional`, `invitational` or `any`;
+  `/raid tests` lists them)
+- `/raid year 2015` (or `any`; `/raid years` lists them)
+
+All three are also click-to-pick menus on the `/amchome` card, the lobby card and the card in the raid battle: open
+one, click a choice, and it's set. In a raid battle only the host gets the menus and teammates see what's set (if the
+host leaves, anyone can change it). A change before anyone has answered swaps the current question; otherwise it
+applies from the next round. If a pick has no Team questions, it stays set and rounds fall back to the same
+competition, then to the whole division.
 
 ## Timer
 
@@ -159,6 +177,13 @@ and diagrams survive. The short version:
 
 Newest first.
 
+### 1.3.11: Click-to-pick menus everywhere
+- **No more Go and Apply buttons**: the FAMAT Division and Test menus and the Team Raid Division, Competition and Year
+  menus on the `/amchome` card, and the level, division and test menus on the battle setup card and every problem
+  card, now work like the raid menus from 1.3.10. Open one, click a choice, and it applies at once; the card redraws
+  showing your pick.
+- No more "Submitted!" box replacing a card after you pick something.
+
 ### 1.3.10: Team Raid fixes from playtesting
 - **One question for the whole team**: when a Team question has no per-part answers, all three players now get the
   same question instead of three different ones.
@@ -179,6 +204,23 @@ Newest first.
   picked a move.
 - Changing the question set before anyone has answered now swaps the current question too, not just the next one.
 
+### 1.3.8: Cards keep what you picked
+- **Menus don't vanish anymore**: the client replaces a submitted form with "Submitted!", which wiped out the
+  `/amchome` and raid cards' menus. The cards now always redraw after a pick, errors included (shown in red on the card).
+- **Your pick sticks**: the menus set exactly what you chose and always show it, even a competition or year your
+  division has no Team questions for. The reply says what rounds will fall back to instead, and Start Raid keeps the
+  set. The FAMAT Division and Test menus in a battle keep the picked test too.
+- **`/amchome` from anywhere**: typed in a PM or the console, it opens the card in the lobby (joining it if needed)
+  instead of giving an error.
+- The card starts with one small title line; the big header and tagline moved to the room intro.
+
+### 1.3.7: The raid competition picker works
+- The Division, Competition and Year menus each had their own Go button, so a competition you picked was dropped
+  unless you pressed the Go right next to it. They became one form with one **Set** button (`/raid set`), replaced by
+  click-to-pick menus in 1.3.10.
+- The Year menu lists every year in the division, and when a pick doesn't fit the Team data the reply says which years
+  do have it.
+
 ### 1.3.6: Almost twice the Team Raid questions
 - **2,045 FAMAT Team questions** (up from 1,104): the answer-key reader now finds final answers written on a question's
   line of a worked solution ("2. 76--- ..."), answers with roots and pi (`5√2`, `3025π`), answers given two ways
@@ -186,6 +228,15 @@ Newest first.
 - When two key documents for a test disagree on an answer, the question is still left out rather than risk a wrong key.
 - A crop that held a second copy of its question is now cut at the copy instead of being dropped.
 - Get the new `famat-team-data.zip`.
+
+### 1.3.5: Menus on the welcome card
+- The FAMAT Division and Test on the `/amchome` card became menus instead of two rows of buttons.
+- The Team Raid view got a **Question set for the whole party** section with Division, Competition and Year. Hosting a
+  lobby, it applies to the lobby at once; in someone else's lobby the card shows the host's set and a Leave button.
+
+### 1.3.4: Random Team Raid teams from Doubles Ubers
+- Random party teams in **[Gen 9] AMC Random Team Raid** now come from the Gen 9 Random Doubles sets, limited to
+  Doubles Ubers legal Pokémon, with no repeated species and at most one Restricted Legendary per team.
 
 ### 1.3.3: Speed decides raid damage
 - **75-second countdown** for every Team Raid question, in every division, instead of a time that depended on the
@@ -195,6 +246,18 @@ Newest first.
   stacks on top. The battle log shows each player's multiplier every turn.
 - **No more snowballing boss**: wrong answers no longer give the boss +1. It still starts with +1 in every stat.
 - `raidseconds` and `raidtimescale` are gone from the config.
+
+### 1.3.2: The host picks one question set for everyone
+- The raid host (the lobby host, the challenger, or the first player matched in Find a battle) sets the division,
+  competition and year for the whole party, so everyone works the same test. Teammates can't change it mid-raid; if
+  the host leaves the battle, anyone can.
+- New `/raid year` and `/raid years`, and a Year menu next to Division and Competition.
+
+### 1.3.1: A new welcome card
+- **`/amchome`** (or `/amc`): one card, sent to everyone who joins the lobby, with a 1v1 Battle / Team Raid toggle, the
+  level and FAMAT pickers (only shown in FAMAT), clickable raid commands (Start Raid, Invite, Join, Leave), and Rules
+  and Commands views with a Back button. Clicks redraw the same card instead of posting chat lines, and a status bar
+  shows what's in effect.
 
 ### 1.3.0--beta (Team Famat): Team Raid
 - **Team FAMAT is out in beta**: Team Raid, 3 players against a raid boss that attacks back, played with FAMAT Team
@@ -339,11 +402,12 @@ A few other things you might notice:
 | `server/quiz-gate.ts` | New: problem bank, levels, picking, answer parsing, random-legal-move builder, rendering, scaled timer, countdown and fullscreen page rendering |
 | `server/room-battle.ts` | The gate in `choose()`, `/answer`, per-player history, timeout, countdown ticker, review, turn-timer hook |
 | `server/chat-plugins/amc-quiz.ts` | New: the Fullscreen problem tab (`/join view-amcquiz`) |
+| `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (mode toggle, click-to-pick menus, Rules and Commands views) |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe) |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest` |
 | `tools/famat-importer/` | New: crops FAMAT Individual and Team tests (text PDFs, and scans through Tesseract OCR), their worked solutions, and reads their keys |
 | `server/team-raid.ts` | New: Team Raid rounds, Team Meteor, the boss, the division and competition filters, the recap |
-| `server/chat-plugins/team-raid.ts` | New: `/raid new`, `/raid invite`, `/raid division`, `/raid test` and the lobby |
+| `server/chat-plugins/team-raid.ts` | New: `/raid new`, `/raid invite`, `/raid division`, `/raid test`, `/raid year`, `/raid set` and the lobby |
 | `sim/raid-boss-ai.ts` | New: how the raid boss picks its moves |
 | `config/formats.ts` | The two Team Raid formats and their rules |
 
