@@ -752,6 +752,27 @@ describe('Team Raid', () => {
 			assert.equal(round.speed.get('p2'), TeamRaid.TIMEOUT_MULT, 'running out still hits, at 0.5x');
 		});
 
+		it('has a Fullscreen tab with your part, then Team Meteor, then a waiting page', async () => {
+			create('Algebra I');
+			await sleep(50);
+			const round = battle.raid.round;
+			assert.match(TeamRaid.renderPart(round.q, 'A', 75, room.roomid), /view-amcraid/);
+			const page = () => battle.raid.fullPage(battle.p1);
+			const label = round.assign.get('p1').label;
+			assert.match(page(), new RegExp(`You answer part ${label}`));
+			assert.match(page(), /name="raidanswer"/);
+			const key = { A: '11', B: '1/30', C: '55' };
+			for (const [i, user] of users.entries()) {
+				battle.choose(user, 'move 4');
+				if (i === 0) assert.match(page(), /Waiting for your teammates|picking a move|Raid round/);
+				battle.answer(user, key[round.assign.get(`p${i + 1}`).label]);
+			}
+			assert(round.meteor);
+			assert.match(page(), /Team Meteor! Everyone answers part D/);
+			battle.answer(users[0], '11/5');
+			assert.match(page(), /Team Meteor answer locked in/);
+		});
+
 		it('shows who the round is waiting on', () => {
 			const html = TeamRaid.renderStatus(3, [
 				{ name: 'Ann', label: 'A', outcome: 'correct', picked: true },

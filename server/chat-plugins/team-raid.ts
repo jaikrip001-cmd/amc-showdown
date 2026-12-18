@@ -404,3 +404,17 @@ export const commands: Chat.ChatCommands = {
 		`If the question has a part D, everyone gets 15 seconds for Team Meteor (1/2/3 right: 1.25x/1.5x/3x damage that turn).`,
 	],
 };
+
+export const pages: Chat.PageTable = {
+	/** /join view-amcraid: the Fullscreen tab for your Team Raid question (see RaidController.fullPage). */
+	amcraid(args, user) {
+		this.title = 'Team Raid Question';
+		for (const roomid of user.inRooms) {
+			const battle = Rooms.get(roomid)?.battle;
+			const player = battle?.playerTable[user.id];
+			if (!battle?.raid || !player || player.isRaidBoss || battle.ended) continue;
+			return battle.raid.fullPage(player);
+		}
+		return TeamRaid.renderFullPageWaiting(null, '', `You're not in a Team Raid right now.`);
+	},
+};

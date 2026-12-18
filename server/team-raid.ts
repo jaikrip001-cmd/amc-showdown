@@ -386,6 +386,8 @@ export function renderSolution(q: TeamQuestion): string {
 	return `<div class="infobox"><b>&#128214; ${title(q)}</b> &mdash; answers: ${allAnswers(q)}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>${solHtml}</div>`;
 }
+const FULLSCREEN = `<button class="button" name="joinRoom" value="view-amcraid">&#128421; Fullscreen</button> `;
+
 function answerForm(roomid: string, qid: string, label: Label) {
 	const tag = `${qid}:${label || 'Q'}`;
 	return `<form data-submitsend="/msgroom ${roomid},/answer {raidanswer} ${tag}" style="margin:4px 0">` +
@@ -405,7 +407,7 @@ export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomi
 		`<small>(answer and pick your move in any order)</small> ` +
 		`<small>${title(q)} &middot; ${esc(q.division)} Team &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		answerForm(roomid, q.id, label) +
+		answerForm(roomid, q.id, label) + FULLSCREEN +
 		`<small>${label ? `Only part ${label} counts for you. ` : ``}` +
 		`Right within 25s: 2x damage to the boss, within 50s: 1x, after that: 0.5x. ` +
 		`Skip or time runs out: random move at 0.5x. Wrong: random move that does no damage to the boss. ` +
@@ -431,7 +433,7 @@ export function renderMeteor(q: TeamQuestion, roomid: string): string {
 	return `<div class="infobox"><b>&#9732;&#65039; Team Meteor! Everyone answers ${meteorWhat(label)} (${METEOR_SECONDS}s)</b> ` +
 		`<small>${title(q)}</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` + hint +
-		answerForm(roomid, q.id, label) +
+		answerForm(roomid, q.id, label) + FULLSCREEN +
 		`<small>1 right: 1.25x damage to the boss this turn &middot; 2 right: 1.5x &middot; all 3 right: 3x.</small></div>`;
 }
 
@@ -456,6 +458,37 @@ export function renderPartResolved(
 		return `<div class="infobox">${head}&#9197;&#65039; <b>No answer.</b> ${was} A random move was used.</div>`;
 	}
 	return `<div class="infobox">${head}&#8987; <b>Expired.</b> ${was}</div>`;
+}
+
+/**
+ * The Fullscreen tab (/join view-amcraid): your open part, or Team Meteor, big, with a big answer box. The raid
+ * redraws it when the round changes and every few seconds for the clock.
+ */
+export function renderFullPage(
+	q: TeamQuestion, label: Label, meteor: boolean, left: number, total: number, roomid: string, status = ''
+): string {
+	const tag = `${q.id}:${label || 'Q'}`;
+	const what = meteor ? `Team Meteor! Everyone answers ${meteorWhat(label)}` : `You answer ${partName(label)}`;
+	return `<div class="pad" style="max-width:1100px;margin:0 auto">` +
+		`<h2 style="margin:0 0 6px">${meteor ? '&#9732;&#65039;' : '&#9876;&#65039;'} ${what}</h2>` +
+		`<small>${title(q)} &middot; ${esc(q.division)} Team</small>` +
+		`${QuizGate.renderTimer(left, total, 1000)}` +
+		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` +
+		`<form data-submitsend="/msgroom ${roomid},/answer {raidanswer} ${tag}" style="margin:8px 0">` +
+		`<input name="raidanswer" class="textbox" placeholder="${label ? `Answer to part ${label}` : `Your answer`}" ` +
+		`style="font-size:20px;padding:8px;width:280px" autocomplete="off" /> ` +
+		`<button class="button" type="submit" style="font-size:18px;padding:8px 22px"><b>Submit</b></button> ` +
+		`<button class="button" name="send" value="/msgroom ${roomid},/answer skip ${tag}" style="font-size:16px;padding:8px 16px">Skip</button></form>` +
+		status +
+		`<div style="margin:12px 0"><button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button> ` +
+		`<small>Pick your move in the battle. The clock here refreshes every few seconds; the live bar is in the battle chat.</small></div></div>`;
+}
+export function renderFullPageWaiting(
+	roomid: string | null, status = '', note = 'No raid question for you right now.'
+) {
+	return `<div class="pad" style="max-width:900px;margin:0 auto"><h2>&#9876;&#65039; ${esc(note)}</h2>` + status +
+		`<p>Your next part shows up here as soon as the next round starts.</p>` +
+		(roomid ? `<button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button>` : ``) + `</div>`;
 }
 
 export function renderMeteorResolved(q: TeamQuestion, typed: string | undefined, right: boolean) {
@@ -729,6 +762,7 @@ export class RaidController {
 			for (const slot of round.open.keys()) {
 				this.battle[slot as 'p1']?.sendRoom(`|uhtmlchange|raidq${round.num}t|${QuizGate.renderTimer(left, PART_SECONDS)}`);
 			}
+			if (left % 3 === 0) this.refreshFullPage();
 		}, 1000);
 		this.showStatus(round);
 		return round;
@@ -761,6 +795,32 @@ export class RaidController {
 		player.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(PART_SECONDS, PART_SECONDS)}`);
 	}
 
+	/** What this player's Fullscreen tab shows right now. */
+	fullPage(player: RoomBattlePlayer): string {
+		const roomid = this.battle.roomid;
+		const round = this.round;
+		const status = round ? renderStatus(round.num, this.statusRows(round), round.done) : '';
+		if (!round || round.done) return renderFullPageWaiting(roomid, status);
+		const meteor = round.meteor;
+		if (meteor) {
+			if (meteor.answers.has(player.slot)) return renderFullPageWaiting(roomid, status, 'Team Meteor answer locked in.');
+			const left = Math.max(0, Math.ceil((meteor.endAt - Date.now()) / 1000));
+			return renderFullPage(round.q, meteorLabel(round.q) ?? 'D', true, left, METEOR_SECONDS, roomid, status);
+		}
+		const pq = round.open.get(player.slot);
+		if (!pq) {
+			const done = round.results.get(player.slot);
+			return renderFullPageWaiting(roomid, status, done ? 'Answer in! Waiting for your teammates.' : undefined);
+		}
+		const left = Math.max(0, Math.ceil((round.endAt - Date.now()) / 1000));
+		return renderFullPage(pq.q, pq.label, false, left, PART_SECONDS, roomid, status);
+	}
+	refreshFullPage() {
+		try {
+			Chat.refreshPageFor('amcraid', this.battle.room);
+		} catch {}
+	}
+
 	statusRows(round: Round): RaidStatusRow[] {
 		return this.party().map(p => {
 			const assigned = round.assign.get(p.slot);
@@ -776,6 +836,8 @@ export class RaidController {
 	showStatus(round: Round, change = false) {
 		const html = renderStatus(round.num, this.statusRows(round), round.done);
 		for (const p of this.party()) p.sendRoom(`|${change ? 'uhtmlchange' : 'uhtml'}|raidstat${round.num}|${html}`);
+		// every change of the round (an answer, a pick, the end) also redraws the Fullscreen tabs
+		this.refreshFullPage();
 	}
 
 	/** The round's clock ran out: unanswered parts are skipped, and anyone without a move gets a random one. */
@@ -921,10 +983,12 @@ export class RaidController {
 			p.sendRoom(`|uhtml|${id}|${html}`);
 			p.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(seconds, seconds)}`);
 		}
+		this.refreshFullPage();
 		meteor.ticker = setInterval(() => {
 			if (round.meteor !== meteor || round.done || this.battle.ended) return this.stopTicker(meteor);
 			const left = Math.max(0, Math.ceil((meteor.endAt - Date.now()) / 1000));
 			for (const p of this.party()) p.sendRoom(`|uhtmlchange|${id}t|${QuizGate.renderTimer(left, seconds)}`);
+			if (left % 3 === 0) this.refreshFullPage();
 		}, 1000);
 	}
 
@@ -938,6 +1002,7 @@ export class RaidController {
 		meteor.answers.set(player.slot, typed);
 		const id = `raidm${round.num}`;
 		player.sendRoom(`|uhtmlchange|${id}|<div class="infobox">&#9732;&#65039; Answer locked in: <b>${typed ? typed.replace(/</g, '&lt;') : '(skip)'}</b>. Waiting for your teammates...</div>`);
+		this.refreshFullPage();
 		if (this.party().every(p => meteor.answers.has(p.slot))) this.finishRound(round, meteor);
 	}
 

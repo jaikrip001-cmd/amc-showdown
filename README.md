@@ -179,6 +179,12 @@ and diagrams survive. The short version:
 
 Newest first.
 
+### 1.3.14: Fullscreen for Team questions
+- Raid questions and Team Meteor now have a **Fullscreen** button, like the AMC and FAMAT Individual problem cards. It
+  opens a wide tab with a big question, a big answer box and Skip, the round clock, and who the party is waiting on.
+- The tab follows the round by itself: your part, then Team Meteor, then "waiting for your teammates", then the next
+  round's part. Pick your move in the battle as usual.
+
 ### 1.3.13: Team Meteor asks for the final answer
 - On a multi-part question that combines its parts at the end ("Find DC/AB"), **Team Meteor now asks everyone for that
   final answer** instead of part D, so putting the parts together is the team step. Questions whose key only has the
