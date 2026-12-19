@@ -141,6 +141,16 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 			if (teammates.length) this.actions.moveHit(teammates, source, move);
 		}
 	},
+	// Abilities that hit "all foes" (Intimidate, Supersweet Syrup, ...) see teammates as foes in a 4-side battle:
+	// a party member's ability only lowers the boss, never a teammate.
+	onTryBoost(boost, target, source, effect) {
+		const boss = this.sides[3]!;
+		if (!source || !target || source === target || effect?.effectType !== 'Ability') return;
+		if (source.side === boss || target.side === boss) return;
+		for (const stat in boost) {
+			if (boost[stat as BoostID]! < 0) delete boost[stat as BoostID];
+		}
+	},
 	onSetStatus(status, target, source, effect) {
 		if (target.side !== this.sides[3]) return;
 		if ((effect as any)?.status || effect?.effectType === 'Move') this.add('-immune', target);

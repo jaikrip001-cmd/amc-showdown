@@ -217,6 +217,28 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('abilities', () => {
+		it('lets a party Intimidate lower only the boss, and the boss\'s Intimidate the whole party', () => {
+			const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
+				[{ species: 'Incineroar', ability: 'intimidate', moves: ['splash'] }],
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Snorlax', moves: ['sleeptalk'] }],
+			]);
+			const bossBoosts = battle.p4.active[0].boosts;
+			assert.equal(bossBoosts.atk, bossBoosts.def - 1, 'the boss is intimidated');
+			assert.equal(battle.p2.active[0].boosts.atk, 0, 'a teammate is not');
+			assert.equal(battle.p3.active[0].boosts.atk, 0, 'a teammate is not');
+			const bossSide = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Incineroar', ability: 'intimidate', moves: ['splash'] }],
+			]);
+			for (const side of [bossSide.p1, bossSide.p2, bossSide.p3]) assert.equal(side.active[0].boosts.atk, -1);
+		});
+	});
+
 	describe('review with worked solutions', () => {
 		let oldData;
 		const q1 = { id: 'famatteam-x-t1-01', division: 'Algebra I', exam: '2020 X Algebra I Team', num: 1, of: 15,
@@ -771,6 +793,54 @@ describe('Team Raid', () => {
 			assert.match(page(), /Team Meteor! Everyone answers part D/);
 			battle.answer(users[0], '11/5');
 			assert.match(page(), /Team Meteor answer locked in/);
+		});
+
+		it('gives a player whose turn loaded late the same question and the part nobody has', async () => {
+			create('Algebra I');
+			await sleep(50);
+			const round = battle.raid.round;
+			const label = round.assign.get('p3').label;
+			// as if p3's move request came in after the round started
+			round.assign.delete('p3');
+			round.open.delete('p3');
+			battle.raid.onRequest(battle.p3);
+			await sleep(10);
+			assert.equal(round.assign.get('p3').q.id, round.q.id, 'the same question');
+			assert.equal(round.assign.get('p3').label, label, 'the part nobody had');
+			assert(round.open.has('p3'), 'the question is up');
+		});
+
+		it('waits for a player who answered right to pick their move before using a random one', async () => {
+			create('Geometry');
+			await sleep(50);
+			const round = battle.raid.round;
+			battle.answer(users[0], String({ A: 1, B: 2, C: 3 }[round.assign.get('p1').label]));
+			battle.choose(users[1], 'move 4');
+			battle.choose(users[2], 'move 4');
+			battle.raid.deadline(round);
+			assert(round.grace);
+			assert(!round.held.has('p1'), 'no random move yet');
+			assert(round.held.has('p2') && round.held.has('p3'));
+			battle.choose(users[0], 'move 1');
+			assert.equal(round.held.get('p1'), 'move 1', 'the picked move, not a random one');
+			await sleep(100);
+			assert(round.done);
+		});
+
+		it('sends the host the question-set menus once they are in the battle room', async () => {
+			for (const user of users) Users.users.set(user.id, user);
+			create('Algebra I');
+			const sent = [];
+			const conn = users[0].connections[0];
+			const send = conn.sendTo;
+			conn.sendTo = (r, msg) => sent.push(msg);
+			try {
+				// joining the battle room, or reconnecting to it
+				battle.onConnect(users[0], conn);
+				assert(sent.some(msg => msg.includes('|uhtml|raidfilterhost|') && msg.includes('/raid set')));
+			} finally {
+				conn.sendTo = send;
+			}
 		});
 
 		it('shows who the round is waiting on', () => {

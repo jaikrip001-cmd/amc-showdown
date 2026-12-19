@@ -31,6 +31,8 @@ export type PartLabel = 'A' | 'B' | 'C' | 'D';
 /** '' = the whole question (graded on its final answer) */
 export type Label = PartLabel | '';
 export const METEOR_SECONDS = 15;
+/** after the round clock runs out, someone who answered right but hasn't picked a move gets this long to pick */
+export const GRACE_SECONDS = 15;
 /** the countdown for each part (or whole question) */
 export const PART_SECONDS = 75;
 /** damage multiplier by answer speed: [answered within this many seconds, multiplier]; slower: 0.5x */
@@ -590,6 +592,10 @@ interface Round {
 	results: Map<string, RaidLogEntry['outcome']>;
 	/** slot -> damage multiplier from answer speed (0 for wrong, skip or timeout) */
 	speed: Map<string, number>;
+	/** the clock ran out while someone who answered right was still picking a move: they got a short extra wait */
+	grace?: boolean;
+	/** players who switched instead of attacking: no question for them this round */
+	skipped?: Set<string>;
 	/** the shared clock: every part question of the round ends at endAt */
 	startAt: number;
 	endAt: number;
@@ -692,11 +698,40 @@ export class RaidController {
 		if (host) {
 			this.battle.room.add(`|${verb}|raidfilter|<div class="infobox">${head} <small>(set by ${esc(this.hostName())}, ` +
 				`the raid host)</small></div>`).update();
-			host.sendRoom(`|${verb}|raidfilterhost|<div class="infobox">${head} <small>(you're the host: pick below and ` +
-				`it's set for everyone)</small>${menus}${when}</div>`);
+			host.sendRoom(`|${verb}|raidfilterhost|${this.hostCard()}`);
 		} else {
 			this.battle.room.add(`|${verb}|raidfilter|<div class="infobox">${head} <small>(any player can change it)</small>` +
 				`${menus}${when}</div>`).update();
+		}
+	}
+
+	/** The host's own copy of the question-set card, with the menus. */
+	hostCard() {
+		const name = filterName(this.division, this.test, this.year);
+		const head = `<b>&#128218; Raid questions:</b> FAMAT ${esc(name)} Team`;
+		const when = `<small>A change applies from the next round, or right away if nobody has answered yet.</small>`;
+		const menus = renderFilterMenus(this.division, this.test, this.year, this.battle.roomid);
+		return `<div class="infobox">${head} <small>(you're the host: pick below and it's set for everyone)</small>` +
+			`${menus}${when}</div>`;
+	}
+
+	/**
+	 * A player's client joined the battle room (the battle starting, a refresh or a reconnect). What was sent only to
+	 * them before they were in the room never arrived: the host's menus (sent as the battle is made, before the
+	 * players join it) and their open question. Send those again.
+	 */
+	onConnect(player: RoomBattlePlayer, to: { sendTo(roomid: RoomID, data: string): void }) {
+		const roomid = this.battle.roomid;
+		if (this.host === player.id) to.sendTo(roomid, `|uhtml|raidfilterhost|${this.hostCard()}`);
+		const round = this.round;
+		const pq = round && !round.done && !round.meteor ? round.open.get(player.slot) : null;
+		if (round && pq) {
+			try {
+				const id = `raidq${round.num}`;
+				const left = Math.max(1, Math.ceil((round.endAt - Date.now()) / 1000));
+				to.sendTo(roomid, `|uhtml|${id}|${renderPart(pq.q, pq.label, PART_SECONDS, roomid)}`);
+				to.sendTo(roomid, `|uhtml|${id}t|${QuizGate.renderTimer(Math.min(left, PART_SECONDS), PART_SECONDS)}`);
+			} catch {}
 		}
 	}
 
@@ -752,6 +787,7 @@ export class RaidController {
 		const round: Round = this.round = {
 			num, kind, q, assign, open: new Map(), held: new Map(), results: new Map(), speed: new Map(),
 			startAt: now, endAt: now + PART_SECONDS * 1000, timeout: null, ticker: null, meteor: null, done: false,
+			skipped: new Set(),
 		};
 		// everyone sees their part now, while they pick their move, on one clock for the whole party
 		for (const p of players) this.present(p, round);
@@ -770,8 +806,31 @@ export class RaidController {
 
 	/** A new turn: start its round as soon as the party's move requests are in. */
 	maybeStartRound() {
-		if (this.battle.ended || (this.round && !this.round.done)) return;
+		if (this.battle.ended) return;
+		if (this.round && !this.round.done) return this.addLatePlayers(this.round);
 		if (this.participants().length) this.startRound();
+	}
+
+	/**
+	 * A teammate whose move request came in after the round started (the server sends each player's request
+	 * separately): give them the same question, and the part nobody has yet, instead of leaving them out of the round
+	 * (left out, they'd get no question and the round's clock would pick a random move for them).
+	 */
+	addLatePlayers(round: Round) {
+		if (round.done || round.meteor) return;
+		let added = false;
+		for (const p of this.participants()) {
+			if (round.assign.has(p.slot) || round.held.has(p.slot) || round.skipped?.has(p.slot)) continue;
+			let label: Label = '';
+			if (round.kind === 'parts') {
+				const used = new Set([...round.assign.values()].map(a => a.label));
+				label = PART_LABELS.find(L => !used.has(L)) || PART_LABELS[(round.num + round.assign.size - 1) % PART_LABELS.length];
+			}
+			round.assign.set(p.slot, { q: round.q, label });
+			this.present(p, round);
+			added = true;
+		}
+		if (added) this.showStatus(round, true);
 	}
 
 	/** Show a player their part of the round (the answer box works before they pick a move). */
@@ -792,7 +851,8 @@ export class RaidController {
 		});
 		const id = `raidq${round.num}`;
 		player.sendRoom(`|uhtml|${id}|${html}`);
-		player.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(PART_SECONDS, PART_SECONDS)}`);
+		const left = Math.max(1, Math.ceil((round.endAt - Date.now()) / 1000));
+		player.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(Math.min(left, PART_SECONDS), PART_SECONDS)}`);
 	}
 
 	/** What this player's Fullscreen tab shows right now. */
@@ -848,8 +908,25 @@ export class RaidController {
 			const p = this.battle[slot as 'p1'];
 			if (p) this.resolvePart(p, '');
 		}
+		const late = this.participants().filter(p => !round.held.has(p.slot) && round.results.get(p.slot) === 'correct');
+		if (late.length && !round.grace) {
+			// they answered right and are still picking: don't pick for them yet
+			round.grace = true;
+			for (const p of late) {
+				p.sendRoom(`|error|Time's up for answering. Pick your move in the next ${GRACE_SECONDS} seconds, or a random one is used.`);
+			}
+			round.timeout = setTimeout(() => this.deadline(round), GRACE_SECONDS * 1000);
+			this.forceMoves(round);
+		} else {
+			this.forceMoves(round);
+		}
+	}
+
+	/** Anyone in the round still without a move gets a random one. */
+	forceMoves(round: Round) {
 		for (const p of this.participants()) {
 			if (round.held.has(p.slot)) continue;
+			if (round.grace && round.results.get(p.slot) === 'correct' && round.timeout) continue;
 			const choice = QuizGate.randomMoveChoice(p.request.request) || 'default';
 			if (round.results.get(p.slot) !== 'correct') void this.battle.stream.write(`>quizresult ${p.slot} blank`);
 			if (!round.speed.has(p.slot)) round.speed.set(p.slot, TIMEOUT_MULT);
@@ -872,11 +949,13 @@ export class RaidController {
 			player.sendRoom(`|error|Your move is locked in for this raid round.`);
 			return;
 		}
+		if (QuizGate.choiceHasMove(choice) && !round.assign.has(player.slot)) this.addLatePlayers(round);
 		const open = round.open.get(player.slot);
 		if (!QuizGate.choiceHasMove(choice)) {
 			// switching out instead of attacking: nothing to answer this round
 			if (open) this.closeOpen(player, round, open, 'expired');
 			round.assign.delete(player.slot);
+			round.skipped?.add(player.slot);
 			this.hold(player, choice);
 			return;
 		}
@@ -1104,8 +1183,13 @@ export class RaidController {
 		// a question answered early is kept for the move this player is about to pick; one still open from an
 		// older request (a stale move) is over
 		if (pq?.choice) this.closeOpen(player, round, pq, 'expired');
-		// e.g. a teammate was knocked out of the battle mid-round: the round may now be complete
-		setImmediate(() => this.checkRound());
+		// a teammate's request that came in after the round started gets the same question; and e.g. a teammate
+		// knocked out of the battle mid-round may make the round complete
+		setImmediate(() => {
+			if (this.round !== round) return;
+			this.addLatePlayers(round);
+			this.checkRound();
+		});
 	}
 
 	/** Undo is not allowed once a raid move is held. Returns true if the undo was refused. */

@@ -1263,6 +1263,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (!this.started) {
 			this.sendInviteForm(connection || user);
 		}
+		this.raid?.onConnect(player, connection || user);
 		if (!player.active) this.onJoin(user);
 	}
 	override onRename(user: User, oldUserid: ID, isJoining: boolean, isForceRenamed: boolean) {

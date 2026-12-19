@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.1** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.2** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
@@ -198,6 +198,18 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.4.2: Team Raid playtest fixes
+- **Intimidate** (and other abilities that lower "all foes") from a party member now only hits the boss, not
+  teammates. The boss's Intimidate still hits the whole party.
+- **Everyone gets the same question.** A teammate whose turn loaded a moment after the round started used to be left
+  out of the round, with no question and a random move at the end. They now join the round with the same question
+  and the part nobody has yet.
+- **No random move before you pick.** If you answered right but haven't picked a move when the clock runs out, you
+  get 15 more seconds to pick before a random move is used.
+- **The host's question-set menus work in the battle.** They were sent before the players were in the battle room,
+  so the host never got them. They now show up when the host joins, and again after a refresh or reconnect (so does
+  your open raid question).
 
 ### 1.4.1: Play vs. AMC Bot
 - **AMC Bot**, a 1v1 opponent run by the server, so you can play a quiz battle with no one else online:
