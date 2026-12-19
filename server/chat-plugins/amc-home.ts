@@ -12,6 +12,7 @@
 import * as QuizGate from '../quiz-gate';
 import * as TeamRaid from '../team-raid';
 import * as QuizBot from '../quiz-bot';
+import * as AmcVersion from '../amc-version';
 
 type Mode = 'battle' | 'raid';
 type View = 'main' | 'rules' | 'commands';
@@ -256,7 +257,10 @@ export function renderHome(userid: string, note = '') {
 			(state.view === 'rules' ? rulesView(state.mode) : commandsView(state.mode));
 	}
 	const noteLine = note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
-	return `<div class="infobox">${header}${body}${noteLine}</div>`;
+	// which update the server is running, so it's easy to check that a restart picked up a new one
+	const versionLine = `<div style="margin-top:4px;text-align:right;opacity:0.6"><small>` +
+		`${button('/amcversion', AmcVersion.shortLabel(), { small: true })}</small></div>`;
+	return `<div class="infobox">${header}${body}${noteLine}${versionLine}</div>`;
 }
 
 /** Change a raid setting quietly, and redraw the lobby the user hosts, if any. */
@@ -406,6 +410,35 @@ export const commands: Chat.ChatCommands = {
 		}
 		this.sendReply(`|uhtmlchange|${UHTML_ID}|${renderHome(user.id, note)}`);
 	},
+	serverversion: 'amcversion',
+	amcversion(target, room, user) {
+		if (!this.runBroadcast()) return;
+		const info = AmcVersion.running;
+		const now = Date.now();
+		const lines: string[] = [];
+		if (!info) {
+			lines.push(`<b>Version unknown</b>: git couldn't be read when the server started.`);
+		} else {
+			lines.push(`<b>${esc(info.update || 'No "Update x.y.z" commit found')}</b>` +
+				(info.updateTitle ? `: ${esc(info.updateTitle)}` : ''));
+			lines.push(`Commit <code>${esc(info.commit)}</code>, made ${AmcVersion.duration(now - info.commitTime)} ago` +
+				(info.extraCommits ? `, ${info.extraCommits} commit${info.extraCommits === 1 ? '' : 's'} after that update` : ''));
+		}
+		lines.push(`Server started ${AmcVersion.duration(now - AmcVersion.startedAt)} ago.`);
+		// the checkout may have moved on since start (git am / git pull without a restart)
+		const disk = AmcVersion.readVersion();
+		if (info && disk && disk.commit !== info.commit) {
+			lines.push(`<span style="color:#c0392b"><b>Restart needed:</b> the code on disk is now ` +
+				`${esc(AmcVersion.shortLabel(disk))}, but this server is still running ${esc(info.commit)}.</span>`);
+		} else if (info && disk) {
+			lines.push(`<small>Up to date with the code on disk.</small>`);
+		}
+		this.sendReplyBox(lines.join('<br />'));
+	},
+	amcversionhelp: [
+		`/amcversion - Show which AMC Showdown update the server is running, when it started, and whether a restart ` +
+		`is needed to load newer code. !amcversion shows it to the room. Also /serverversion.`,
+	],
 	amcbot: 'quizbot',
 	quizbot(target, room, user) {
 		const [first = '', formatText = ''] = target.split(',').map(part => part.trim());

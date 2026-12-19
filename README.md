@@ -52,6 +52,9 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
   supplies all the sprites.
+- **See which update is running**: the bottom of the `/amchome` card shows the server's update and commit, like
+  `Update 1.4.3 · abc1234`. Click it (or type `/amcversion`) for when the server started and whether it still needs a
+  restart to load newer code.
 - **Fails safe**: if the problem data is missing, the server logs an error and lets moves through.
 
 ## AMC Bot
@@ -158,6 +161,10 @@ Settings in `config/config-example.js`:
 | `famattest`     | Optional default FAMAT test, for example `'February Regional'`                 |
 | `famatdata`     | Optional path to the FAMAT data folder (defaults to `data/famat`)              |
 
+After updating a server (`git am`, `git pull`), restart it and check `/amcversion`: it reads the update from git when
+the server starts, so it names the code that's actually running, and says **Restart needed** if the checkout has moved on
+since. It needs `git` on the server and a git checkout (not a zip download).
+
 Never use `--no-security` on a server other people can reach, because it gives everyone admin rights.
 
 ## About the problem data
@@ -198,6 +205,14 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.4.3: See which update is running
+- The bottom of the `/amchome` card shows the update and commit the server is running, like `Update 1.4.3 · abc1234`.
+  A `(+2)` after it means 2 commits on top of that update that aren't named as one yet.
+- Click it, or type `/amcversion` (also `/serverversion`; `!amcversion` shows the room), for the update's title, how
+  long ago the commit was made, when the server started, and **Restart needed** if the code on disk is newer than what's
+  running.
+- Server only: no new data, no config changes. Needs `git` on the server.
 
 ### 1.4.2: Team Raid playtest fixes
 - **Intimidate** (and other abilities that lower "all foes") from a party member now only hits the boss, not
