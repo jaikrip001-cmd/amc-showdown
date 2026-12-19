@@ -209,6 +209,20 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 			// commitChoices logs the choice like any player's, so replays don't need the AI
 			break;
 		}
+		case 'quizbot': {
+			// 1v1 quiz bot: `>quizbot p2 hard` picks the bot's move (or switch-in) with the raid boss AI
+			const sim = this.battle!;
+			const [sideid, difficulty] = message.trim().split(/\s+/) as [SideID, string];
+			const side = sim.sides.find(s => s.id === sideid);
+			if (!side?.activeRequest || side.isChoiceDone()) break;
+			const noise = ({ easy: 0.9, normal: 0.45, hard: 0.15 } as Record<string, number>)[difficulty] ?? 0.45;
+			const choice = raidBossChoice(sim, side, Math.random, { tera: 'auto', noise, smartSwitch: true }) || 'default';
+			if (!sim.choose(sideid, choice)) {
+				side.clearChoice();
+				sim.choose(sideid, 'default');
+			}
+			break;
+		}
 		case 'raidmult':
 			this.raidmult(message);
 			this.battle!.inputLog.push(`>raidmult ${message}`);
@@ -253,6 +267,12 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 		if (!side) return;
 		if (outcome === 'blank') {
 			battle.add('-message', `${side.name} didn't answer in time! A random move was used.`);
+			return;
+		}
+		if (outcome === 'right') {
+			// the 1v1 quiz bot's right answers: `>quizresult p2 right AMC 10 2019 A #14`
+			const label = message.trim().split(/\s+/).slice(2).join(' ');
+			battle.add('-message', `${side.name} got ${label || 'the problem'} right!`);
 			return;
 		}
 		if (outcome !== 'wrong') return;

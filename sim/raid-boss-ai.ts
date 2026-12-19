@@ -13,6 +13,9 @@
  *   score nothing
  * A Tera boss Terastallizes and a Mega boss Mega Evolves on its first move.
  *
+ * The 1v1 quiz bot (server/quiz-bot.ts) uses the same scoring, with more or less randomness for its
+ * difficulty, Terastallizing when it pays off, and picking a switch-in when one of its Pokemon faints.
+ *
  * It never touches the battle's random number generator: the choice it makes is logged like any player's,
  * so replays stay exact.
  */
@@ -180,20 +183,22 @@ function statusScore(battle: Battle, boss: Pokemon, moveid: string, foes: Pokemo
 	return [{ choice: '', score: 5 }];
 }
 
-/** The boss's choice for its current request, e.g. "move 2 1 terastallize". */
-export function raidBossChoice(battle: Battle, side: Side, rng: () => number = Math.random): string {
-	const request = side.activeRequest as any;
-	if (!request || request.wait) return '';
-	if (request.forceSwitch || request.teamPreview) return 'default';
-	const boss = side.active[0];
-	const data = request.active?.[0];
-	if (!boss || !data) return 'default';
-	const foes = foesOf(battle, boss);
-	const willTera: string | false = data.canTerastallize && boss.name.startsWith('Tera ') ? data.canTerastallize : false;
-	const extra = willTera ? ' terastallize' : data.canMegaEvo ? ' mega' : '';
+/** Options for the 1v1 quiz bot (server/quiz-bot.ts); the raid boss uses the defaults. */
+export interface AIOptions {
+	/** 'name': only a "Tera ..." boss Terastallizes, on its first move. 'auto': Terastallize when it pays off. */
+	tera?: 'name' | 'auto';
+	/** how much each score is shaken up: 0.2 means x0.9 to x1.1 */
+	noise?: number;
+	/** on a forced switch, send in the Pokemon that hits the foe hardest (the boss has no bench) */
+	smartSwitch?: boolean;
+}
 
+/** The best move for this request, scored as if the mon does (or doesn't) Terastallize. */
+function bestMove(
+	battle: Battle, boss: Pokemon, moves: { id: string, disabled?: boolean | string, target?: string }[],
+	foes: Pokemon[], willTera: string | false, noise: number, rng: () => number
+): Scored | null {
 	let best: Scored | null = null;
-	const moves: { id: string, disabled?: boolean | string, target?: string }[] = data.moves;
 	for (const [i, moveSlot] of moves.entries()) {
 		if (moveSlot.disabled) continue;
 		const move = battle.dex.moves.get(moveSlot.id);
@@ -206,7 +211,7 @@ export function raidBossChoice(battle: Battle, side: Side, rng: () => number = M
 				options = [{ choice: '', score: partyValue(battle, boss, foes, move.id, willTera) * 0.85 }];
 			} else if (['normal', 'any', 'adjacentFoe'].includes(target)) {
 				options = foes.map(foe => ({
-					choice: ` ${boss.getLocOf(foe)}`,
+					choice: battle.gameType === 'singles' ? '' : ` ${boss.getLocOf(foe)}`,
 					score: damageValue(foe, estimateDamage(battle, boss, foe, move.id, willTera)),
 				}));
 			} else {
@@ -219,11 +224,65 @@ export function raidBossChoice(battle: Battle, side: Side, rng: () => number = M
 			}
 		} else {
 			options = statusScore(battle, boss, move.id, foes, battle.turn);
+			if (battle.gameType === 'singles') for (const option of options) option.choice = '';
 		}
 		for (const option of options) {
-			const score = option.score * (0.9 + 0.2 * rng());
+			const score = option.score * (1 - noise / 2 + noise * rng());
 			if (!best || score > best.score) best = { choice: `move ${i + 1}${option.choice}`, score };
 		}
 	}
+	return best;
+}
+
+/** Forced switch: the benched Pokemon whose best attack does the most to the foes (ties go to more HP). */
+function switchChoice(battle: Battle, side: Side, noise: number, rng: () => number): string {
+	const anchor = side.active.find(Boolean) || side.pokemon[0];
+	const foes = anchor ? foesOf(battle, anchor) : [];
+	let best: Scored | null = null;
+	for (const [i, mon] of side.pokemon.entries()) {
+		if (i < side.active.length || mon.fainted || mon.hp <= 0) continue;
+		let attack = 0;
+		for (const slot of mon.moveSlots) {
+			attack = Math.max(attack, partyValue(battle, mon, foes, slot.id, false));
+		}
+		const score = (attack + 20 * mon.hp / mon.maxhp) * (1 - noise / 2 + noise * rng());
+		if (!best || score > best.score) best = { choice: `switch ${i + 1}`, score };
+	}
+	return best?.choice || 'default';
+}
+
+/** The boss's choice for its current request, e.g. "move 2 1 terastallize". */
+export function raidBossChoice(
+	battle: Battle, side: Side, rng: () => number = Math.random, opts: AIOptions = {}
+): string {
+	const request = side.activeRequest as any;
+	if (!request || request.wait) return '';
+	const noise = opts.noise ?? 0.2;
+	if (request.forceSwitch && opts.smartSwitch && battle.gameType === 'singles') {
+		return switchChoice(battle, side, noise, rng);
+	}
+	if (request.forceSwitch || request.teamPreview) return 'default';
+	const boss = side.active[0];
+	const data = request.active?.[0];
+	if (!boss || !data) return 'default';
+	const foes = foesOf(battle, boss);
+	const moves: { id: string, disabled?: boolean | string, target?: string }[] = data.moves;
+	const mega = data.canMegaEvo ? ' mega' : '';
+
+	if (opts.tera === 'auto') {
+		const plain = bestMove(battle, boss, moves, foes, false, noise, rng);
+		const tera = data.canTerastallize ?
+			bestMove(battle, boss, moves, foes, data.canTerastallize, noise, rng) : null;
+		// Terastallize for a clearly better hit, or on the last Pokemon standing
+		const last = side.pokemon.filter(mon => !mon.fainted && mon.hp > 0).length === 1;
+		if (tera && plain && (tera.score > plain.score * 1.3 || (last && tera.score > plain.score))) {
+			return tera.choice + ' terastallize';
+		}
+		return plain ? plain.choice + mega : 'default';
+	}
+
+	const willTera: string | false = data.canTerastallize && boss.name.startsWith('Tera ') ? data.canTerastallize : false;
+	const extra = willTera ? ' terastallize' : mega;
+	const best = bestMove(battle, boss, moves, foes, willTera, noise, rng);
 	return best ? best.choice + extra : 'default';
 }

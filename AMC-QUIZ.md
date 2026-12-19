@@ -27,6 +27,20 @@ Every problem card has clickable buttons for these (A-E and Skip, plus a click-t
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
   It also appears automatically when a battle ends.
 
+## Playing alone: AMC Bot
+`/quizbot [easy|normal|hard]` (or `/amcbot`, or **Play vs. AMC Bot** on the `/amchome` card) starts a [Gen 9] Random Battle
+against AMC Bot, a server-run player. `/quizbot hard, gen8randombattle` picks another random-team singles format.
+The difficulty you pick is remembered (Normal at first).
+- You get the usual problem before every move.
+- The bot answers a problem from your level or FAMAT setting before each of its moves, after 3-15 seconds. Right
+  (the log names the problem): it uses the raid boss AI's move (`sim/raid-boss-ai.ts`). Wrong: random legal move and
+  your active Pokémon gets a random +1 Atk / Def / SpA / SpD.
+- Chance of a right answer: Easy 45%, Normal 65%, Hard 85%, then +10% for a test's first problem down to -10% for its
+  last, +10% AMC 8 / -10% AMC 12, and in FAMAT +5% Algebra I and Geometry, -5% Precalculus and Statistics, -10% Calculus.
+- Easy shakes its move scores up a lot, Hard barely. It Terastallizes for a clearly better hit (or on its last
+  Pokémon), and when one of its Pokémon faints it sends in the one whose best attack does the most to yours.
+- At the end the battle says how many problems it got right.
+
 ## Team Raid (3 players vs. a raid boss, FAMAT Team questions)
 Two formats: **[Gen 9] AMC Random Team Raid** (random teams) and **[Gen 9] AMC Team Raid** (your own teams:
 Doubles Ubers rules, exactly 3 Pokémon). Players p1-p3 are the party; p4 is always a server-run boss with a random
@@ -140,6 +154,8 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `sim/battle-stream.ts`: `>quizresult` command (public battle-log message + the boost; replay-safe)
 - `server/chat-commands/core.ts`: `/answer`, `/skip`, `/quizlevel`, `/quizreview`
 - `server/chat-plugins/amc-home.ts` (new): the `/amchome` card
+- `server/quiz-bot.ts` (new): AMC Bot (`/quizbot`), `>quizbot` in `sim/battle-stream.ts`, and bot hooks in
+  `server/room-battle.ts`
 - `server/team-raid.ts` (new), `server/chat-plugins/team-raid.ts` (new), the two Team Raid formats in
   `config/formats.ts`, `>raidmult` in `sim/battle-stream.ts`, and raid hooks in `server/room-battle.ts`
 - `tools/amc-importer/`: scripts that crop the PDFs into problem images and parse the answer keys

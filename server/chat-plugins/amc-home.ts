@@ -11,6 +11,7 @@
  */
 import * as QuizGate from '../quiz-gate';
 import * as TeamRaid from '../team-raid';
+import * as QuizBot from '../quiz-bot';
 
 type Mode = 'battle' | 'raid';
 type View = 'main' | 'rules' | 'commands';
@@ -109,6 +110,13 @@ function battleSettings(userid: string) {
 	}
 	html += `<div style="margin-top:6px"><b>Start:</b> pick any format in <b>Find a battle</b> and click <b>Battle!</b> ` +
 		`<small>(Random Battle is quickest)</small></div>`;
+	const difficulty = QuizBot.getDifficulty(userid);
+	const botLevels = QuizBot.DIFFICULTIES.map(d => button(
+		`/amchome bot ${d}`, QuizBot.difficultyName(d), { active: difficulty === d, small: true }
+	));
+	html += `<div style="margin-top:6px"><b>&#129302; Solo:</b> ${botLevels.join(' ')} ` +
+		`${button('/quizbot', `Play vs. ${QuizBot.BOT_NAME}`)}<br /><small>A Random Battle against a bot that answers ` +
+		`problems from your setting too: Easy gets about half right, Hard most of them.</small></div>`;
 	return html;
 }
 
@@ -184,6 +192,8 @@ function rulesView(mode: Mode) {
 		`&bull; Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random move, no boost. ` +
 		`After a miss the random move is locked in: no Cancel and re-pick.<br />` +
 		`&bull; Harder problems get more time.<br />` +
+		`&bull; No one around? <b>Play vs. ${QuizBot.BOT_NAME}</b>: it answers problems from your setting before each move, ` +
+		`with the same rules (its misses give you a boost).<br />` +
 		`&bull; Every battle opens with a card to change the level, FAMAT division and test before your first move.<br />` +
 		`&bull; After the battle you get a review: AoPS solution links for AMC, worked solutions for FAMAT.`;
 }
@@ -223,6 +233,8 @@ function commandsView(mode: Mode) {
 		commandRow(`<code>/famatdivision [name]</code>, <code>/famattest [name]</code>`,
 			'same as the FAMAT buttons; short forms like "alg 2" or "feb reg" work.'),
 		commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
+		commandRow(`<code>/quizbot [easy|normal|hard]</code>`,
+			`starts a Random Battle against ${QuizBot.BOT_NAME} (<code>/quizbot hard, gen8randombattle</code> for another format).`),
 	];
 	return `<p style="margin:4px 0"><b>1v1 Battle commands</b></p>${rows.join('')}`;
 }
@@ -335,6 +347,12 @@ export const commands: Chat.ChatCommands = {
 				room.battle?.refreshQuizSetup(user);
 				break;
 			}
+			case 'bot': {
+				const difficulty = QuizBot.parseDifficulty(arg);
+				if (!difficulty) throw new Chat.ErrorMessage(`Usage: /amchome bot easy, normal or hard`);
+				QuizBot.setDifficulty(user.id, difficulty);
+				break;
+			}
 			case 'raidset': {
 			// the Division/Competition/Year menus: "division|competition|year"
 				state.mode = 'raid';
@@ -388,6 +406,30 @@ export const commands: Chat.ChatCommands = {
 		}
 		this.sendReply(`|uhtmlchange|${UHTML_ID}|${renderHome(user.id, note)}`);
 	},
+	amcbot: 'quizbot',
+	quizbot(target, room, user) {
+		const [first = '', formatText = ''] = target.split(',').map(part => part.trim());
+		let difficulty = QuizBot.getDifficulty(user.id);
+		let format = formatText;
+		if (first) {
+			const parsed = QuizBot.parseDifficulty(first);
+			if (parsed) {
+				difficulty = parsed;
+			} else if (!format) {
+				format = first;
+			} else {
+				return this.parse('/help quizbot');
+			}
+		}
+		QuizBot.setDifficulty(user.id, difficulty);
+		const error = QuizBot.startBotBattle(user, difficulty, format ? toID(format) : undefined);
+		if (error) throw new Chat.ErrorMessage(error);
+	},
+	quizbothelp: [
+		`/quizbot [easy|normal|hard], [format] - Start a 1v1 quiz battle against ${QuizBot.BOT_NAME}, a server-run bot ` +
+		`that answers problems from your level or FAMAT setting before each move. Default: your last difficulty ` +
+		`(Normal at first) in [Gen 9] Random Battle. Other random-team singles formats work too.`,
+	],
 	amchomehelp: [
 		`/amchome - Show the AMC Showdown card: pick 1v1 Battle or Team Raid problems, and see the rules and commands.`,
 	],

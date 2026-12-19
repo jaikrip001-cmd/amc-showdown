@@ -23,6 +23,7 @@ import type { GameTimerSettings } from '../sim/dex-formats';
 import type { LadderRating } from './ladders';
 import * as QuizGate from './quiz-gate';
 import * as TeamRaid from './team-raid';
+import * as QuizBot from './quiz-bot';
 
 type ChannelIndex = 0 | 1 | 2 | 3 | 4;
 export type PlayerIndex = 1 | 2 | 3 | 4;
@@ -126,6 +127,12 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	quizSetup: '' | 'open' | 'done' = '';
 	/** Team Raid: this slot is the raid boss, played by the server */
 	isRaidBoss = false;
+	/** 1v1 quiz bot: this slot is AMC Bot, played by the server */
+	isQuizBot = false;
+	/** played by the server (raid boss or quiz bot), not a user */
+	get isServerBot() {
+		return this.isRaidBoss || this.isQuizBot;
+	}
 	constructor(user: User | string | null, game: RoomBattle, num: PlayerIndex) {
 		super(user, game, num);
 		if (typeof user === 'string') user = null;
@@ -519,12 +526,16 @@ export interface RoomBattleOptions {
 	raidTest?: string;
 	/** Team Raid: the year of the test (0 = any); defaults to the first player's /raid year */
 	raidYear?: number;
+	/** 1v1 quiz bot: the server plays the last slot as AMC Bot */
+	quizBot?: { difficulty: QuizBot.Difficulty };
 }
 
 export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	override readonly gameid = 'battle' as ID;
 	/** Team Raid controller (only in raid battles) */
 	raid: TeamRaid.RaidController | null = null;
+	/** 1v1 quiz bot controller (only in bot battles) */
+	quizBot: QuizBot.QuizBotController | null = null;
 	override readonly room!: GameRoom;
 	override readonly title: string;
 	override readonly allowRenames: boolean;
@@ -626,6 +637,18 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				this.raid = new TeamRaid.RaidController(this, options.raidDivision ?? (host ? TeamRaid.getDivision(host.id) : ''),
 					options.raidTest ?? (host ? TeamRaid.getTest(host.id) : ''),
 					options.raidYear ?? (host ? TeamRaid.getYear(host.id) : 0), host?.id || '' as ID);
+				continue;
+			}
+			if (options.quizBot && i === this.playerCap - 1 && !p) {
+				// 1v1 quiz bot: the server plays the last slot (random team from the format)
+				const bot = this.addPlayer(QuizBot.BOT_NAME, { team: '' } as RoomBattlePlayerOptions);
+				if (!bot) throw new Error(`failed to create the quiz bot in ${room.roomid}`);
+				bot.isQuizBot = true;
+				bot.active = true;
+				bot.knownActive = true;
+				bot.hasTeam = true;
+				this.quizBot = new QuizBot.QuizBotController(this, options.quizBot.difficulty,
+					options.players[0]?.user?.id || '' as ID);
 				continue;
 			}
 			const player = this.addPlayer(p?.user || null, p || null);
@@ -744,7 +767,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	}
 	/** Battle start: show this player the card for picking their level, FAMAT division and test. */
 	showQuizSetup(player: RoomBattlePlayer) {
-		if (this.raid || player.isRaidBoss || !this.quizEnabled() || this.ended || !player.id) return;
+		if (this.raid || player.isServerBot || !this.quizEnabled() || this.ended || !player.id) return;
 		player.quizSetup = 'open';
 		player.sendRoom(`|uhtml|quizsetup|${QuizGate.renderSetup(QuizGate.getLevel(player.id),
 			QuizGate.getFamat(player.id), this.roomid)}`);
@@ -872,6 +895,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	}
 	sendQuizReviews() {
 		if (this.raid) return this.raid.end();
+		this.quizBot?.end();
 		if (!this.quizEnabled()) return;
 		for (const player of this.players) {
 			this.expireQuiz(player);
@@ -933,7 +957,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return false;
 		}
 
-		const validSlots = this.players.filter(player => !player.id && !player.eliminated && !player.isRaidBoss)
+		const validSlots = this.players.filter(player => !player.id && !player.eliminated && !player.isServerBot)
 			.map(player => player.slot);
 
 		if (slot && !validSlots.includes(slot)) {
@@ -1032,6 +1056,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			player.request = { rqid: 0, request: '', isWait: 'cantUndo', choice: '' };
 		}
 		super.setEnded();
+		this.quizBot?.stop();
 		this.timer.end();
 		this.checkActive();
 	}
@@ -1087,6 +1112,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				if (player && !player.quizSetup) this.showQuizSetup(player);
 				if (!request.update) this.timer.nextRequest(player);
 				if (player?.isRaidBoss) this.raid?.bossRequest(player);
+				if (player?.isQuizBot) this.quizBot?.onRequest(player);
 				break;
 			}
 			player?.sendRoom(lines[2]);
@@ -1493,7 +1519,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			this.started = true;
 		}
 		const delayStart = this.options.delayedStart || !!this.options.inputLog;
-		const users = this.players.filter(player => !player.isRaidBoss).map(player => {
+		const users = this.players.filter(player => !player.isServerBot).map(player => {
 			const user = player.getUser();
 			if (!user && !delayStart) {
 				throw new Error(`User ${player.id} not found on ${this.roomid} battle creation`);
@@ -1512,7 +1538,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	}
 
 	invitesFull() {
-		return this.players.every(player => player.id || player.invite || player.isRaidBoss);
+		return this.players.every(player => player.id || player.invite || player.isServerBot);
 	}
 	/** true = send to every player; falsy = send to no one */
 	sendInviteForm(connection: Connection | User | null | boolean) {
@@ -1523,7 +1549,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (!connection) return;
 
 		const playerForms = this.players.map(player => (
-			player.isRaidBoss ? (
+			player.isServerBot ? (
 				`<form><label>Player ${player.num}: <strong>${player.name}</strong> (bot)</label></form>`
 			) : player.id ? (
 				`<form><label>Player ${player.num}: <strong>${player.name}</strong></label></form>`

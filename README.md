@@ -8,13 +8,14 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.1** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
 The server is hosted at **amc-showdown.tech**. Open
 [`https://play.pokemonshowdown.com/~~amc-showdown.tech:443`](https://play.pokemonshowdown.com/~~amc-showdown.tech:443),
-pick a name, and challenge a friend. Nothing to install: the normal Showdown client works.
+pick a name, and challenge a friend, or type `/quizbot` to play AMC Bot alone. Nothing to install: the normal Showdown
+client works.
 
 ## How a turn works
 
@@ -42,6 +43,9 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   (`/famatdivision`) and test (`/famattest`). Every battle opens with a card to pick these before your first move.
 - **FAMAT solutions**: in FAMAT mode the end-of-battle review shows the worked solution under every problem you missed,
   cropped from the FAMAT solution PDFs, and a **Solution** button for the rest.
+- **Play vs. AMC Bot**: no one online? `/quizbot easy|normal|hard` (or **Play vs. AMC Bot** on the card) starts a
+  Random Battle against a server-run bot that plays by the same rules: it answers a problem from your own setting
+  before each move, and its misses give you the boost (see [AMC Bot](#amc-bot)).
 - **Team Raid (beta)**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
   questions together, with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
@@ -49,6 +53,22 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
   supplies all the sprites.
 - **Fails safe**: if the problem data is missing, the server logs an error and lets moves through.
+
+## AMC Bot
+
+Practice alone, any time: `/quizbot` starts a **[Gen 9] Random Battle** against **AMC Bot**, run by the server. The
+**Play vs. AMC Bot** button on the `/amchome` card does the same, with Easy / Normal / Hard buttons next to it.
+
+- You play exactly as in a normal quiz battle: a problem before every move, from your level or FAMAT setting.
+- Before each of its moves the bot "answers" a problem from **your** setting too, after a few seconds of thinking.
+  Right: the battle log says which problem it got, and it uses the move the raid boss AI picks (damage estimates,
+  type matchups, KO chances, setup and recovery). Wrong: a random move, and your Pokémon gets the +1 boost.
+- How often it is right: about 45% on Easy, 65% on Normal and 85% on Hard for an average problem. Early problems on a
+  test are easier for it and late ones harder, AMC 8 is easier than AMC 12, and in FAMAT mode Algebra I and Geometry
+  are easier than Calculus. Easy also picks its moves more loosely; Hard plays sharply.
+- It sends in its hardest hitter when a Pokémon faints and Terastallizes when that pays off. At the end the battle
+  says how many problems it got right.
+- `/quizbot hard, gen8randombattle` plays another random-team singles format.
 
 ## Team Raid
 
@@ -178,6 +198,14 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.4.1: Play vs. AMC Bot
+- **AMC Bot**, a 1v1 opponent run by the server, so you can play a quiz battle with no one else online:
+  `/quizbot easy|normal|hard`, or **Play vs. AMC Bot** on the `/amchome` card (see [AMC Bot](#amc-bot)).
+- The bot answers a problem from your own setting before each move: right, it picks a smart move with the raid boss AI
+  from 1.2.8; wrong, it uses a random move and you get the boost. Easy is right about 45% of the time, Normal 65%,
+  Hard 85%, less on late or harder problems.
+- Server only: no new data, no config changes.
 
 ### 1.4.0: Full cropper rebuild
 - **20,311 FAMAT Individual problems** (up from 17,598) and **2,211 Team questions** (up from 2,045; 329 with parts
