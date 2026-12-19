@@ -206,6 +206,12 @@ and diagrams survive. The short version:
 
 Newest first.
 
+### 1.4.4: One version box at a time
+- Clicking the version line on the `/amchome` card, or typing `/amcversion`, again now redraws the one version box
+  instead of adding another copy each time. It ends with the time it was checked, so you can see it refresh.
+- `!amcversion` (staff) still posts it to the room once.
+- Server only: no new data, no config changes.
+
 ### 1.4.3: See which update is running
 - The bottom of the `/amchome` card shows the update and commit the server is running, like `Update 1.4.3 · abc1234`.
   A `(+2)` after it means 2 commits on top of that update that aren't named as one yet.

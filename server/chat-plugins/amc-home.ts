@@ -433,7 +433,12 @@ export const commands: Chat.ChatCommands = {
 		} else if (info && disk) {
 			lines.push(`<small>Up to date with the code on disk.</small>`);
 		}
-		this.sendReplyBox(lines.join('<br />'));
+		// !amcversion posts it to the room once; otherwise one private box that each click or /amcversion redraws,
+		// so clicking the card's version line again doesn't stack up copies
+		if (this.broadcasting) return this.sendReplyBox(lines.join('<br />'));
+		const checked = `<small style="opacity:0.6">Checked ${esc(Chat.toTimestamp(new Date(now)).split(' ')[1])} ` +
+			`server time.</small>`;
+		this.sendReply(`|uhtml|amcversion|<div class="infobox">${lines.join('<br />')}<br />${checked}</div>`);
 	},
 	amcversionhelp: [
 		`/amcversion - Show which AMC Showdown update the server is running, when it started, and whether a restart ` +
