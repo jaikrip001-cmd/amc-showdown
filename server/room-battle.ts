@@ -489,6 +489,8 @@ export interface RoomBattlePlayerOptions {
 	hidden?: boolean;
 	isBot?: boolean | string;
 	isAllowingBots?: boolean;
+	/** server-run players (the 1v1 quiz bot) have no user to take an avatar from */
+	avatar?: string;
 }
 
 export interface RoomBattleOptions {
@@ -641,7 +643,9 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			}
 			if (options.quizBot && i === this.playerCap - 1 && !p) {
 				// 1v1 quiz bot: the server plays the last slot ('' = the format's random team)
-				const bot = this.addPlayer(QuizBot.BOT_NAME, { team: options.quizBot.team || '' } as RoomBattlePlayerOptions);
+				const bot = this.addPlayer(QuizBot.BOT_NAME, {
+					team: options.quizBot.team || '', avatar: QuizBot.BOT_AVATAR,
+				} as RoomBattlePlayerOptions);
 				if (!bot) throw new Error(`failed to create the quiz bot in ${room.roomid}`);
 				bot.isQuizBot = true;
 				bot.active = true;
@@ -1377,7 +1381,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (playerOpts) {
 			const options = {
 				name: player.name,
-				avatar: user ? `${user.avatar}` : '',
+				avatar: user ? `${user.avatar}` : playerOpts.avatar || '',
 				// Random Team Raid: party teams come from the Doubles Ubers pool (see TeamRaid.makePartyTeam)
 				team: playerOpts.team || (toID(this.format) === TeamRaid.RANDOM_FORMAT_ID ? TeamRaid.makePartyTeam() : undefined),
 				rating: Math.round(playerOpts.rating || 0),

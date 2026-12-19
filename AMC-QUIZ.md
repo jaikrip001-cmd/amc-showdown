@@ -28,6 +28,9 @@ Every problem card has clickable buttons for these (A-E and Skip, plus a click-t
   It also appears automatically when a battle ends.
 
 ## Playing alone: Mr. Commuting
+The `/amchome` card's **Pick format & team** button opens the client's challenge window for him (`/challenge Mr.
+Commuting` run client-side: `name="parseCommand"` for the old client, `data-cmd` for the new one); the server answers
+`userdetails` for him as online so that window opens.
 `/quizbot [easy|normal|hard]` (or `/mrcommuting`, `/amcbot`, or the Solo row on the `/amchome` card) starts a [Gen 9]
 Random Battle against Mr. Commuting, a server-run player. `/quizbot hard, gen9randomdoublesbattle` plays another
 random-team format. For any other two-player format, challenge him with your own team: `/challenge Mr. Commuting, gen9ou`
@@ -53,7 +56,7 @@ minus damage taken from it, always brings the signature (bring-6-pick-4/3 format
   doubles it picks a move and target for each active Pokémon (one Tera per side; ally moves go to its partner).
 - At the end the battle says how many problems it got right.
 
-**Dunce Cap** (held item, `data/items.ts`): when its holder's player answers wrong, `>quizresult` lowers the holder's
+**Dunce Cap** (held item, `data/items.ts`, alias Dunce Hat; add it in the client by importing `@ Dunce Cap`): when its holder's player answers wrong, `>quizresult` lowers the holder's
 active Pokémon one stage in the random stat instead of boosting the foe ("X's Dunce Cap activated! Its Sp. Atk fell!").
 
 ## Team Raid (3 players vs. a raid boss, FAMAT Team questions)

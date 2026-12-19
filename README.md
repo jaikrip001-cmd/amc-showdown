@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.7** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.8** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
@@ -62,13 +62,11 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pick Easy / Normal / Hard on the
 `/amchome` card (or `/quizbot easy|normal|hard`), then:
 
-- **Random formats**: `/quizbot` (or the **Random Battle** button) starts a [Gen 9] Random Battle at once.
-  `/quizbot gen9randomdoublesbattle`, `/quizbot hard, gen8randombattle` or the card's format box play other random
-  formats, singles or doubles.
-- **Any format with your own team**: type `/challenge Mr. Commuting, gen9ou` (any format: OU, Ubers, VGC, 1v1,
-  Doubles OU, Champions...), pick your team in the challenge window and send it. He accepts at once and brings a legal
-  team of his own, built from random-battle sets of the same generation and checked against the format's rules.
-  `/quizbot gen9ou` shows the same tip.
+- **Random Battle**: `/quizbot` (or the **Random Battle** button) starts a [Gen 9] Random Battle at once.
+- **Any format**: **Pick format & team** on the card opens Showdown's usual challenge window for him: the normal
+  format menu, grouped by section, and your team picker. Pick both and click Challenge; he accepts at once. Random
+  formats need no team; for the others he brings a legal team of his own. Typing `/challenge Mr. Commuting` (or
+  `/challenge Mr. Commuting, gen9ou`) or clicking his name and **Challenge** does the same.
 
 How he plays:
 - You play exactly as in a normal quiz battle: a problem before every move, from your level or FAMAT setting.
@@ -99,9 +97,11 @@ How he plays:
 
 A held item for players: **Dunce Cap**. When its holder's player gets a problem wrong, the opponent doesn't get the
 usual +1. The holder loses one stage of a random stat instead: *"Garchomp's Dunce Cap activated! Its Sp. Atk fell!"*
-It does nothing else, and it's legal in every format with items. The official client's teambuilder doesn't know it
-(no autocomplete or sprite; it would look like Metronome), so type `Dunce Cap` as the item, or import a set with
-`@ Dunce Cap`.
+A **Contrary** holder gets the stat raised instead: *"Serperior's Dunce Cap activated! Wait—Contrary turned its
+confusion into confidence!"* It does nothing else, and it's legal in every format with items. Showdown's teambuilder has its own item list, which
+a server can't add to, so Dunce Cap won't show up when you search the item box. Add it by importing instead: in the
+teambuilder, open the team's **Import/Export**, put `@ Dunce Cap` (or `@ Dunce Hat`) after the Pokémon's name, for
+example `Garchomp @ Dunce Cap`, and save. The item box then shows Dunce Cap with no picture, and the server accepts it.
 
 ## Team Raid
 
@@ -236,6 +236,17 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.4.8: The normal format menu for Mr. Commuting
+- **Pick format & team** on the `/amchome` card replaces the format text box. It opens Showdown's usual challenge
+  window for Mr. Commuting, with the normal format menu and your team picker, so any format works with a click. He now
+  shows as online on his user card, so **Challenge** from his name works too.
+- **Dunce Cap** fix: the teambuilder's item search can't list custom items, so add it with Import (`Garchomp @ Dunce
+  Cap`); `Dunce Hat` works as another name for it (see [Dunce Cap](#dunce-cap)).
+- Mr. Commuting now has the Bug Catcher trainer avatar, in battle and on his user card.
+- Easter egg: a Pokémon with **Contrary** holding Dunce Cap gets the stat *raised* instead, with "Serperior's Dunce Cap
+  activated! Wait—Contrary turned its confusion into confidence!"
+- Server only: no new data, no config changes.
 
 ### 1.4.7: Mr. Commuting plays any format
 - The bot is now called **Mr. Commuting**, and he plays **any two-player format**, singles or doubles:

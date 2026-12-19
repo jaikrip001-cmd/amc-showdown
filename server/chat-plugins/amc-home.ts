@@ -43,6 +43,15 @@ function button(cmd: string, label: string, opts: { active?: boolean, small?: bo
 		`${opts.active ? '&#10003; ' : ''}${esc(label)}</button>`;
 }
 
+/**
+ * Opens the client's own challenge window for the bot (format menu and team picker). parseCommand runs the command in
+ * the client like typing it (old client); data-cmd does the same in the new client.
+ */
+function challengeButton(label: string, format = '') {
+	const cmd = esc(`/challenge ${QuizBot.BOT_NAME}${format ? `, ${format}` : ''}`);
+	return `<button class="button" name="parseCommand" value="${cmd}" data-cmd="${cmd}">${label}</button>`;
+}
+
 const DIVISION_SHORT: Record<string, string> = {
 	'Algebra I': 'Alg I', 'Algebra II': 'Alg II', 'Precalculus': 'Precalc', 'Calculus': 'Calc', 'Statistics': 'Stats',
 };
@@ -116,10 +125,10 @@ function battleSettings(userid: string) {
 		`/amchome bot ${d}`, QuizBot.difficultyName(d), { active: difficulty === d, small: true }
 	));
 	html += `<div style="margin-top:6px"><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}:</b> ${botLevels.join(' ')} ` +
-		`${button('/quizbot', 'Random Battle')} ${button('/quizbot gen9randomdoublesbattle', 'Random Doubles', { small: true })} ` +
-		inputForm('/quizbot', 'format', 'Any format, e.g. gen9ou', 'Play') +
+		`${button('/quizbot', 'Random Battle')} ${challengeButton('Pick format &amp; team')}` +
 		`<br /><small>${QuizBot.BOT_NAME} answers problems from your setting too: Easy gets about half right, Hard most ` +
-		`of them. With your own team: <code>/challenge ${QuizBot.BOT_NAME}, gen9ou</code> (any format).</small></div>`;
+		`of them. <b>Pick format &amp; team</b> opens the usual challenge window: any format, with your own team.` +
+		`</small></div>`;
 	return html;
 }
 
@@ -470,8 +479,8 @@ export const commands: Chat.ChatCommands = {
 		if (!dexFormat.team) {
 			// your own team: the client's challenge window is where you pick it
 			const challenge = `/challenge ${QuizBot.BOT_NAME}, ${dexFormat.id}`;
-			return this.sendReplyBox(`${dexFormat.name} needs your own team. Type <code>${challenge}</code> ` +
-				`(or click <button class="button" name="send" value="${challenge}">Challenge ${QuizBot.BOT_NAME}</button>) ` +
+			return this.sendReplyBox(`${dexFormat.name} needs your own team. Click ` +
+				`${challengeButton(`Challenge ${QuizBot.BOT_NAME}`, dexFormat.id)} (or type <code>${challenge}</code>) ` +
 				`and pick the team in the challenge window. ${QuizBot.BOT_NAME} (${QuizBot.difficultyName(difficulty)}) ` +
 				`accepts right away and brings a legal team of his own.`);
 		}

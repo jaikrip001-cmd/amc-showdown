@@ -300,6 +300,13 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 		const dunce = side.active.find(p => p && !p.fainted && p.hasItem('duncecap'));
 		if (dunce) {
 			battle.add('-message', `${side.name} got the answer wrong! A random move was used.`);
+			if (dunce.hasAbility('contrary')) {
+				// easter egg: Contrary flips the drop into a rise
+				battle.add('-message', `${dunce.name}'s Dunce Cap activated! Wait—Contrary turned its confusion into confidence!`);
+				const rise = dunce.boostBy({ [stat]: 1 } as SparseBoostsTable);
+				if (rise) battle.add('-boost', dunce, stat, rise, '[silent]');
+				return;
+			}
 			battle.add('-message', `${dunce.name}'s Dunce Cap activated! Its ${names[stat]} fell!`);
 			const change = dunce.boostBy({ [stat]: -1 } as SparseBoostsTable);
 			// keep the client's stat display in step, without its own "fell" line

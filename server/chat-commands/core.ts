@@ -26,6 +26,18 @@ export const crqHandlers: { [k: string]: Chat.CRQHandler } = {
 		}
 
 		const targetUser = Users.get(target);
+		if (toID(target) === QuizBot.BOT_ID && !targetUser) {
+			// the quiz bot isn't a user, but the client's challenge window only opens for someone online
+			return {
+				id: target,
+				userid: QuizBot.BOT_ID,
+				name: QuizBot.BOT_NAME,
+				avatar: QuizBot.BOT_AVATAR,
+				group: ' ',
+				rooms: {},
+				status: 'Quiz bot: challenge me in any format',
+			};
+		}
 		if (!trustable || !targetUser) {
 			return {
 				id: target,
@@ -1626,6 +1638,8 @@ export const commands: Chat.ChatCommands = {
 			// the 1v1 quiz bot takes any challenge at once, with the team the client just sent
 			const error = await QuizBot.startBotBattle(user, connection, QuizBot.getDifficulty(user.id),
 				toID(formatName) || QuizBot.DEFAULT_FORMAT);
+			// clear the client's "challenging..." state: there's no pending challenge to wait on
+			user.send(`|pm|${user.getIdentity()}| ${QuizBot.BOT_NAME}|/challenge`);
 			if (error) return this.popupReply(error);
 			return;
 		}

@@ -1,4 +1,6 @@
 export const Aliases: import('../sim/dex').AliasesTable = {
+	// AMC Showdown's custom item
+	duncehat: "Dunce Cap",
 	// formats
 	randbats: "[Gen 9] Random Battle",
 	randbat: "[Gen 9] Random Battle",
