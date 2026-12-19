@@ -31,8 +31,8 @@ export type PartLabel = 'A' | 'B' | 'C' | 'D';
 /** '' = the whole question (graded on its final answer) */
 export type Label = PartLabel | '';
 export const METEOR_SECONDS = 15;
-/** after the round clock runs out, someone who answered right but hasn't picked a move gets this long to pick */
-export const GRACE_SECONDS = 15;
+/** how long the party has to pick moves before anyone still picking gets a random one (an away player can't stall the raid) */
+export const PICK_SECONDS = 120;
 /** the countdown for each part (or whole question) */
 export const PART_SECONDS = 75;
 /** damage multiplier by answer speed: [answered within this many seconds, multiplier]; slower: 0.5x */
@@ -406,7 +406,7 @@ function title(q: TeamQuestion) {
 
 export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomid: string): string {
 	return `<div class="infobox"><b>&#9876;&#65039; Raid round: you answer ${partName(label)}!</b> ` +
-		`<small>(answer and pick your move in any order)</small> ` +
+		`<small>(your move is picked: answer to land it)</small> ` +
 		`<small>${title(q)} &middot; ${esc(q.division)} Team &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		answerForm(roomid, q.id, label) + FULLSCREEN +
@@ -592,8 +592,6 @@ interface Round {
 	results: Map<string, RaidLogEntry['outcome']>;
 	/** slot -> damage multiplier from answer speed (0 for wrong, skip or timeout) */
 	speed: Map<string, number>;
-	/** the clock ran out while someone who answered right was still picking a move: they got a short extra wait */
-	grace?: boolean;
 	/** players who switched instead of attacking: no question for them this round */
 	skipped?: Set<string>;
 	/** the shared clock: every part question of the round ends at endAt */
@@ -728,7 +726,7 @@ export class RaidController {
 		if (round && pq) {
 			try {
 				const id = `raidq${round.num}`;
-				const left = Math.max(1, Math.ceil((round.endAt - Date.now()) / 1000));
+				const left = Math.max(1, Math.ceil((pq.endAt - Date.now()) / 1000));
 				to.sendTo(roomid, `|uhtml|${id}|${renderPart(pq.q, pq.label, PART_SECONDS, roomid)}`);
 				to.sendTo(roomid, `|uhtml|${id}t|${QuizGate.renderTimer(Math.min(left, PART_SECONDS), PART_SECONDS)}`);
 			} catch {}
@@ -789,16 +787,22 @@ export class RaidController {
 			startAt: now, endAt: now + PART_SECONDS * 1000, timeout: null, ticker: null, meteor: null, done: false,
 			skipped: new Set(),
 		};
-		// everyone sees their part now, while they pick their move, on one clock for the whole party
-		for (const p of players) this.present(p, round);
-		round.timeout = setTimeout(() => this.deadline(round), PART_SECONDS * 1000);
+		// each player's part shows, with their own clock, once they pick their move
+		round.timeout = setTimeout(() => this.deadline(round), PICK_SECONDS * 1000);
 		round.ticker = setInterval(() => {
-			if (this.round !== round || round.done || this.battle.ended || !round.open.size) return this.stopTicker(round);
-			const left = Math.max(0, Math.ceil((round.endAt - Date.now()) / 1000));
-			for (const slot of round.open.keys()) {
-				this.battle[slot as 'p1']?.sendRoom(`|uhtmlchange|raidq${round.num}t|${QuizGate.renderTimer(left, PART_SECONDS)}`);
+			if (this.round !== round || round.done || round.meteor || this.battle.ended) return this.stopTicker(round);
+			const t = Date.now();
+			for (const [slot, pq] of [...round.open]) {
+				const p = this.battle[slot as 'p1'];
+				if (!p) continue;
+				const left = Math.max(0, Math.ceil((pq.endAt - t) / 1000));
+				if (left <= 0) {
+					this.resolvePart(p, '');
+					continue;
+				}
+				p.sendRoom(`|uhtmlchange|raidq${round.num}t|${QuizGate.renderTimer(left, PART_SECONDS)}`);
+				if (left % 3 === 0) this.refreshFullPage();
 			}
-			if (left % 3 === 0) this.refreshFullPage();
 		}, 1000);
 		this.showStatus(round);
 		return round;
@@ -827,14 +831,13 @@ export class RaidController {
 				label = PART_LABELS.find(L => !used.has(L)) || PART_LABELS[(round.num + round.assign.size - 1) % PART_LABELS.length];
 			}
 			round.assign.set(p.slot, { q: round.q, label });
-			this.present(p, round);
 			added = true;
 		}
 		if (added) this.showStatus(round, true);
 	}
 
-	/** Show a player their part of the round (the answer box works before they pick a move). */
-	present(player: RoomBattlePlayer, round: Round) {
+	/** Show a player their part of the round, once they've picked their move; their own clock starts now. */
+	present(player: RoomBattlePlayer, round: Round, choice: string, rqid: number) {
 		const assigned = round.assign.get(player.slot);
 		if (!assigned) return;
 		let html;
@@ -845,14 +848,14 @@ export class RaidController {
 			round.assign.delete(player.slot);
 			return;
 		}
+		const now = Date.now();
 		round.open.set(player.slot, {
-			q: assigned.q, label: assigned.label, choice: '', rqid: player.request.rqid,
-			timeout: null, ticker: null, startAt: round.startAt, endAt: round.endAt, total: PART_SECONDS,
+			q: assigned.q, label: assigned.label, choice, rqid,
+			timeout: null, ticker: null, startAt: now, endAt: now + PART_SECONDS * 1000, total: PART_SECONDS,
 		});
 		const id = `raidq${round.num}`;
 		player.sendRoom(`|uhtml|${id}|${html}`);
-		const left = Math.max(1, Math.ceil((round.endAt - Date.now()) / 1000));
-		player.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(Math.min(left, PART_SECONDS), PART_SECONDS)}`);
+		player.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(PART_SECONDS, PART_SECONDS)}`);
 	}
 
 	/** What this player's Fullscreen tab shows right now. */
@@ -872,7 +875,7 @@ export class RaidController {
 			const done = round.results.get(player.slot);
 			return renderFullPageWaiting(roomid, status, done ? 'Answer in! Waiting for your teammates.' : undefined);
 		}
-		const left = Math.max(0, Math.ceil((round.endAt - Date.now()) / 1000));
+		const left = Math.max(0, Math.ceil((pq.endAt - Date.now()) / 1000));
 		return renderFullPage(pq.q, pq.label, false, left, PART_SECONDS, roomid, status);
 	}
 	refreshFullPage() {
@@ -900,33 +903,21 @@ export class RaidController {
 		this.refreshFullPage();
 	}
 
-	/** The round's clock ran out: unanswered parts are skipped, and anyone without a move gets a random one. */
+	/**
+	 * The round's pick clock ran out: anyone still without a move gets a random one at 0.5x (so an away player
+	 * can't stall the raid). Players already answering keep their own question clock.
+	 */
 	deadline(round: Round) {
 		if (this.round !== round || round.done || this.battle.ended) return;
 		round.timeout = null;
-		for (const slot of [...round.open.keys()]) {
-			const p = this.battle[slot as 'p1'];
-			if (p) this.resolvePart(p, '');
-		}
-		const late = this.participants().filter(p => !round.held.has(p.slot) && round.results.get(p.slot) === 'correct');
-		if (late.length && !round.grace) {
-			// they answered right and are still picking: don't pick for them yet
-			round.grace = true;
-			for (const p of late) {
-				p.sendRoom(`|error|Time's up for answering. Pick your move in the next ${GRACE_SECONDS} seconds, or a random one is used.`);
-			}
-			round.timeout = setTimeout(() => this.deadline(round), GRACE_SECONDS * 1000);
-			this.forceMoves(round);
-		} else {
-			this.forceMoves(round);
-		}
+		this.forceMoves(round);
 	}
 
-	/** Anyone in the round still without a move gets a random one. */
+	/** Anyone in the round who hasn't picked a move yet gets a random one. */
 	forceMoves(round: Round) {
 		for (const p of this.participants()) {
-			if (round.held.has(p.slot)) continue;
-			if (round.grace && round.results.get(p.slot) === 'correct' && round.timeout) continue;
+			if (round.held.has(p.slot) || round.open.has(p.slot)) continue;
+			p.sendRoom(`|error|Nobody picked a move for ${Math.round(PICK_SECONDS / 60)} minutes, so a random one was used.`);
 			const choice = QuizGate.randomMoveChoice(p.request.request) || 'default';
 			if (round.results.get(p.slot) !== 'correct') void this.battle.stream.write(`>quizresult ${p.slot} blank`);
 			if (!round.speed.has(p.slot)) round.speed.set(p.slot, TIMEOUT_MULT);
@@ -960,17 +951,19 @@ export class RaidController {
 			return;
 		}
 		if (open) {
-			// the question is still up: the move waits for the answer (re-picking just changes the move)
+			// the question is up: the move waits for the answer (re-picking just changes the move)
 			open.choice = choice;
 			open.rqid = rqid;
 			this.showStatus(round, true);
 			return;
 		}
-		const outcome = round.results.get(player.slot);
-		if (outcome && outcome !== 'correct') {
-			// answered wrong (or skipped) before picking: the move is random
-			choice = QuizGate.randomMoveChoice(player.request.request) || choice;
-			void this.battle.stream.write(`>quizresult ${player.slot} ${outcome === 'wrong' ? 'wrong none' : 'blank'}`);
+		if (round.assign.has(player.slot) && !round.results.has(player.slot)) {
+			// move picked: now their part shows, and their clock starts
+			this.present(player, round, choice, rqid);
+			if (round.open.has(player.slot)) {
+				this.showStatus(round, true);
+				return;
+			}
 		}
 		this.hold(player, choice);
 	}
@@ -1171,6 +1164,10 @@ export class RaidController {
 			return;
 		}
 		if (round.meteor && (!tag || tag === meteorTag)) return this.answerMeteor(player, text);
+		if (round.assign.has(player.slot) && !round.results.has(player.slot)) {
+			player.sendRoom(`|error|Pick your move first: your raid question shows up once you have.`);
+			return;
+		}
 		player.sendRoom(`|error|You don't have a raid question right now${round.assign.size ? ` (waiting for your teammates)` : ``}.`);
 	}
 

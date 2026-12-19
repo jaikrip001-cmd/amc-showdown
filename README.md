@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.2** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.5** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
@@ -87,11 +87,12 @@ Three players team up against one raid boss run by the server. Two formats, both
 - **Your moves**: attacks always go to the boss, support moves (Helping Hand, Heal Pulse, Coaching, ...) only work on
   teammates, and side moves (Reflect, Tailwind, Life Dew, Heal Bell, ...) cover the whole party and never the boss.
 - **Each turn is one FAMAT Team question**: every player answers their own part (A, B or C, rotating each round) by
-  typing it. Your part shows up as soon as the turn starts, so you can read it while you pick your move, and answer
-  and pick in any order. A question with no per-part answers is played whole, and all three get the same one.
-- **One 75-second clock for the whole party**: the faster a right answer, the harder your move hits the boss: within
+  typing it. Pick your move first: then your part shows up, with your own 75-second clock. A question with no
+  per-part answers is played whole, and all three get the same one.
+- **Your own 75-second clock**, from when you pick: the faster a right answer, the harder your move hits the boss: within
   25s 2x, within 50s 1x, after that 0.5x. Skip or run out of time: random move at 0.5x. Wrong: random move that does no
-  damage to the boss. A live round bar shows who has answered and who has picked a move.
+  damage to the boss. A live round bar shows who has answered and who has picked a move. Anyone who hasn't picked a
+  move after 2 minutes gets a random one at 0.5x, so one away player can't stall the raid.
 - **Team Meteor**: all three get 15 seconds to answer the question's final answer (the parts put together, like
   "DC/AB"), or part D when the key only has the parts. 1 right gives the party 1.25x
   damage that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed bonus. No part D, no Team Meteor.
@@ -205,6 +206,14 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.4.5: Team Raid questions wait for your move
+- Your raid question and its clock now only show up **after you pick your move**. The clock starts when you pick, so
+  no one runs out of time (and gets a random move) while still choosing. Each player has their own 75-second clock;
+  speed bonuses (2x / 1x / 0.5x) count from your pick.
+- Anyone who hasn't picked a move 2 minutes into the turn gets a random one at 0.5x, so an away player can't stall the
+  raid.
+- Server only: no new data, no config changes.
 
 ### 1.4.4: One version box at a time
 - Clicking the version line on the `/amchome` card, or typing `/amcversion`, again now redraws the one version box

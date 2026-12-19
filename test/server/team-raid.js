@@ -727,31 +727,35 @@ describe('Team Raid', () => {
 			assert.match(log(), /\|-message\|Status conditions and percentage-based moves don't work on the boss/);
 		});
 
-		it('shows every part at the start of the turn, on one clock, before anyone picks a move', async () => {
+		it('shows nobody a question or a clock until they pick a move', async () => {
 			create('Algebra I');
 			await sleep(50);
 			const round = battle.raid.round;
 			assert(round, 'the round starts with the turn');
-			assert.equal(round.open.size, 3);
-			assert.equal(round.held.size, 0);
-			assert(round.endAt - round.startAt === TeamRaid.PART_SECONDS * 1000);
-			const opens = [...round.open.values()];
-			assert(opens.every(o => o.endAt === round.endAt), 'one shared deadline');
+			assert.equal(round.assign.size, 3, 'every part is dealt');
+			assert.equal(round.open.size, 0, 'but no question is up yet');
+			battle.answer(users[0], '11');
+			assert(!round.results.has('p1'), 'no answering before picking a move');
+			battle.choose(users[0], 'move 4');
+			const pq = round.open.get('p1');
+			assert(pq, 'picking a move shows the part');
+			assert.equal(pq.choice, 'move 4');
+			assert(pq.endAt - pq.startAt === TeamRaid.PART_SECONDS * 1000, 'with its own clock, from the pick');
+			assert(!round.open.has('p2'));
 		});
 
-		it('lets a player answer first and pick the move after', async () => {
+		it('lands the picked move once the part is answered right', async () => {
 			create('Algebra I');
 			await sleep(50);
 			const round = battle.raid.round;
 			const key = { A: '11', B: '1/30', C: '55' };
 			const [u1, u2, u3] = users;
+			battle.choose(u1, 'move 4');
 			battle.answer(u1, key[round.assign.get('p1').label]);
 			assert.equal(round.results.get('p1'), 'correct');
-			assert(!round.held.has('p1'), 'no move yet');
-			battle.choose(u1, 'move 4');
 			assert.equal(round.held.get('p1'), 'move 4', 'a right answer keeps the picked move');
-			battle.answer(u2, '999');
 			battle.choose(u2, 'move 4');
+			battle.answer(u2, '999');
 			assert(round.held.has('p2'));
 			battle.choose(u3, 'move 4');
 			battle.answer(u3, key[round.assign.get('p3').label]);
@@ -760,18 +764,24 @@ describe('Team Raid', () => {
 			assert.match(log(), /Raider 2 got the answer wrong! A random move was used\./);
 		});
 
-		it('ends the round on the shared clock, with random moves for anyone who did not pick', async () => {
+		it('skips a part whose own clock runs out, and only random-picks for a player who never picked', async () => {
 			create('Geometry');
 			await sleep(50);
 			const round = battle.raid.round;
 			battle.choose(users[0], 'move 4');
-			battle.answer(users[0], String({ A: 1, B: 2, C: 3 }[round.assign.get('p1').label]));
+			battle.choose(users[1], 'move 4');
+			round.open.get('p2').endAt = Date.now() - 1;
+			await sleep(1100);
+			assert.equal(round.results.get('p2'), 'blank', 'p2\'s own clock ran out');
+			assert.equal(round.speed.get('p2'), TeamRaid.TIMEOUT_MULT, 'running out still hits, at 0.5x');
+			assert(round.open.has('p1'), 'p1 still has time');
 			battle.raid.deadline(round);
+			assert(round.held.has('p3'), 'p3 never picked: random move');
+			assert(round.open.has('p1'), 'p1 is still answering');
+			battle.answer(users[0], String({ A: 1, B: 2, C: 3 }[round.assign.get('p1').label]));
 			await sleep(100);
 			assert(round.done);
 			assert.equal(battle.turn, 2);
-			assert.equal(battle.raid.logs.get('p2')[0].outcome, 'blank');
-			assert.equal(round.speed.get('p2'), TeamRaid.TIMEOUT_MULT, 'running out still hits, at 0.5x');
 		});
 
 		it('has a Fullscreen tab with your part, then Team Meteor, then a waiting page', async () => {
@@ -781,13 +791,14 @@ describe('Team Raid', () => {
 			assert.match(TeamRaid.renderPart(round.q, 'A', 75, room.roomid), /view-amcraid/);
 			const page = () => battle.raid.fullPage(battle.p1);
 			const label = round.assign.get('p1').label;
+			battle.choose(users[0], 'move 4');
 			assert.match(page(), new RegExp(`You answer part ${label}`));
 			assert.match(page(), /name="raidanswer"/);
 			const key = { A: '11', B: '1/30', C: '55' };
 			for (const [i, user] of users.entries()) {
 				battle.choose(user, 'move 4');
-				if (i === 0) assert.match(page(), /Waiting for your teammates|picking a move|Raid round/);
 				battle.answer(user, key[round.assign.get(`p${i + 1}`).label]);
+				if (i === 0) assert.match(page(), /Waiting for your teammates|picking a move|Raid round/);
 			}
 			assert(round.meteor);
 			assert.match(page(), /Team Meteor! Everyone answers part D/);
@@ -807,24 +818,8 @@ describe('Team Raid', () => {
 			await sleep(10);
 			assert.equal(round.assign.get('p3').q.id, round.q.id, 'the same question');
 			assert.equal(round.assign.get('p3').label, label, 'the part nobody had');
-			assert(round.open.has('p3'), 'the question is up');
-		});
-
-		it('waits for a player who answered right to pick their move before using a random one', async () => {
-			create('Geometry');
-			await sleep(50);
-			const round = battle.raid.round;
-			battle.answer(users[0], String({ A: 1, B: 2, C: 3 }[round.assign.get('p1').label]));
-			battle.choose(users[1], 'move 4');
 			battle.choose(users[2], 'move 4');
-			battle.raid.deadline(round);
-			assert(round.grace);
-			assert(!round.held.has('p1'), 'no random move yet');
-			assert(round.held.has('p2') && round.held.has('p3'));
-			battle.choose(users[0], 'move 1');
-			assert.equal(round.held.get('p1'), 'move 1', 'the picked move, not a random one');
-			await sleep(100);
-			assert(round.done);
+			assert(round.open.has('p3'), 'the question is up once they pick');
 		});
 
 		it('sends the host the question-set menus once they are in the battle room', async () => {
@@ -858,7 +853,7 @@ describe('Team Raid', () => {
 			await sleep(50);
 			battle.choose(users[0], 'move 4');
 			const round = battle.raid.round;
-			assert.equal(round.open.size, 3, 'every question is up from the start of the turn');
+			assert.equal(round.open.size, 1, 'only the player who picked has a question up');
 			// p2 and p3 have only one Pokemon, so "move" is all they can do; a held choice can't be undone
 			battle.answer(users[0], 'skip');
 			battle.undo(users[0], '');

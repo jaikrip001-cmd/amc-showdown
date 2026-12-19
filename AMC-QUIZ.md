@@ -53,10 +53,9 @@ etc.) cover the whole party. The party wins by knocking the boss out.
 
 Each turn is a round built from one FAMAT Team question:
 - Each player answers their own lettered part (A, B or C; the letters rotate every round) by typing the answer. The
-  parts show up when the turn starts, so players read them while picking a move and can answer and pick in any order.
-  The whole party shares one 75-second clock from the start of the turn, and a round bar shows who has answered and
-  picked. A right answer's speed sets that player's damage against the boss that turn: within 25s 2x, within 50s 1x,
-  after that 0.5x. Skip or timeout: random move at 0.5x (players with no move when the clock runs out get a random
+  part shows up once the player picks a move, with that player's own 75-second clock from the pick, and a round bar
+  shows who has answered and picked. A right answer's speed sets that player's damage against the boss that turn: within 25s 2x, within 50s 1x,
+  after that 0.5x. Skip or timeout: random move at 0.5x (players with no move 2 minutes into the turn get a random
   one). Wrong: random move that does no damage to the boss (0x). The boss never gets boosts from wrong answers.
 - If the question has a part D, all three players then get 15 seconds for **Team Meteor**: 1 right gives the party
   1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed multiplier.
