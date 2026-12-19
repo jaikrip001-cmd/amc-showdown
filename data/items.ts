@@ -8208,4 +8208,14 @@ export const Items: import('../sim/dex-items').ItemDataTable = {
 		gen: 8,
 		isNonstandard: "CAP",
 	},
+	duncecap: {
+		// AMC Showdown: a wrong quiz answer lowers the holder one stage instead of boosting the foe
+		// (sim/battle-stream.ts, quizresult). No effect of its own in battle. Looks like Metronome.
+		name: "Dunce Cap",
+		spritenum: 289,
+		fling: {
+			basePower: 30,
+		},
+		num: -100,
+	},
 };

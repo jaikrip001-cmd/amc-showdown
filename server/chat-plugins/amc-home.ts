@@ -115,9 +115,11 @@ function battleSettings(userid: string) {
 	const botLevels = QuizBot.DIFFICULTIES.map(d => button(
 		`/amchome bot ${d}`, QuizBot.difficultyName(d), { active: difficulty === d, small: true }
 	));
-	html += `<div style="margin-top:6px"><b>&#129302; Solo:</b> ${botLevels.join(' ')} ` +
-		`${button('/quizbot', `Play vs. ${QuizBot.BOT_NAME}`)}<br /><small>A Random Battle against a bot that answers ` +
-		`problems from your setting too: Easy gets about half right, Hard most of them.</small></div>`;
+	html += `<div style="margin-top:6px"><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}:</b> ${botLevels.join(' ')} ` +
+		`${button('/quizbot', 'Random Battle')} ${button('/quizbot gen9randomdoublesbattle', 'Random Doubles', { small: true })} ` +
+		inputForm('/quizbot', 'format', 'Any format, e.g. gen9ou', 'Play') +
+		`<br /><small>${QuizBot.BOT_NAME} answers problems from your setting too: Easy gets about half right, Hard most ` +
+		`of them. With your own team: <code>/challenge ${QuizBot.BOT_NAME}, gen9ou</code> (any format).</small></div>`;
 	return html;
 }
 
@@ -445,7 +447,8 @@ export const commands: Chat.ChatCommands = {
 		`is needed to load newer code. !amcversion shows it to the room. Also /serverversion.`,
 	],
 	amcbot: 'quizbot',
-	quizbot(target, room, user) {
+	mrcommuting: 'quizbot',
+	async quizbot(target, room, user, connection) {
 		const [first = '', formatText = ''] = target.split(',').map(part => part.trim());
 		let difficulty = QuizBot.getDifficulty(user.id);
 		let format = formatText;
@@ -460,13 +463,27 @@ export const commands: Chat.ChatCommands = {
 			}
 		}
 		QuizBot.setDifficulty(user.id, difficulty);
-		const error = QuizBot.startBotBattle(user, difficulty, format ? toID(format) : undefined);
+		const formatid = toID(format) || QuizBot.DEFAULT_FORMAT;
+		const formatError = QuizBot.botFormatError(formatid);
+		if (formatError) throw new Chat.ErrorMessage(formatError);
+		const dexFormat = Dex.formats.get(formatid);
+		if (!dexFormat.team) {
+			// your own team: the client's challenge window is where you pick it
+			const challenge = `/challenge ${QuizBot.BOT_NAME}, ${dexFormat.id}`;
+			return this.sendReplyBox(`${dexFormat.name} needs your own team. Type <code>${challenge}</code> ` +
+				`(or click <button class="button" name="send" value="${challenge}">Challenge ${QuizBot.BOT_NAME}</button>) ` +
+				`and pick the team in the challenge window. ${QuizBot.BOT_NAME} (${QuizBot.difficultyName(difficulty)}) ` +
+				`accepts right away and brings a legal team of his own.`);
+		}
+		const error = await QuizBot.startBotBattle(user, connection, difficulty, formatid);
 		if (error) throw new Chat.ErrorMessage(error);
 	},
 	quizbothelp: [
-		`/quizbot [easy|normal|hard], [format] - Start a 1v1 quiz battle against ${QuizBot.BOT_NAME}, a server-run bot ` +
+		`/quizbot [easy|normal|hard], [format] - Start a quiz battle against ${QuizBot.BOT_NAME}, a server-run bot ` +
 		`that answers problems from your level or FAMAT setting before each move. Default: your last difficulty ` +
-		`(Normal at first) in [Gen 9] Random Battle. Other random-team singles formats work too.`,
+		`(Normal at first) in [Gen 9] Random Battle. Any singles or doubles format works.`,
+		`/challenge ${QuizBot.BOT_NAME}, [format] - Play the bot in any format with your own team (the client's ` +
+		`challenge window picks it). The bot brings a legal team of its own and uses your /quizbot difficulty.`,
 	],
 	amchomehelp: [
 		`/amchome - Show the AMC Showdown card: pick 1v1 Battle or Team Raid problems, and see the rules and commands.`,

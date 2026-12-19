@@ -5715,4 +5715,31 @@ export const Abilities: import('../sim/dex-abilities').AbilityDataTable = {
 		rating: 3,
 		num: -3,
 	},
+	orbitalcommand: {
+		// AMC Showdown: Mr. Commuting's G-Max Orbeetle (server/quiz-bot.ts). Not for teams players build.
+		isNonstandard: "Custom",
+		onStart(pokemon) {
+			this.field.addPseudoWeather('gravity', pokemon, pokemon.getAbility());
+		},
+		onBasePowerPriority: 21,
+		onBasePower(basePower, attacker, defender, move) {
+			// the buffed G-Max Gravitas hits at 150
+			if (move.id === 'gmaxgravitas') basePower = Math.max(basePower, 150);
+			if (this.field.getPseudoWeather('gravity') && ['Psychic', 'Ground'].includes(move.type)) {
+				return this.modify(basePower, 1.3);
+			}
+			return basePower;
+		},
+		onAfterMoveSecondarySelf(source, target, move) {
+			// the buffed G-Max Gravitas also lowers every foe's Sp. Def and evasion
+			if (move.id !== 'gmaxgravitas') return;
+			for (const foe of source.foes()) {
+				this.boost({ spd: -1, evasion: -1 }, foe, source, this.effect);
+			}
+		},
+		flags: { cantsuppress: 1, notrace: 1, failroleplay: 1, noreceiver: 1, failskillswap: 1, noentrain: 1 },
+		name: "Orbital Command",
+		rating: 5,
+		num: -100,
+	},
 };

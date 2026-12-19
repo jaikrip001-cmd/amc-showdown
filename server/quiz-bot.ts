@@ -1,8 +1,10 @@
 /**
  * 1v1 quiz bot: practice AMC or FAMAT quiz battles alone.
  *
- * `/quizbot [easy|normal|hard]` starts a random-team singles battle (Gen 9 Random Battle by default) against
- * "AMC Bot", a server-run player. The player gets the usual problem before every move. The bot plays by the
+ * `/quizbot [easy|normal|hard]` starts a Gen 9 Random Battle against "Mr. Commuting", a server-run player.
+ * Any two-player format works: `/quizbot hard, gen9vgc2025regi`, or challenge "Mr. Commuting" from the client in
+ * any format with your own team. For bring-your-own-team formats the bot builds a legal team from random-battle
+ * sets (see makeBotTeam). The player gets the usual problem before every move. The bot plays by the
  * same rules:
  * - Before each move it "answers" a problem drawn from the player's own setting (AMC 8 / 10 / 12 / Mix, or the
  *   FAMAT division and test), after a short think. How often it gets one right depends on the difficulty, the
@@ -11,10 +13,14 @@
  * - Wrong: a random legal move, and the player's active Pokemon gets a random +1, just like a player's miss.
  * When one of its Pokemon faints it sends in the one that hits hardest, and it Terastallizes when that pays off.
  */
+import { Utils } from '../lib';
+import { Teams } from '../sim/teams';
 import * as QuizGate from './quiz-gate';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
 
-export const BOT_NAME = 'AMC Bot';
+export const BOT_NAME = 'Mr. Commuting';
+/** toID(BOT_NAME), written out: this module also loads in child processes where toID isn't a global yet */
+export const BOT_ID = 'mrcommuting';
 export const DEFAULT_FORMAT = 'gen9randombattle';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -75,13 +81,234 @@ export function questionLabel(q: QuizGate.QuizQuestion) {
 	return `${q.exam} #${q.num}`;
 }
 
-/** Can the bot play this format? Singles, two players, and the server makes both teams. */
+/** Can the bot play this format? Any two-player format (singles, doubles, triples), but not Team Raid. */
 export function botFormatError(formatid: string): string | null {
 	const format = Dex.formats.get(formatid);
 	if (!format.exists || format.effectType !== 'Format') return `"${formatid}" isn't a format on this server.`;
-	if (!format.team) return `The bot only plays random-team formats, like [Gen 9] Random Battle.`;
-	if ((format.gameType || 'singles') !== 'singles' || format.playerCount !== 2) {
-		return `The bot only plays singles (1v1) formats, like [Gen 9] Random Battle.`;
+	if (format.playerCount !== 2 || ['freeforall', 'multi'].includes(format.gameType)) {
+		return `${BOT_NAME} only plays two-player formats (singles or doubles), not ${format.name}.`;
+	}
+	return null;
+}
+
+/** Random-team formats whose sets the bot can borrow: same mod first, then same gen; same game type first. */
+function setSources(format: Format): string[] {
+	const all = Dex.formats.all().filter(f => f.team && f.effectType === 'Format' && f.playerCount === 2 &&
+		!['freeforall', 'multi'].includes(f.gameType) && !f.team.includes('Factory') && !f.team.includes('BSS'));
+	const gameType = format.gameType || 'singles';
+	const rank = (f: Format) => (f.mod === format.mod ? 0 : 4) + (f.gameType === gameType ? 0 : 2) +
+		(f.team === 'random' ? 0 : 1);
+	return all.filter(f => f.mod === format.mod || Dex.forFormat(f).gen === Dex.forFormat(format).gen)
+		.sort((a, b) => rank(a) - rank(b)).map(f => f.id).slice(0, 6);
+}
+
+/**
+ * The bot's signature Pokemon: one per team, picked at random each battle (Tera Rabsca, G-Max Orbeetle or Mega
+ * Heracross), in any format. It is put on the team as written, without the format's checks, and the battle is told
+ * (`>quizbotsig`) about its custom stats, ability and power, so Tera, Gigantamax and Mega Evolution work in any gen.
+ */
+export interface Signature {
+	species: string;
+	/** the power it uses on its first move; the battle enables it for this Pokemon even where the format can't */
+	power: 'tera' | 'dynamax' | 'mega';
+	/** custom base stats by forme name, applied whenever it is in that forme */
+	stats: { [forme: string]: Partial<StatsTable> };
+	/** ability after Mega Evolving */
+	megaAbility?: string;
+	/** its level in random formats (others use the format's level) */
+	randomLevel: number;
+	/** teammates it's built around (species ids), drawn before random ones */
+	partners: { singles: string[], doubles: string[] };
+	set: Omit<PokemonSet, 'level'>;
+}
+const SPREAD = (stats: Partial<StatsTable>): StatsTable => ({
+	hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0, ...stats,
+});
+const IVS: StatsTable = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+export const TERA_RABSCA: Signature = {
+	species: 'Rabsca', power: 'tera', randomLevel: 91,
+	stats: { 'Rabsca': { spa: 120, spe: 150 } },
+	set: {
+		name: 'Rabsca', species: 'Rabsca', item: 'Twisted Spoon', ability: 'Psychic Surge', gender: '',
+		moves: ['Expanding Force', 'Bug Buzz', 'Protect', 'Earth Power'], nature: 'Timid', teraType: 'Psychic',
+		evs: SPREAD({ hp: 4, spa: 252, spe: 252 }), ivs: IVS,
+	},
+	partners: {
+		// fast pivots and setup sweepers that love Psychic Terrain's priority block
+		singles: [
+			'hawlucha', 'sneasler', 'polteageist', 'ironvaliant', 'greattusk', 'kingambit', 'volcarona', 'roaringmoon',
+			'gholdengo', 'dragapult', 'weavile', 'heatran', 'corviknight', 'tinglu', 'cinderace',
+		],
+		// spread Expanding Force partners, Tailwind / redirection support
+		doubles: [
+			'chiyu', 'ironcrown', 'armarouge', 'hatterene', 'tornadus', 'whimsicott', 'urshifurapidstrike',
+			'ogerponhearthflame', 'maushold', 'incineroar', 'fluttermane', 'landorus', 'farigiraf', 'gallade', 'primarina',
+		],
+	},
+};
+const ORBEETLE_STATS = { hp: 90, atk: 45, def: 115, spa: 145, spd: 125, spe: 120 };
+export const GMAX_ORBEETLE: Signature = {
+	species: 'Orbeetle', power: 'dynamax', randomLevel: 86,
+	stats: { 'Orbeetle': ORBEETLE_STATS, 'Orbeetle-Gmax': ORBEETLE_STATS },
+	set: {
+		// Psychic becomes the buffed G-Max Gravitas; Earth Power and Focus Blast never miss or get resisted under Gravity
+		name: 'Orbeetle', species: 'Orbeetle', item: 'Life Orb', ability: 'Orbital Command', gender: '', gigantamax: true,
+		moves: ['Psychic', 'Earth Power', 'Focus Blast', 'Bug Buzz'], nature: 'Timid', teraType: 'Psychic',
+		evs: SPREAD({ hp: 4, spa: 252, spe: 252 }), ivs: IVS,
+	},
+	partners: {
+		singles: [
+			'zygarde', 'darkrai', 'excadrill', 'landorustherian', 'koraidon', 'miraidon', 'tinglu', 'hooh', 'arceusground',
+			'calyrexshadow', 'kyuremwhite', 'yveltal', 'garchomp', 'deoxysspeed', 'corviknight',
+		],
+		doubles: [
+			'groudon', 'landorus', 'dracozolt', 'kyogre', 'indeedeef', 'chiyu', 'calyrexshadow', 'fluttermane', 'incineroar',
+			'tornadus', 'venusaur', 'lilliganthisui', 'rhyperior', 'ogerponhearthflame', 'porygon2', 'tyranitar',
+		],
+	},
+};
+export const MEGA_HERACROSS: Signature = {
+	species: 'Heracross', power: 'mega', randomLevel: 80, megaAbility: 'Speed Boost',
+	// the Ubers spread: 80 HP / 185 Atk / 100 Def / 40 SpA / 95 SpD / 125 Spe
+	stats: { 'Heracross-Mega': { atk: 185, def: 100, spa: 40, spd: 95, spe: 125 } },
+	set: {
+		name: 'Heracross', species: 'Heracross', item: 'Heracronite', ability: 'Moxie', gender: '',
+		moves: ['Close Combat', 'Megahorn', 'First Impression', 'Stone Edge'], nature: 'Jolly', teraType: 'Bug',
+		evs: SPREAD({ atk: 252, def: 4, spe: 252 }), ivs: IVS,
+	},
+	partners: {
+		// wallbreakers, hazard setters and pivots that clear its checks
+		singles: [
+			'koraidon', 'miraidon', 'necrozmaduskmane', 'zaciancrowned', 'calyrexshadow', 'eternatus', 'tinglu',
+			'arceusground', 'groudon', 'deoxysspeed', 'hooh', 'kyogre', 'giratinaorigin', 'yveltal', 'tapulele',
+		],
+		// Fake Out / priority protection, redirection for its Flying weakness, speed control
+		doubles: [
+			'indeedeef', 'calyrexshadow', 'miraidon', 'koraidon', 'zaciancrowned', 'ogerponwellspring', 'tornadus',
+			'incineroar', 'chiyu', 'fluttermane', 'ragingbolt', 'kyogre', 'farigiraf', 'whimsicott', 'lunala',
+		],
+	},
+};
+export const SIGNATURES = [TERA_RABSCA, GMAX_ORBEETLE, MEGA_HERACROSS];
+/** Gen 1-3 have no abilities, held items or Physical/Special split to speak of, so no signature there */
+const SIGNATURE_MIN_GEN = 4;
+
+/** A random signature for this battle, or null in Gen 1-3. */
+export function pickSignature(format: Format, rng: () => number = Math.random): Signature | null {
+	if (Dex.forFormat(format).gen < SIGNATURE_MIN_GEN) return null;
+	return SIGNATURES[Math.floor(rng() * SIGNATURES.length)];
+}
+
+/** The signature's set for this format: moves the format's gen doesn't have are dropped. */
+function signatureSet(sig: Signature, dex: ModdedDex, level?: number): PokemonSet {
+	const set = Utils.deepClone(sig.set) as PokemonSet;
+	set.moves = set.moves.filter(move => dex.moves.get(move).exists);
+	if (level) set.level = level;
+	return set;
+}
+
+/** Shuffled random-battle sets for the signature's partners that exist in the format's gen. */
+function partnerSets(sig: Signature, format: Format): PokemonSet[] {
+	const dex = Dex.forFormat(format);
+	const doubles = (format.gameType || 'singles') !== 'singles';
+	let generator: any = null;
+	for (const id of [`gen${dex.gen}randombattle`, 'gen9randombattle']) {
+		try {
+			generator = Teams.getGenerator(id);
+			break;
+		} catch {}
+	}
+	if (!generator) return [];
+	const sets: PokemonSet[] = [];
+	for (const id of Utils.shuffle([...(doubles ? sig.partners.doubles : sig.partners.singles)])) {
+		// partners from later gens (Koraidon in a Gen 7 format) are skipped
+		const species = dex.species.get(id);
+		if (!species.exists || species.gen > dex.gen) continue;
+		try {
+			sets.push(generator.randomSet(id, {}, false, doubles) as PokemonSet);
+		} catch {}
+	}
+	return sets;
+}
+
+export interface BotTeam {
+	/** packed team, '' for "let the format make one" */
+	team: string;
+	/** the signature on it, if any */
+	signature: Signature | null;
+}
+
+/**
+ * The bot's team: a random signature, its partners, then random Pokemon. Random formats take the random ones from the
+ * format's own team. Other formats get partners and fillers from random-battle sets of the same mod or gen, at the
+ * format's level, each checked with the format's validator and then as a team; the signature itself skips the checks.
+ * null if no legal team was found.
+ */
+export function makeBotTeam(
+	formatid: string, tries = 40, sig = pickSignature(Dex.formats.get(formatid))
+): BotTeam | null {
+	const format = Dex.formats.get(formatid);
+	const dex = Dex.forFormat(format);
+	if (sig && !dex.species.get(sig.species).exists) sig = null;
+	if (format.team) {
+		let generated: PokemonSet[];
+		try {
+			generated = Teams.generate(format);
+		} catch {
+			return { team: '', signature: null };
+		}
+		if (!sig || !generated.length) return { team: '', signature: null };
+		const picked = [signatureSet(sig, dex, sig.randomLevel), ...partnerSets(sig, format)].slice(0, generated.length);
+		const seen = new Set(picked.map(set => dex.species.get(set.species).baseSpecies));
+		for (const set of generated) {
+			if (picked.length >= generated.length) break;
+			const base = dex.species.get(set.species).baseSpecies;
+			if (seen.has(base)) continue;
+			picked.push(set);
+			seen.add(base);
+		}
+		return { team: Teams.pack(Utils.shuffle(picked)), signature: sig };
+	}
+	const validator = TeamValidator.get(format);
+	const ruleTable = validator.ruleTable;
+	const size = Math.min(6, ruleTable.maxTeamSize);
+	const level: number | undefined = ruleTable.adjustLevel || ruleTable.maxLevel || undefined;
+	const itemClause = ruleTable.has('itemclause');
+	const sources = setSources(format);
+	if (!sources.length) return null;
+	for (let attempt = 0; attempt < tries; attempt++) {
+		const team: PokemonSet[] = [];
+		const species = new Set<string>(sig ? [dex.species.get(sig.species).baseSpecies] : []);
+		const items = new Set<string>(sig?.set.item ? [toID(sig.set.item)] : []);
+		// partners first (leaving a slot for the signature), on the first half of the attempts
+		const partners = sig && attempt < tries / 2 ? partnerSets(sig, format) : [];
+		const room = sig ? size - 1 : size;
+		for (let round = -1; round < 6 && team.length < room; round++) {
+			let sets: PokemonSet[];
+			try {
+				sets = round < 0 ? partners : Teams.generate(sources[(attempt + round) % sources.length]);
+			} catch {
+				continue;
+			}
+			for (const raw of sets) {
+				if (team.length >= room) break;
+				const set: PokemonSet = Utils.deepClone(raw);
+				if (level) set.level = level;
+				else delete (set as any).level; // the format's own default (100)
+				const base = dex.species.get(set.species).baseSpecies;
+				if (species.has(base) || (itemClause && set.item && items.has(toID(set.item)))) continue;
+				if (validator.validateSet(Utils.deepClone(set), {})) continue;
+				species.add(base);
+				if (set.item) items.add(toID(set.item));
+				team.push(set);
+			}
+		}
+		if (team.length < Math.max(room, ruleTable.minTeamSize - (sig ? 1 : 0))) continue;
+		if (validator.validateTeam(Utils.deepClone(team))) continue;
+		if (!sig) return { team: Teams.pack(team), signature: null };
+		const signed = [...team, signatureSet(sig, dex, level)];
+		// partners up front, the signature somewhere random among them
+		return { team: Teams.pack(Utils.shuffle(signed)), signature: sig };
 	}
 	return null;
 }
@@ -95,10 +322,27 @@ export class QuizBotController {
 	right = 0;
 	answered = 0;
 	thinking: NodeJS.Timeout | null = null;
-	constructor(battle: RoomBattle, difficulty: Difficulty, opponentId: ID) {
+	readonly signature: Signature | null;
+	constructor(battle: RoomBattle, difficulty: Difficulty, opponentId: ID, signature: Signature | null = null,
+		slot: SideID = 'p2') {
 		this.battle = battle;
 		this.difficulty = difficulty;
 		this.opponentId = opponentId;
+		this.signature = signature;
+		// the signature's custom stats, Mega ability and power (logged like a player's input, so replays match)
+		if (signature) {
+			const info = {
+				species: toID(signature.species), power: signature.power, stats: signature.stats,
+				megaAbility: signature.megaAbility ? toID(signature.megaAbility) : undefined,
+			};
+			void battle.stream.write(`>quizbotsig ${slot} ${JSON.stringify(info)}`);
+		}
+	}
+	/** what the battle's AI needs to know about the signature, e.g. "rabsca:tera" */
+	signatureArg() {
+		const sig = this.signature;
+		if (!sig) return '';
+		return ` ${toID(sig.species)}:${sig.power}`;
 	}
 
 	/** The bot got a request: switch-ins and team preview right away, moves after answering a problem. */
@@ -140,7 +384,8 @@ export class QuizBotController {
 		if (request.rqid !== rqid || request.isWait !== false) return;
 		request.isWait = true;
 		request.choice = choice || 'quizbot';
-		void this.battle.stream.write(choice ? `>${player.slot} ${choice}` : `>quizbot ${player.slot} ${this.difficulty}`);
+		const ai = `>quizbot ${player.slot} ${this.difficulty}${this.signatureArg()}`;
+		void this.battle.stream.write(choice ? `>${player.slot} ${choice}` : ai);
 	}
 
 	stop() {
@@ -158,16 +403,36 @@ export class QuizBotController {
 	}
 }
 
-/** Start a bot battle for this user. Returns an error message, or null once the battle room exists. */
-export function startBotBattle(user: User, difficulty: Difficulty, formatid = DEFAULT_FORMAT): string | null {
+/**
+ * Start a bot battle for this user. Random-team formats start right away; for any other format the user's team is
+ * the one their client sent with `/challenge Mr. Commuting, <format>` (or the last one it sent), checked like any
+ * challenge. Returns an error message, or null once the battle has started (or a popup has said why not).
+ */
+export async function startBotBattle(
+	user: User, connection: Connection, difficulty: Difficulty, formatid = DEFAULT_FORMAT
+): Promise<string | null> {
 	const error = botFormatError(formatid);
 	if (error) return error;
-	if (Rooms.global.lockdown) return `The server is restarting. Try again in a few minutes.`;
 	if (!user.named) return `Choose a name first.`;
+	const format = Dex.formats.get(formatid);
+	let team = '';
+	let ready: any = null;
+	if (!format.team) {
+		// validates the user's team (and lockdown, battle bans) just like a challenge
+		ready = await Ladders(format.id).prepBattle(connection, 'challenge');
+		if (!ready) return null;
+	} else if (Rooms.global.lockdown) {
+		return `The server is restarting. Try again in a few minutes.`;
+	}
+	const botTeam = makeBotTeam(format.id);
+	if (!botTeam) {
+		return `${BOT_NAME} couldn't build a legal team for ${format.name}. Try another format, like [Gen 9] OU.`;
+	}
+	if (ready) team = ready.settings.team;
 	const room = Rooms.createBattle({
-		format: Dex.formats.get(formatid).id,
-		players: [{ user, team: '' }],
-		quizBot: { difficulty },
+		format: format.id,
+		players: [{ user, team, rating: 0, hidden: ready?.settings.hidden, inviteOnly: ready?.settings.inviteOnly }],
+		quizBot: { difficulty, team: botTeam.team, signature: botTeam.signature },
 		challengeType: 'challenge',
 		rated: 0,
 	} as any);

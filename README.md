@@ -8,14 +8,14 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.6** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.7** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
 The server is hosted at **amc-showdown.tech**. Open
 [`https://play.pokemonshowdown.com/~~amc-showdown.tech:443`](https://play.pokemonshowdown.com/~~amc-showdown.tech:443),
-pick a name, and challenge a friend, or type `/quizbot` to play AMC Bot alone. Nothing to install: the normal Showdown
-client works.
+pick a name, and challenge a friend, or type `/quizbot` to play the bot, Mr. Commuting, alone. Nothing to
+install: the normal Showdown client works.
 
 ## How a turn works
 
@@ -43,9 +43,9 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   (`/famatdivision`) and test (`/famattest`). Every battle opens with a card to pick these before your first move.
 - **FAMAT solutions**: in FAMAT mode the end-of-battle review shows the worked solution under every problem you missed,
   cropped from the FAMAT solution PDFs, and a **Solution** button for the rest.
-- **Play vs. AMC Bot**: no one online? `/quizbot easy|normal|hard` (or **Play vs. AMC Bot** on the card) starts a
-  Random Battle against a server-run bot that plays by the same rules: it answers a problem from your own setting
-  before each move, and its misses give you the boost (see [AMC Bot](#amc-bot)).
+- **Play vs. Mr. Commuting**: no one online? `/quizbot easy|normal|hard` starts a Random Battle against a server-run
+  bot that plays by the same rules: it answers a problem from your own setting before each move, and its misses give
+  you the boost. Any singles or doubles format works, with your own team too (see [Mr. Commuting](#mr-commuting)).
 - **Team Raid (beta)**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
   questions together, with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
@@ -57,21 +57,51 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   restart to load newer code.
 - **Fails safe**: if the problem data is missing, the server logs an error and lets moves through.
 
-## AMC Bot
+## Mr. Commuting
 
-Practice alone, any time: `/quizbot` starts a **[Gen 9] Random Battle** against **AMC Bot**, run by the server. The
-**Play vs. AMC Bot** button on the `/amchome` card does the same, with Easy / Normal / Hard buttons next to it.
+Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pick Easy / Normal / Hard on the
+`/amchome` card (or `/quizbot easy|normal|hard`), then:
 
+- **Random formats**: `/quizbot` (or the **Random Battle** button) starts a [Gen 9] Random Battle at once.
+  `/quizbot gen9randomdoublesbattle`, `/quizbot hard, gen8randombattle` or the card's format box play other random
+  formats, singles or doubles.
+- **Any format with your own team**: type `/challenge Mr. Commuting, gen9ou` (any format: OU, Ubers, VGC, 1v1,
+  Doubles OU, Champions...), pick your team in the challenge window and send it. He accepts at once and brings a legal
+  team of his own, built from random-battle sets of the same generation and checked against the format's rules.
+  `/quizbot gen9ou` shows the same tip.
+
+How he plays:
 - You play exactly as in a normal quiz battle: a problem before every move, from your level or FAMAT setting.
-- Before each of its moves the bot "answers" a problem from **your** setting too, after a few seconds of thinking.
-  Right: the battle log says which problem it got, and it uses the move the raid boss AI picks (damage estimates,
+- Before each of his moves he "answers" a problem from **your** setting too, after a few seconds of thinking.
+  Right: the battle log says which problem he got, and he uses the move the raid boss AI picks (damage estimates,
   type matchups, KO chances, setup and recovery). Wrong: a random move, and your Pokémon gets the +1 boost.
-- How often it is right: about 45% on Easy, 65% on Normal and 85% on Hard for an average problem. Early problems on a
-  test are easier for it and late ones harder, AMC 8 is easier than AMC 12, and in FAMAT mode Algebra I and Geometry
-  are easier than Calculus. Easy also picks its moves more loosely; Hard plays sharply.
-- It sends in its hardest hitter when a Pokémon faints and Terastallizes when that pays off. At the end the battle
-  says how many problems it got right.
-- `/quizbot hard, gen8randombattle` plays another random-team singles format.
+- How often he is right: about 45% on Easy, 65% on Normal and 85% on Hard for an average problem. Early problems on a
+  test are easier for him and late ones harder, AMC 8 is easier than AMC 12, and in FAMAT mode Algebra I and Geometry
+  are easier than Calculus. Easy also picks moves more loosely; Hard plays sharply.
+- **His signature Pokémon**: every battle he brings one of three at random, in any format from Gen 4 on (the rest
+  of his team is built around it from its partner list, then random):
+  - **Tera Rabsca**: 120 base Sp. Atk and 150 base Speed, Psychic Surge, Twisted Spoon, Tera Psychic, Expanding Force /
+    Bug Buzz / Protect / Earth Power. It Terastallizes on its first move; the rest of his team saves Tera for it.
+  - **G-Max Orbeetle**: 90 / 45 / 115 / 145 / 125 / 120, and the new ability **Orbital Command** (Gravity on switch-in,
+    Psychic and Ground moves 1.3x while Gravity is up). Life Orb, Timid, Psychic / Earth Power / Focus Blast / Bug Buzz.
+    It Gigantamaxes on its first attack; its G-Max Gravitas hits at 150 power and lowers every foe's Sp. Def and evasion.
+  - **Mega Heracross** (Ubers spread): 80 / 185 / 100 / 40 / 95 / 125 and Speed Boost once it Mega Evolves. Jolly,
+    252 Atk / 4 Def / 252 Spe, Close Combat / Megahorn / First Impression / Stone Edge (Pin Missile in Gen 6).
+  - The signature skips the format's rules, and Tera, Gigantamax and Mega Evolution work for it in any gen. Each has
+    15 singles and 15 doubles partners; the ones the format or gen allows come first.
+- **Bring 6, pick 4 (or 3)**: at team preview (VGC, Doubles, 1v1, BSS...) he always brings his signature and fills
+  the rest with his best matchups against your team, leading with the best one.
+- In doubles he picks a move and target for both Pokémon (Helping Hand and the like go to his partner). He sends in
+  his hardest hitters when Pokémon faint. At the end the battle says how many problems he got right.
+- Not for Free-For-All or 2v2 Multi formats, which need more players.
+
+## Dunce Cap
+
+A held item for players: **Dunce Cap**. When its holder's player gets a problem wrong, the opponent doesn't get the
+usual +1. The holder loses one stage of a random stat instead: *"Garchomp's Dunce Cap activated! Its Sp. Atk fell!"*
+It does nothing else, and it's legal in every format with items. The official client's teambuilder doesn't know it
+(no autocomplete or sprite; it would look like Metronome), so type `Dunce Cap` as the item, or import a set with
+`@ Dunce Cap`.
 
 ## Team Raid
 
@@ -207,6 +237,19 @@ and diagrams survive. The short version:
 
 Newest first.
 
+### 1.4.7: Mr. Commuting plays any format
+- The bot is now called **Mr. Commuting**, and he plays **any two-player format**, singles or doubles:
+  `/quizbot gen9randomdoublesbattle`, a format box on the `/amchome` card, or `/challenge Mr. Commuting, gen9ou` with
+  your own team. For bring-your-own-team formats he builds a legal team (see [Mr. Commuting](#mr-commuting)).
+- **Signature Pokémon**, one at random every battle, in any format: Tera Rabsca, G-Max Orbeetle (new ability Orbital
+  Command, buffed G-Max Gravitas) or Ubers Mega Heracross, with custom stats, and the rest of his team built from each
+  one's partner list.
+- **Pick-4 / pick-3 formats**: at team preview he always brings his signature and picks the rest by matchup.
+- In doubles he moves and targets with both Pokémon, and picks switch-ins for every fainted slot.
+- New player item **Dunce Cap**: a wrong answer lowers your own Pokémon instead of boosting the opponent's (see
+  [Dunce Cap](#dunce-cap)).
+- Server only: no new data, no config changes.
+
 ### 1.4.6: Cleaner Team solutions
 - **Team Raid solution images tidied.** 272 of them lost stray lines from the solution before or after, page headers
   and footers, or a cut-through sliver of the next line. 34 bad ones are gone: answer-key grids, a handwritten page,
@@ -251,7 +294,7 @@ Newest first.
 
 ### 1.4.1: Play vs. AMC Bot
 - **AMC Bot**, a 1v1 opponent run by the server, so you can play a quiz battle with no one else online:
-  `/quizbot easy|normal|hard`, or **Play vs. AMC Bot** on the `/amchome` card (see [AMC Bot](#amc-bot)).
+  `/quizbot easy|normal|hard`, or **Play vs. AMC Bot** on the `/amchome` card (renamed Mr. Commuting in 1.4.6, see [Mr. Commuting](#mr-commuting)).
 - The bot answers a problem from your own setting before each move: right, it picks a smart move with the raid boss AI
   from 1.2.8; wrong, it uses a random move and you get the boost. Easy is right about 45% of the time, Normal 65%,
   Hard 85%, less on late or harder problems.

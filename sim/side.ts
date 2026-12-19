@@ -301,7 +301,8 @@ export class Side {
 	}
 
 	canDynamaxNow(): boolean {
-		if (this.battle.gen !== 8) return false;
+		// AMC Showdown's quiz bot can Dynamax its signature Pokemon in any gen (sim/battle-stream.ts, quizbotsig)
+		if (this.battle.gen !== 8 && !(this as any).quizBotDynamax) return false;
 		// In multi battles, players on a team are alternatingly given the option to dynamax each turn
 		// On turn 1, the players on their team's respective left have the first chance (p1 and p2)
 		if (this.battle.gameType === 'multi' && this.battle.turn % 2 !== [1, 1, 0, 0][this.n]) return false;
@@ -813,7 +814,8 @@ export class Side {
 		if (terastallize && this.choice.terastallize) {
 			return this.emitChoiceError(`Can't move: You can only Terastallize once per battle.`);
 		}
-		if (terastallize && this.battle.gen !== 9) {
+		// AMC Showdown's quiz bot can Terastallize its signature Pokemon in any gen (sim/battle-stream.ts, quizbotsig)
+		if (terastallize && this.battle.gen !== 9 && !(this as any).quizBotTera) {
 			// Make this work properly
 			return this.emitChoiceError(`Can't move: You can only Terastallize in Gen 9.`);
 		}

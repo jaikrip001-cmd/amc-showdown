@@ -14,6 +14,7 @@
  */
 
 import * as QuizGate from '../quiz-gate';
+import * as QuizBot from '../quiz-bot';
 import { Utils, ProcessManager } from '../../lib';
 import type { UserSettings } from '../users';
 import type { GlobalPermission, RoomPermission } from '../user-groups';
@@ -1619,8 +1620,15 @@ export const commands: Chat.ChatCommands = {
 	],
 
 	chall: 'challenge',
-	challenge(target, room, user, connection) {
+	async challenge(target, room, user, connection) {
 		const { targetUser, targetUsername, rest: formatName } = this.splitUser(target);
+		if (toID(targetUsername) === QuizBot.BOT_ID) {
+			// the 1v1 quiz bot takes any challenge at once, with the team the client just sent
+			const error = await QuizBot.startBotBattle(user, connection, QuizBot.getDifficulty(user.id),
+				toID(formatName) || QuizBot.DEFAULT_FORMAT);
+			if (error) return this.popupReply(error);
+			return;
+		}
 		if (!targetUser?.connected) {
 			return this.popupReply(this.TL`The user '${targetUsername}' was not found.`);
 		}

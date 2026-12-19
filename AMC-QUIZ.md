@@ -27,10 +27,21 @@ Every problem card has clickable buttons for these (A-E and Skip, plus a click-t
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
   It also appears automatically when a battle ends.
 
-## Playing alone: AMC Bot
-`/quizbot [easy|normal|hard]` (or `/amcbot`, or **Play vs. AMC Bot** on the `/amchome` card) starts a [Gen 9] Random Battle
-against AMC Bot, a server-run player. `/quizbot hard, gen8randombattle` picks another random-team singles format.
-The difficulty you pick is remembered (Normal at first).
+## Playing alone: Mr. Commuting
+`/quizbot [easy|normal|hard]` (or `/mrcommuting`, `/amcbot`, or the Solo row on the `/amchome` card) starts a [Gen 9]
+Random Battle against Mr. Commuting, a server-run player. `/quizbot hard, gen9randomdoublesbattle` plays another
+random-team format. For any other two-player format, challenge him with your own team: `/challenge Mr. Commuting, gen9ou`
+(the client's challenge window picks the team; `/quizbot gen9ou` shows the same tip). He accepts at once and brings a
+legal team built from random-battle sets of the same mod or generation, at the format's level, each set and then the
+team checked with the format's validator. Free-For-All and Multi formats are not supported.
+The difficulty you pick is remembered (Normal at first) and also applies to challenges.
+His team always has one signature Pokémon, picked at random each battle (Gen 4+; `SIGNATURES` in `server/quiz-bot.ts`):
+Tera Rabsca, G-Max Orbeetle (ability Orbital Command, in `data/abilities.ts`) or Mega Heracross, with custom sets. It is
+added without the format's checks; the rest of the team starts from its partner list (random-battle sets, checked) and
+is filled with random ones. `>quizbotsig` tells the battle about it (logged for replays): custom base stats per forme
+through ModifySpecies (so Mega Evolution and Gigantamax keep them), Speed Boost after Mega Evolving, and its power
+(Terastallize or Dynamax) even in gens without it. At team preview he ranks his Pokémon by damage dealt to your team
+minus damage taken from it, always brings the signature (bring-6-pick-4/3 formats), and leads with the best.
 - You get the usual problem before every move.
 - The bot answers a problem from your level or FAMAT setting before each of its moves, after 3-15 seconds. Right
   (the log names the problem): it uses the raid boss AI's move (`sim/raid-boss-ai.ts`). Wrong: random legal move and
@@ -38,8 +49,12 @@ The difficulty you pick is remembered (Normal at first).
 - Chance of a right answer: Easy 45%, Normal 65%, Hard 85%, then +10% for a test's first problem down to -10% for its
   last, +10% AMC 8 / -10% AMC 12, and in FAMAT +5% Algebra I and Geometry, -5% Precalculus and Statistics, -10% Calculus.
 - Easy shakes its move scores up a lot, Hard barely. It Terastallizes for a clearly better hit (or on its last
-  Pokémon), and when one of its Pokémon faints it sends in the one whose best attack does the most to yours.
+  Pokémon), and when one of its Pokémon faints it sends in the one whose best attack does the most to yours. In
+  doubles it picks a move and target for each active Pokémon (one Tera per side; ally moves go to its partner).
 - At the end the battle says how many problems it got right.
+
+**Dunce Cap** (held item, `data/items.ts`): when its holder's player answers wrong, `>quizresult` lowers the holder's
+active Pokémon one stage in the random stat instead of boosting the foe ("X's Dunce Cap activated! Its Sp. Atk fell!").
 
 ## Team Raid (3 players vs. a raid boss, FAMAT Team questions)
 Two formats: **[Gen 9] AMC Random Team Raid** (random teams) and **[Gen 9] AMC Team Raid** (your own teams:
@@ -153,7 +168,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `sim/battle-stream.ts`: `>quizresult` command (public battle-log message + the boost; replay-safe)
 - `server/chat-commands/core.ts`: `/answer`, `/skip`, `/quizlevel`, `/quizreview`
 - `server/chat-plugins/amc-home.ts` (new): the `/amchome` card
-- `server/quiz-bot.ts` (new): AMC Bot (`/quizbot`), `>quizbot` in `sim/battle-stream.ts`, and bot hooks in
+- `server/quiz-bot.ts` (new): Mr. Commuting (`/quizbot`, `/challenge Mr. Commuting`), `>quizbot` in `sim/battle-stream.ts`, and bot hooks in
   `server/room-battle.ts`
 - `server/team-raid.ts` (new), `server/chat-plugins/team-raid.ts` (new), the two Team Raid formats in
   `config/formats.ts`, `>raidmult` in `sim/battle-stream.ts`, and raid hooks in `server/room-battle.ts`

@@ -20,6 +20,7 @@
  * so replays stay exact.
  */
 import type { Battle } from './battle';
+import { toID } from './dex-data';
 import type { Pokemon } from './pokemon';
 import type { Side } from './side';
 
@@ -40,7 +41,7 @@ const OFFENSE = ['atk', 'spa'] as const;
 
 function foesOf(battle: Battle, boss: Pokemon) {
 	return battle.sides.filter(side => side !== boss.side)
-		.map(side => side.active[0])
+		.flatMap(side => side.active)
 		.filter((mon): mon is Pokemon => !!mon && !mon.fainted && mon.hp > 0);
 }
 
@@ -191,6 +192,9 @@ export interface AIOptions {
 	noise?: number;
 	/** on a forced switch, send in the Pokemon that hits the foe hardest (the boss has no bench) */
 	smartSwitch?: boolean;
+	/** the quiz bot's signature Pokemon (species id), which uses its power on its first move */
+	signature?: string;
+	signaturePower?: 'tera' | 'dynamax' | 'mega';
 }
 
 /** The best move for this request, scored as if the mon does (or doesn't) Terastallize. */
@@ -204,7 +208,14 @@ function bestMove(
 		const move = battle.dex.moves.get(moveSlot.id);
 		const target = moveSlot.target || move.target;
 		let options: Scored[];
-		if (['recharge', 'struggle'].includes(move.id) || moves.length === 1) {
+		if (battle.gameType !== 'singles' && ['adjacentAlly', 'adjacentAllyOrSelf'].includes(target)) {
+			// Helping Hand and the like: aim at the partner (or itself), never at a foe
+			const ally = boss.side.active.find(mon => mon && mon !== boss && !mon.fainted && boss.isAdjacent(mon));
+			const loc = ally ? boss.getLocOf(ally) : target === 'adjacentAllyOrSelf' ? -(boss.position + 1) : 0;
+			if (!loc) continue;
+			const [scored] = statusScore(battle, boss, move.id, foes, battle.turn);
+			options = [{ choice: ` ${loc}`, score: scored?.score ?? 5 }];
+		} else if (['recharge', 'struggle'].includes(move.id) || moves.length === 1) {
 			options = [{ choice: '', score: 1 }];
 		} else if (move.category !== 'Status') {
 			if (['allAdjacent', 'allAdjacentFoes', 'all', 'foeSide'].includes(target)) {
@@ -224,7 +235,12 @@ function bestMove(
 			}
 		} else {
 			options = statusScore(battle, boss, move.id, foes, battle.turn);
-			if (battle.gameType === 'singles') for (const option of options) option.choice = '';
+			if (battle.gameType === 'singles') {
+				for (const option of options) option.choice = '';
+			} else if (['normal', 'any', 'adjacentFoe'].includes(target) && foes.length) {
+				// Taunt, Encore and the like still need a target in doubles
+				for (const option of options) option.choice ||= ` ${boss.getLocOf(foes[0])}`;
+			}
 		}
 		for (const option of options) {
 			const score = option.score * (1 - noise / 2 + noise * rng());
@@ -234,11 +250,12 @@ function bestMove(
 	return best;
 }
 
-/** Forced switch: the benched Pokemon whose best attack does the most to the foes (ties go to more HP). */
+/** Forced switch: for each slot that must switch, the benched Pokemon whose best attack does the most to the foes. */
 function switchChoice(battle: Battle, side: Side, noise: number, rng: () => number): string {
+	const request = side.activeRequest as any;
 	const anchor = side.active.find(Boolean) || side.pokemon[0];
 	const foes = anchor ? foesOf(battle, anchor) : [];
-	let best: Scored | null = null;
+	const ranked: Scored[] = [];
 	for (const [i, mon] of side.pokemon.entries()) {
 		if (i < side.active.length || mon.fainted || mon.hp <= 0) continue;
 		let attack = 0;
@@ -246,43 +263,108 @@ function switchChoice(battle: Battle, side: Side, noise: number, rng: () => numb
 			attack = Math.max(attack, partyValue(battle, mon, foes, slot.id, false));
 		}
 		const score = (attack + 20 * mon.hp / mon.maxhp) * (1 - noise / 2 + noise * rng());
-		if (!best || score > best.score) best = { choice: `switch ${i + 1}`, score };
+		ranked.push({ choice: `switch ${i + 1}`, score });
 	}
-	return best?.choice || 'default';
+	ranked.sort((a, b) => b.score - a.score);
+	const flags: boolean[] = Array.isArray(request.forceSwitch) ? request.forceSwitch : [true];
+	const parts: string[] = [];
+	for (const flag of flags) {
+		if (!flag) continue; // the battle passes for slots that don't switch
+		parts.push(ranked.shift()?.choice || 'pass');
+	}
+	return parts.length ? parts.join(', ') : 'default';
 }
 
-/** The boss's choice for its current request, e.g. "move 2 1 terastallize". */
+/**
+ * Team preview (including bring-6-pick-4 or pick-3 formats): rank the bot's Pokemon by how hard they hit the
+ * player's whole team minus how hard that team hits them, always bring the signature, and lead with the best.
+ */
+function previewChoice(battle: Battle, side: Side, opts: AIOptions, noise: number, rng: () => number): string {
+	const request = side.activeRequest as any;
+	const foes = battle.sides.filter(s => s !== side).flatMap(s => s.pokemon);
+	const best = (attacker: Pokemon, targets: Pokemon[]) => attacker.moveSlots.reduce(
+		(max, slot) => Math.max(max, partyValue(battle, attacker, targets, slot.id, false)), 0);
+	const ranked = side.pokemon.map((mon, i) => {
+		const offense = best(mon, foes);
+		const defense = foes.reduce((sum, foe) => sum + best(foe, [mon]), 0);
+		return { index: i + 1, mon, score: (offense - 0.6 * defense) * (1 - noise / 2 + noise * rng()) };
+	}).sort((a, b) => b.score - a.score);
+	const size = Math.min(request.maxChosenTeamSize || ranked.length, ranked.length);
+	const picked = ranked.slice(0, size);
+	const signature = ranked.find(r => opts.signature && toID(r.mon.species.baseSpecies) === opts.signature);
+	if (signature && !picked.includes(signature)) picked[picked.length - 1] = signature;
+	return `team ${picked.map(r => r.index).join(', ')}`;
+}
+
+/** The boss's (or quiz bot's) choice for its current request, e.g. "move 2 1 terastallize" or, in doubles,
+ * "move 1 2, move 3 terastallize". */
 export function raidBossChoice(
 	battle: Battle, side: Side, rng: () => number = Math.random, opts: AIOptions = {}
 ): string {
 	const request = side.activeRequest as any;
 	if (!request || request.wait) return '';
 	const noise = opts.noise ?? 0.2;
-	if (request.forceSwitch && opts.smartSwitch && battle.gameType === 'singles') {
-		return switchChoice(battle, side, noise, rng);
-	}
+	if (request.forceSwitch && opts.smartSwitch) return switchChoice(battle, side, noise, rng);
+	if (request.teamPreview && opts.smartSwitch) return previewChoice(battle, side, opts, noise, rng);
 	if (request.forceSwitch || request.teamPreview) return 'default';
-	const boss = side.active[0];
-	const data = request.active?.[0];
-	if (!boss || !data) return 'default';
-	const foes = foesOf(battle, boss);
-	const moves: { id: string, disabled?: boolean | string, target?: string }[] = data.moves;
-	const mega = data.canMegaEvo ? ' mega' : '';
+	const parts: string[] = [];
+	let teraUsed = false;
+	let megaUsed = false;
+	for (const [i, boss] of side.active.entries()) {
+		// fainted and Commanding Pokemon are passed by the battle itself
+		if (!boss || boss.fainted || boss.volatiles['commanding']) continue;
+		const data = request.active?.[i];
+		if (!data) return 'default';
+		const foes = foesOf(battle, boss);
+		const moves: { id: string, disabled?: boolean | string, target?: string }[] = data.moves;
+		const mega = data.canMegaEvo && !megaUsed ? ' mega' : '';
 
-	if (opts.tera === 'auto') {
-		const plain = bestMove(battle, boss, moves, foes, false, noise, rng);
-		const tera = data.canTerastallize ?
-			bestMove(battle, boss, moves, foes, data.canTerastallize, noise, rng) : null;
-		// Terastallize for a clearly better hit, or on the last Pokemon standing
-		const last = side.pokemon.filter(mon => !mon.fainted && mon.hp > 0).length === 1;
-		if (tera && plain && (tera.score > plain.score * 1.3 || (last && tera.score > plain.score))) {
-			return tera.choice + ' terastallize';
+		if (opts.tera === 'auto') {
+			const isSignature = !!opts.signature && toID(boss.species.baseSpecies) === opts.signature;
+			// a Tera signature saves the side's Tera for itself while it's still around
+			const saveTera = opts.signaturePower === 'tera' && !isSignature && side.pokemon.some(mon =>
+				toID(mon.species.baseSpecies) === opts.signature && !mon.fainted && !mon.terastallized);
+			const plain = bestMove(battle, boss, moves, foes, false, noise, rng);
+			if (isSignature && opts.signaturePower === 'tera' && boss.canTerastallize && !teraUsed) {
+				const tera = bestMove(battle, boss, moves, foes, boss.canTerastallize, noise, rng);
+				if (tera) {
+					teraUsed = true;
+					parts.push(tera.choice + ' terastallize');
+					continue;
+				}
+			}
+			if (isSignature && opts.signaturePower === 'dynamax' && (data.canDynamax || boss.getDynamaxRequest()) && plain) {
+				// Gigantamax with an attack (a status move would become Max Guard)
+				const index = parseInt(plain.choice.slice(5)) - 1;
+				if (battle.dex.moves.get(moves[index]?.id).category !== 'Status') {
+					parts.push(plain.choice + ' dynamax');
+					continue;
+				}
+			}
+			const tera = data.canTerastallize && !teraUsed && !saveTera ?
+				bestMove(battle, boss, moves, foes, data.canTerastallize, noise, rng) : null;
+			// Terastallize for a clearly better hit, or on the last Pokemon standing
+			const last = side.pokemon.filter(mon => !mon.fainted && mon.hp > 0).length === 1;
+			if (tera && plain && (tera.score > plain.score * 1.3 || (last && tera.score > plain.score))) {
+				teraUsed = true;
+				parts.push(tera.choice + ' terastallize');
+			} else if (plain) {
+				if (mega) megaUsed = true;
+				parts.push(plain.choice + mega);
+			} else {
+				return 'default';
+			}
+			continue;
 		}
-		return plain ? plain.choice + mega : 'default';
-	}
 
-	const willTera: string | false = data.canTerastallize && boss.name.startsWith('Tera ') ? data.canTerastallize : false;
-	const extra = willTera ? ' terastallize' : mega;
-	const best = bestMove(battle, boss, moves, foes, willTera, noise, rng);
-	return best ? best.choice + extra : 'default';
+		const willTera: string | false = data.canTerastallize && !teraUsed && boss.name.startsWith('Tera ') ?
+			data.canTerastallize : false;
+		const extra = willTera ? ' terastallize' : mega;
+		if (willTera) teraUsed = true;
+		if (mega && !willTera) megaUsed = true;
+		const best = bestMove(battle, boss, moves, foes, willTera, noise, rng);
+		if (!best) return 'default';
+		parts.push(best.choice + extra);
+	}
+	return parts.length ? parts.join(', ') : 'default';
 }

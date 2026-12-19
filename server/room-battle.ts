@@ -127,7 +127,7 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	quizSetup: '' | 'open' | 'done' = '';
 	/** Team Raid: this slot is the raid boss, played by the server */
 	isRaidBoss = false;
-	/** 1v1 quiz bot: this slot is AMC Bot, played by the server */
+	/** 1v1 quiz bot: this slot is the bot (Mr. Commuting), played by the server */
 	isQuizBot = false;
 	/** played by the server (raid boss or quiz bot), not a user */
 	get isServerBot() {
@@ -526,8 +526,8 @@ export interface RoomBattleOptions {
 	raidTest?: string;
 	/** Team Raid: the year of the test (0 = any); defaults to the first player's /raid year */
 	raidYear?: number;
-	/** 1v1 quiz bot: the server plays the last slot as AMC Bot */
-	quizBot?: { difficulty: QuizBot.Difficulty };
+	/** 1v1 quiz bot: the server plays the last slot as Mr. Commuting */
+	quizBot?: { difficulty: QuizBot.Difficulty, team?: string, signature?: QuizBot.Signature | null };
 }
 
 export class RoomBattle extends RoomGame<RoomBattlePlayer> {
@@ -640,15 +640,15 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				continue;
 			}
 			if (options.quizBot && i === this.playerCap - 1 && !p) {
-				// 1v1 quiz bot: the server plays the last slot (random team from the format)
-				const bot = this.addPlayer(QuizBot.BOT_NAME, { team: '' } as RoomBattlePlayerOptions);
+				// 1v1 quiz bot: the server plays the last slot ('' = the format's random team)
+				const bot = this.addPlayer(QuizBot.BOT_NAME, { team: options.quizBot.team || '' } as RoomBattlePlayerOptions);
 				if (!bot) throw new Error(`failed to create the quiz bot in ${room.roomid}`);
 				bot.isQuizBot = true;
 				bot.active = true;
 				bot.knownActive = true;
 				bot.hasTeam = true;
 				this.quizBot = new QuizBot.QuizBotController(this, options.quizBot.difficulty,
-					options.players[0]?.user?.id || '' as ID);
+					options.players[0]?.user?.id || '' as ID, options.quizBot.signature, bot.slot);
 				continue;
 			}
 			const player = this.addPlayer(p?.user || null, p || null);

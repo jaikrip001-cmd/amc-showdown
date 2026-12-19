@@ -11,9 +11,12 @@
 
 import { Streams, Utils } from '../lib';
 import { Teams } from './teams';
+import { toID as idOf } from './dex-data';
 import { Battle, extractChannelMessages } from './battle';
 import { raidBossChoice } from './raid-boss-ai';
 import type { ChoiceRequest } from './side';
+import type { Pokemon } from './pokemon';
+import type { Species } from './dex-species';
 
 export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 	debug: boolean;
@@ -212,17 +215,25 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 		case 'quizbot': {
 			// 1v1 quiz bot: `>quizbot p2 hard` picks the bot's move (or switch-in) with the raid boss AI
 			const sim = this.battle!;
-			const [sideid, difficulty] = message.trim().split(/\s+/) as [SideID, string];
+			const [sideid, difficulty, sig = ''] = message.trim().split(/\s+/) as [SideID, string, string?];
 			const side = sim.sides.find(s => s.id === sideid);
 			if (!side?.activeRequest || side.isChoiceDone()) break;
 			const noise = ({ easy: 0.9, normal: 0.45, hard: 0.15 } as Record<string, number>)[difficulty] ?? 0.45;
-			const choice = raidBossChoice(sim, side, Math.random, { tera: 'auto', noise, smartSwitch: true }) || 'default';
+			// signature Pokemon, e.g. "rabsca:tera": it Terastallizes / Dynamaxes first
+			const [signature, power] = sig.split(':');
+			const choice = raidBossChoice(sim, side, Math.random, {
+				tera: 'auto', noise, smartSwitch: true, signature, signaturePower: power as any,
+			}) || 'default';
 			if (!sim.choose(sideid, choice)) {
 				side.clearChoice();
 				sim.choose(sideid, 'default');
 			}
 			break;
 		}
+		case 'quizbotsig':
+			this.quizbotsig(message);
+			this.battle!.inputLog.push(`>quizbotsig ${message}`);
+			break;
 		case 'raidmult':
 			this.raidmult(message);
 			this.battle!.inputLog.push(`>raidmult ${message}`);
@@ -285,6 +296,16 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 			battle.add(`||<<< Error: Invalid quizresult stat "${stat}" (only atk, def, spa, spd)`);
 			return;
 		}
+		// Dunce Cap: the holder takes the -1 itself instead of boosting the foe (same random stat)
+		const dunce = side.active.find(p => p && !p.fainted && p.hasItem('duncecap'));
+		if (dunce) {
+			battle.add('-message', `${side.name} got the answer wrong! A random move was used.`);
+			battle.add('-message', `${dunce.name}'s Dunce Cap activated! Its ${names[stat]} fell!`);
+			const change = dunce.boostBy({ [stat]: -1 } as SparseBoostsTable);
+			// keep the client's stat display in step, without its own "fell" line
+			if (change) battle.add('-unboost', dunce, stat, -change, '[silent]');
+			return;
+		}
 		const foe = foeSlot && /^p[1-4]$/.test(foeSlot) ?
 			battle.sides[parseInt(foeSlot.slice(1)) - 1] : battle.sides[sideIndex % 2 === 0 ? 1 : 0];
 		const target = foe?.active.find(p => p && !p.fainted);
@@ -294,6 +315,80 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 		}
 		battle.add('-message', `${side.name} got the answer wrong! A random move was used, and ${foe.name}'s ${target.name} gets +1 ${names[stat]}!`);
 		battle.boost({ [stat]: 1 } as SparseBoostsTable, target);
+	}
+	/**
+	 * 1v1 quiz bot: `>quizbotsig p2 {"species":"orbeetle","power":"dynamax","stats":{"Orbeetle":{"hp":90,...}}}`
+	 * sets up the bot's signature Pokemon (server/quiz-bot.ts): custom base stats for each forme it takes (through
+	 * ModifySpecies, so Mega Evolution and Gigantamax keep them), its ability after Mega Evolving, and its power
+	 * (Terastallization or Dynamax) even in formats or gens that don't have it.
+	 */
+	quizbotsig(message: string) {
+		const battle = this.battle!;
+		const space = message.indexOf(' ');
+		const side = battle.sides.find(s => s.id === message.slice(0, space).trim());
+		let info: { species: string, power: string, stats: { [forme: string]: Partial<StatsTable> }, megaAbility?: string };
+		try {
+			info = JSON.parse(message.slice(space + 1));
+		} catch {
+			return;
+		}
+		if (!side || !info?.species) return;
+		const isSignature = (mon: Pokemon) => mon.side === side && idOf(mon.baseSpecies.baseSpecies) === info.species;
+		const custom = new Map<string, Species>();
+		const customSpecies = (species: Species) => {
+			const stats = info.stats?.[species.name];
+			if (!stats) return species;
+			let result = custom.get(species.name);
+			if (!result) {
+				result = Object.assign(Object.create(Object.getPrototypeOf(species)), species, {
+					baseStats: { ...species.baseStats, ...stats },
+				}) as Species;
+				custom.set(species.name, result);
+			}
+			return result;
+		};
+		battle.onEvent('ModifySpecies', battle.format, (species: Species, pokemon: Pokemon) => (
+			isSignature(pokemon) ? customSpecies(species) : species
+		));
+		if (info.megaAbility) {
+			battle.onEvent('AfterMega', battle.format, (pokemon: Pokemon) => {
+				const ability = battle.dex.abilities.get(info.megaAbility!);
+				if (!isSignature(pokemon) || !ability.exists) return;
+				pokemon.baseAbility = ability.id;
+				pokemon.setAbility(ability.id, null, null, true);
+				battle.add('-ability', pokemon, ability.name);
+			});
+		}
+		for (const mon of side.pokemon) {
+			if (!isSignature(mon)) continue;
+			// the team was already built: apply the custom stats now
+			const species = customSpecies(mon.species);
+			const stats = battle.spreadModify(species.baseStats, mon.set);
+			const full = mon.hp === mon.maxhp;
+			mon.baseMaxhp = mon.maxhp = stats.hp;
+			if (full) mon.hp = mon.maxhp;
+			mon.species = species;
+			mon.baseStoredStats = stats;
+			for (const stat of ['atk', 'def', 'spa', 'spd', 'spe'] as const) mon.storedStats[stat] = stats[stat];
+			mon.speed = mon.storedStats.spe;
+			if (info.power === 'tera' && !mon.terastallized) mon.canTerastallize = mon.teraType;
+		}
+		if (info.power === 'tera') (side as any).quizBotTera = true;
+		if (info.power === 'dynamax') {
+			(side as any).quizBotDynamax = true;
+			side.dynamaxUsed = false;
+		}
+		// a request already out (the first turn of a random battle) learns about the power too
+		const request = side.activeRequest as any;
+		for (const [i, mon] of side.active.entries()) {
+			const data = request?.active?.[i];
+			if (!data || !mon || !isSignature(mon)) continue;
+			if (info.power === 'tera' && mon.canTerastallize) data.canTerastallize = mon.canTerastallize;
+			if (info.power === 'dynamax' && mon.getDynamaxRequest()) {
+				data.canDynamax = true;
+				data.maxMoves = mon.getDynamaxRequest(true);
+			}
+		}
 	}
 	/**
 	 * Team Raid: `>raidmult 1.5 2 p1=2 p2=0.5 p3=0` sets the party's damage multiplier against the boss for this turn.
