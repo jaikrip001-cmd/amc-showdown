@@ -130,4 +130,14 @@ answers only inside the working.
 `*_Team_Solutions` document (or the solutions half of `*_Team_Combined`). Team solutions headed "Question 4" or
 "Problem 4" are read as "4.". There is no letter to check, so a test keeps its solutions only if at least half of the
 crops that can be checked show one of their own answers (any part or final answer of 2+ characters), which catches a
-shifted numbering. About 820 of the 1,100 Team questions get one.
+shifted numbering. About 1,710 of the 2,211 Team questions get one (Update 1.4.6).
+
+Then run `tidy_team_solutions.py OUTDIR/solutions` (in place; needs Tesseract). The cropper cuts between question
+numbers, so a crop can pick up pieces of its neighbours. The tidy pass reads the question number at the start of each
+band of text and cuts off lines of the previous solution above the crop's own number, and the next solution when its
+number turns up inside the crop. It removes page headers and footers ("Precalculus Team Solutions March Regional",
+"Page 1 of 2") and slivers of a neighbouring line cut through at the top or bottom edge, and it drops crops whose text
+runs off the left or right edge (a single-column page wrongly split into columns). `KNOWN_BAD` lists crops dropped
+after a check by eye (answer-key grids, a handwritten page, equations that did not render), and `KNOWN_CUT` two cuts
+where OCR misreads the number. It writes `tidy-log.txt`, one line per image changed or removed. In 1.4.6 it trimmed
+272 of the 1,749 images and removed 34.

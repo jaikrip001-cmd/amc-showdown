@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.5** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.6** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
@@ -206,6 +206,14 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.4.6: Cleaner Team solutions
+- **Team Raid solution images tidied.** 272 of them lost stray lines from the solution before or after, page headers
+  and footers, or a cut-through sliver of the next line. 34 bad ones are gone: answer-key grids, a handwritten page,
+  crops with text cut off at the side, and a few whose equations were missing. 1,709 Team questions have a solution.
+- New `tools/famat-importer/tidy_team_solutions.py` does this after `build_team_solutions.py`.
+- Get `famat-team-solutions-1.4.6.zip` (all Team solution images, replaces the old ones) and delete the 34 removed
+  files listed in `team-solutions-removed-1.4.6.txt`.
 
 ### 1.4.5: Team Raid questions wait for your move
 - Your raid question and its clock now only show up **after you pick your move**. The clock starts when you pick, so
