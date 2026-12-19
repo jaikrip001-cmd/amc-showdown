@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.8** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.9** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
@@ -236,6 +236,11 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.4.9: Mr. Commuting plays Champions VGC
+- Mr. Commuting can now build a team for **[Gen 9 Champions] VGC 2026 Reg M-D** (and its Bo3 and BSS versions).
+  Those formats make you bring all 6, and his team check used to count only the five Pokémon besides his signature,
+  so it always failed with "couldn't build a legal team".
 
 ### 1.4.8: The normal format menu for Mr. Commuting
 - **Pick format & team** on the `/amchome` card replaces the format text box. It opens Showdown's usual challenge

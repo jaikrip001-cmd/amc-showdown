@@ -306,7 +306,11 @@ export function makeBotTeam(
 			}
 		}
 		if (team.length < Math.max(room, ruleTable.minTeamSize - (sig ? 1 : 0))) continue;
-		if (validator.validateTeam(Utils.deepClone(team))) continue;
+		// the signature fills the last slot unchecked, so a "bring at least N" error for the team without it is fine
+		// (Champions VGC needs all 6)
+		const problems = validator.validateTeam(Utils.deepClone(team))?.filter(problem =>
+			!(sig && team.length >= ruleTable.minTeamSize - 1 && problem.startsWith('You must bring at least')));
+		if (problems?.length) continue;
 		if (!sig) return { team: Teams.pack(team), signature: null };
 		const signed = [...team, signatureSet(sig, dex, level)];
 		// partners up front, the signature somewhere random among them
