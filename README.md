@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.9** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.10** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
@@ -80,7 +80,7 @@ How he plays:
   of his team is built around it from its partner list, then random):
   - **Tera Rabsca**: 120 base Sp. Atk and 150 base Speed, Psychic Surge, Twisted Spoon, Tera Psychic, Expanding Force /
     Bug Buzz / Protect / Earth Power. It Terastallizes on its first move; the rest of his team saves Tera for it.
-  - **G-Max Orbeetle**: 90 / 45 / 115 / 145 / 125 / 120, and the new ability **Orbital Command** (Gravity on switch-in,
+  - **G-Max Orbeetle**, nicknamed **EventHorizon**: 90 / 45 / 115 / 145 / 125 / 120, and the new ability **Orbital Command** (Gravity on switch-in,
     Psychic and Ground moves 1.3x while Gravity is up). Life Orb, Timid, Psychic / Earth Power / Focus Blast / Bug Buzz.
     It Gigantamaxes on its first attack; its G-Max Gravitas hits at 150 power and lowers every foe's Sp. Def and evasion.
   - **Mega Heracross** (Ubers spread): 80 / 185 / 100 / 40 / 95 / 125 and Speed Boost once it Mega Evolves. Jolly,
@@ -236,6 +236,9 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.4.10: EventHorizon
+- Mr. Commuting's G-Max Orbeetle is nicknamed **EventHorizon**.
 
 ### 1.4.9: Mr. Commuting plays Champions VGC
 - Mr. Commuting can now build a team for **[Gen 9 Champions] VGC 2026 Reg M-D** (and its Bo3 and BSS versions).

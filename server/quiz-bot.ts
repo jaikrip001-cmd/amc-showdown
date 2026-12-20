@@ -154,7 +154,7 @@ export const GMAX_ORBEETLE: Signature = {
 	stats: { 'Orbeetle': ORBEETLE_STATS, 'Orbeetle-Gmax': ORBEETLE_STATS },
 	set: {
 		// Psychic becomes the buffed G-Max Gravitas; Earth Power and Focus Blast never miss or get resisted under Gravity
-		name: 'Orbeetle', species: 'Orbeetle', item: 'Life Orb', ability: 'Orbital Command', gender: '', gigantamax: true,
+		name: 'EventHorizon', species: 'Orbeetle', item: 'Life Orb', ability: 'Orbital Command', gender: '', gigantamax: true,
 		moves: ['Psychic', 'Earth Power', 'Focus Blast', 'Bug Buzz'], nature: 'Timid', teraType: 'Psychic',
 		evs: SPREAD({ hp: 4, spa: 252, spe: 252 }), ivs: IVS,
 	},
