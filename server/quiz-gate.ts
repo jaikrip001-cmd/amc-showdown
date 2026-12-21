@@ -50,7 +50,10 @@ export type Level = '8' | '10' | '12' | 'mix' | 'famat';
 export const LEVELS: Level[] = ['8', '10', '12', 'mix', 'famat'];
 
 export interface QuizQuestion {
+	/** permanent question ID, e.g. "d14-amc10a-2020-05" (see questionId); anything saved about a question uses this */
 	id: string;
+	/** picture name in images/, without .png: the id in problems.idx, e.g. "10-2020AMC10A-05" */
+	file?: string;
 	level: number;
 	exam: string;
 	year: number;
@@ -222,20 +225,66 @@ export function famatBank(): QuizQuestion[] {
 	return fbank;
 }
 
-/** Any AMC or FAMAT Individual problem by its id (for /reportquestion), or null. */
+/**
+ * Difficulty of an AMC question by its place on the test, in tenths of the AoPS Wiki's competition rating scale
+ * (10 = beginner ... 50 = hardest AMC 12 problems): [problem number, difficulty] points, straight lines in between.
+ * This is part of every question ID, so never change these numbers. A rating learned from players' answers belongs
+ * in its own record, saved under the question's ID.
+ */
+const AMC_DIFFICULTY: Record<string, [num: number, difficulty: number][]> = {
+	8: [[1, 10], [12, 15], [25, 25]],
+	10: [[1, 10], [10, 20], [20, 25], [25, 40]],
+	12: [[1, 10], [10, 20], [20, 35], [25, 50]],
+};
+function amcDifficulty(level: string, num: number): number {
+	const points = AMC_DIFFICULTY[level];
+	const next = Math.max(1, points.findIndex(([n]) => num <= n));
+	const [[n0, d0], [n1, d1]] = [points[next - 1], points[next]];
+	return Math.round(d0 + (d1 - d0) * (num - n0) / (n1 - n0));
+}
+
+/**
+ * The permanent ID of an AMC question: difficulty first, so sorting IDs sorts questions from easiest to hardest, then
+ * the exam and number. It only depends on those, so rebuilding the data can't change it:
+ *   2020 AMC 10A #5 -> d14-amc10a-2020-05       2021 Fall AMC 12B #17 -> d31-amc12b-2021f-17
+ *   2000 AMC 12 #3  -> d12-amc12-2000-03        1988 AJHSME #12 (the AMC 8's old name) -> d15-amc8-1988-12
+ * Returns null for an exam name it doesn't know. FAMAT questions keep the IDs they have (famat-<division>-<test>-<num>).
+ */
+export function questionId(exam: string, num: number): string | null {
+	const m = /^(\d{4})(?: (Fall|Spring))? (?:(AJHSME)|AMC ?(8|10|12) ?([ABP])?)$/.exec(exam.trim());
+	if (!m || !Number.isInteger(num) || num < 1 || num > 25) return null;
+	const [, year, season, ajhsme, amc, version = ''] = m;
+	const level = ajhsme ? '8' : amc;
+	return `d${amcDifficulty(level, num)}-amc${level}${version.toLowerCase()}-${year}${season === 'Fall' ? 'f' : ''}-` +
+		String(num).padStart(2, '0');
+}
+
+/**
+ * Any AMC or FAMAT Individual problem by its ID, or null. AMC IDs also work without the difficulty (amc10a-2020-05),
+ * and so do the older ids their pictures are named after (10-2020AMC10A-05).
+ */
 export function findQuestion(id: string): QuizQuestion | null {
 	try {
 		if (!bank) bank = loadQuestions();
 	} catch {
 		bank = [];
 	}
-	return bank.find(q => q.id === id) || famatBank().find(q => q.id === id) || null;
+	return bank.find(q => q.id === id || q.id.replace(/^d\d+-/, '') === id || q.file === id) ||
+		famatBank().find(q => q.id === id) || null;
 }
 
 export function loadQuestions(dir = dataDir()): QuizQuestion[] {
 	const raw = JSON.parse(fs.readFileSync(path.join(dir, 'problems.idx'), 'utf8')).problems as QuizQuestion[];
-	return raw.filter(q => typeof q.id === 'string' && /^[A-E]{1,2}$/.test(q.ans) &&
+	const questions = raw.filter(q => typeof q.id === 'string' && /^[A-E]{1,2}$/.test(q.ans) &&
 		fs.existsSync(path.join(dir, 'images', `${q.id}.png`)));
+	// a question whose exam name isn't recognized, or whose ID is already taken, keeps the id from the data
+	const taken = new Set<string>();
+	return questions.map(q => {
+		const id = q.contest === 'famat' ? null : questionId(q.exam, q.num);
+		if (!id || taken.has(id)) return { ...q, file: q.id };
+		taken.add(id);
+		return { ...q, id, file: q.id };
+	});
 }
 
 export function questionCount(level: Level, userid?: string): number {
@@ -353,7 +402,7 @@ function esc(str: string) {
 }
 
 export function imageDataUri(q: QuizQuestion): string {
-	const buf = fs.readFileSync(path.join(dataDir(q.contest === 'famat' ? 'famat' : 'amc'), 'images', `${q.id}.png`));
+	const buf = fs.readFileSync(path.join(dataDir(q.contest === 'famat' ? 'famat' : 'amc'), 'images', `${q.file || q.id}.png`));
 	return `data:image/png;base64,${buf.toString('base64')}`;
 }
 

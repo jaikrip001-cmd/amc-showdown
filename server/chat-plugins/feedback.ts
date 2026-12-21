@@ -151,7 +151,7 @@ export function findQuestion(tag: string): FoundQuestion | null {
 	const q = QuizGate.findQuestion(tag);
 	if (!q) return null;
 	return {
-		tag, title: `${q.exam} #${q.num}`, answer: q.ans.split('').join(' or '),
+		tag: q.id, title: `${q.exam} #${q.num}`, answer: q.ans.split('').join(' or '),
 		image: () => QuizGate.imageDataUri(q), solution: () => QuizGate.solutionDataUri(q),
 	};
 }
