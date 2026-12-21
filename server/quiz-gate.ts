@@ -222,6 +222,16 @@ export function famatBank(): QuizQuestion[] {
 	return fbank;
 }
 
+/** Any AMC or FAMAT Individual problem by its id (for /reportquestion), or null. */
+export function findQuestion(id: string): QuizQuestion | null {
+	try {
+		if (!bank) bank = loadQuestions();
+	} catch {
+		bank = [];
+	}
+	return bank.find(q => q.id === id) || famatBank().find(q => q.id === id) || null;
+}
+
 export function loadQuestions(dir = dataDir()): QuizQuestion[] {
 	const raw = JSON.parse(fs.readFileSync(path.join(dir, 'problems.idx'), 'utf8')).problems as QuizQuestion[];
 	return raw.filter(q => typeof q.id === 'string' && /^[A-E]{1,2}$/.test(q.ans) &&
@@ -349,6 +359,13 @@ export function imageDataUri(q: QuizQuestion): string {
 
 const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
 
+/** Small "Report" button for a problem (missing choices, wrong key...): /reportquestion, see chat-plugins/feedback. */
+export function reportButton(id: string, roomid = '') {
+	const cmd = roomid ? `/msgroom ${roomid},/reportquestion ${id}` : `/reportquestion ${id}`;
+	return `<button class="button" name="send" value="${esc(cmd)}" style="font-size:9pt;padding:1px 6px" ` +
+		`title="Missing answer choices, wrong answer key, cut off...">&#128681; Report</button>`;
+}
+
 /** FAMAT worked solution image: data/famat/solutions/<id>.png (built by tools/famat-importer). */
 function solutionPath(q: QuizQuestion): string | null {
 	if (q.contest !== 'famat' || !/^[\w-]+$/.test(q.id)) return null;
@@ -448,7 +465,7 @@ export function renderQuestion(
 	return `<div class="infobox"><b>📐 Answer to move!</b> <small>${esc(q.exam)} #${q.num} &middot; ` +
 		`${mode} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		`<div style="margin:4px 0">${answerButtons} &nbsp; ${skip} &nbsp; ${full}</div>` +
+		`<div style="margin:4px 0">${answerButtons} &nbsp; ${skip} &nbsp; ${full} ${reportButton(q.id)}</div>` +
 		`<div style="margin:4px 0">${levelMenu}</div>${famatRows}` +
 		`<small>Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. ` +
 		`You can also type <code>/answer C</code>.</small></div>`;
@@ -478,7 +495,7 @@ export function renderFullPage(q: QuizQuestion, left: number, total: number, roo
 		`<div style="margin:8px 0">${answerButtons} &nbsp; ` +
 		`<button class="button" name="send" value="${send('skip')}" style="font-size:16px;padding:10px 18px;margin:4px">Skip</button></div>` +
 		`<div style="margin:12px 0"><button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button> ` +
-		`<small>The time shown here refreshes every few seconds; the exact live bar is in the battle chat.</small></div></div>`;
+		`${reportButton(q.id, roomid)} <small>The time shown here refreshes every few seconds; the exact live bar is in the battle chat.</small></div></div>`;
 }
 
 export function renderFullPageEmpty(roomid: string | null): string {
@@ -490,10 +507,11 @@ export function renderFullPageEmpty(roomid: string | null): string {
 export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome): string {
 	const ans = esc(q.ans.split('').join(' or '));
 	const head = `📐 <small>${esc(q.exam)} #${q.num}</small> &mdash; `;
-	if (outcome === 'correct') return `<div class="infobox">${head}✅ <b>Correct!</b> (${letter}) Your move goes through.</div>`;
-	if (outcome === 'wrong') return `<div class="infobox">${head}❌ <b>Not quite.</b> You said ${letter}; the answer was <b>${ans}</b>. A random move was used.</div>`;
-	if (outcome === 'blank') return `<div class="infobox">${head}⏭️ <b>No answer.</b> It was <b>${ans}</b>. A random move was used.</div>`;
-	return `<div class="infobox">${head}⌛ <b>Expired.</b> The answer was <b>${ans}</b>.</div>`;
+	const report = ` <span style="float:right">${reportButton(q.id)}</span>`;
+	if (outcome === 'correct') return `<div class="infobox">${report}${head}✅ <b>Correct!</b> (${letter}) Your move goes through.</div>`;
+	if (outcome === 'wrong') return `<div class="infobox">${report}${head}❌ <b>Not quite.</b> You said ${letter}; the answer was <b>${ans}</b>. A random move was used.</div>`;
+	if (outcome === 'blank') return `<div class="infobox">${report}${head}⏭️ <b>No answer.</b> It was <b>${ans}</b>. A random move was used.</div>`;
+	return `<div class="infobox">${report}${head}⌛ <b>Expired.</b> The answer was <b>${ans}</b>.</div>`;
 }
 
 /** End-of-battle (or /quizreview) summary: every problem asked, what you answered, and a worked-solution link. */
@@ -518,10 +536,11 @@ export function renderReview(log: QuizLogEntry[], maxImages = 6): string {
 		} else if (sol) {
 			row += `&mdash; <button class="button" name="send" value="/quizsolution ${esc(e.q.id)}">Solution</button>`;
 		}
-		return row + `</div>`;
+		return row.replace(/^<div style="margin-top:6px">/, `$&<span style="float:right">${reportButton(e.q.id)}</span>`) + `</div>`;
 	});
 	const famat = log.some(e => e.q.contest === 'famat');
 	return `<div class="infobox"><b>📚 Quiz review: ${right}/${log.length} correct</b>` +
 		`<div><small>Problems you missed are shown below` + (famat ? ` with their worked solutions, where the FAMAT test has them` : ``) +
-		`; AMC entries link to the AoPS solutions.</small></div>${rows.join('')}</div>`;
+		`; AMC entries link to the AoPS solutions. Something wrong with a problem? Press its &#128681; Report.</small></div>` +
+		`${rows.join('')}</div>`;
 }

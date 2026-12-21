@@ -111,6 +111,15 @@ worked solutions in `data/famat/solutions/<id>.png` (`FAMAT_DIR=... python3 tool
 out data/famat/team.idx`, then copy `out/solutions` into `data/famat/`).
 Settings: `exports.raidnometeor` (true turns Team Meteor off), `exports.famatdata` (another data folder).
 
+## Feedback and problem reports
+`server/chat-plugins/feedback.ts`. Each problem card, result line, review row and Fullscreen tab has a Report button that
+sends `/reportquestion <id>` (`team:<id>` for Team questions); that shows reason buttons, which send
+`/reportquestion <id>, choices|key|cutoff|picture` or `<id>, other, <note>`. `/feedback [bug|idea|other], <message>`
+(or the form at `/feedback`) sends general feedback. Admins (`lockdown` permission) get a PM from the server for each
+item, plus a line in the staff room if it exists, and manage them on `/feedbacklist [open|done|all]` and
+`/feedbackdone [undo] <ids>`. Storage: `logs/feedback.jsonl`, one JSON object per line; "done" marks are appended as
+`{"done": id}` lines. 8 items per player per 10 minutes; guests and locked users can't send.
+
 ## Install
     git clone <this repo> && cd <repo>
     npm install

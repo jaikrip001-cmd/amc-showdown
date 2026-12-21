@@ -245,6 +245,8 @@ function commandsView(mode: Mode) {
 		commandRow(`<code>/famatdivision [name]</code>, <code>/famattest [name]</code>`,
 			'same as the FAMAT buttons; short forms like "alg 2" or "feb reg" work.'),
 		commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
+		commandRow(`&#128681; Report`, 'on any problem card or review row: flag missing answer choices, a wrong answer key, a cut-off picture...'),
+		commandRow(button('/feedback', 'Send feedback', small), 'a bug, an idea, anything else, straight to the admins.'),
 		commandRow(`<code>/quizbot [easy|normal|hard]</code>`,
 			`starts a Random Battle against ${QuizBot.BOT_NAME} (<code>/quizbot hard, gen8randombattle</code> for another format).`),
 	];
@@ -260,7 +262,8 @@ export function renderHome(userid: string, note = '') {
 	let body: string;
 	if (state.view === 'main') {
 		body = `<div style="margin:6px 0">${toggle} <span style="float:right">` +
-			`${button('/amchome view rules', 'Rules', { small: true })} ${button('/amchome view commands', 'Commands', { small: true })}` +
+			`${button('/amchome view rules', 'Rules', { small: true })} ${button('/amchome view commands', 'Commands', { small: true })} ` +
+			`${button('/feedback', '💬 Feedback', { small: true })}` +
 			`</span></div>` + (state.mode === 'raid' ? raidSettings(userid as ID) : battleSettings(userid));
 	} else {
 		body = `<div style="margin:6px 0">${button('/amchome view main', '← Back', { small: true })} ` +

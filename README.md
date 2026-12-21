@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.11** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.12** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
@@ -55,6 +55,10 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **See which update is running**: the bottom of the `/amchome` card shows the server's update and commit, like
   `Update 1.4.3 · abc1234`. Click it (or type `/amcversion`) for when the server started and whether it still needs a
   restart to load newer code.
+- **Report a broken problem**: every problem card, result line, review row and Fullscreen tab has a **🚩 Report**
+  button: one click for "answer choices missing", "answer key looks wrong", "cut off" and so on, or type a note.
+  `/feedback` (or **💬 Feedback** on the `/amchome` card) sends a bug report or an idea. Admins read it all on
+  `/feedbacklist` (see [Feedback](#feedback)).
 - **Fails safe**: if the problem data is missing, the server logs an error and lets moves through.
 
 ## Mr. Commuting
@@ -170,6 +174,26 @@ turn. Hosts can change this in `config/config.js`:
 - `quizseconds`: leave it out for the scaled timer, or set a number for one flat limit on every problem.
 - `quiztimescale`: a multiplier for the scaled timer (for example, `1.5` gives 50% more time).
 
+## Feedback
+
+Players can tell you when something is wrong without leaving the game:
+
+- **🚩 Report** on any problem (the problem card, the one-line result, the review, the Fullscreen tab, Team Raid
+  parts and Team Meteor too) opens a small box with one-click reasons: *Answer choices missing*, *Answer key looks
+  wrong*, *Cut off or hard to read*, *Wrong picture / not a full problem*, or a line to type what's wrong. The battle
+  carries on while they do it.
+- **💬 Feedback** on the `/amchome` card, or `/feedback`, opens a short form for a bug, an idea or anything else
+  (`/feedback idea, let us pick the year` works typed too).
+
+Admins (`~`) get each new item as a private message from the server (and in the staff room, if there is one), and
+see everything on **`/feedbacklist`**: reported problems grouped by problem with how many reports, the reasons, notes,
+the answer key and a **Show problem** button for the picture and solution, then general feedback newest first. **Mark
+done** hides an item (`/feedbacklist done` or `all` shows it again, with **Reopen**). Players need a name, locked
+users can't send, and each player can send 8 items per 10 minutes.
+
+Everything is also saved on the server, one JSON line per item, in `logs/feedback.jsonl`, so it survives restarts.
+On the Pi: `tail -n 20 ~/amc-showdown/logs/feedback.jsonl`.
+
 ## Quick start
     git clone <this repo> && cd <repo>
     npm install
@@ -236,6 +260,13 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.4.12: Report a problem, send feedback
+- A **🚩 Report** button on every problem card, result line, review row and Fullscreen tab (1v1 and Team Raid) flags a
+  broken problem in one click: answer choices missing, wrong answer key, cut off, wrong picture, or a typed note.
+- `/feedback` and a **💬 Feedback** button on the `/amchome` card send a bug report or an idea.
+- Admins get a message for each one and see them all on `/feedbacklist`, grouped by problem with the picture and
+  answer key, with **Mark done**. Saved in `logs/feedback.jsonl`. See [Feedback](#feedback).
 
 ### 1.4.11: FAMAT questions keep their answer choices
 - About 1,850 FAMAT problem images are fixed. Many questions showed no choices at all (like 2017 January Regional

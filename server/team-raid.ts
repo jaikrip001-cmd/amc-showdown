@@ -109,6 +109,14 @@ export function loadTeamQuestions(dir = dataDir()): TeamQuestion[] {
 export function answerKey(q: TeamQuestion, label: Label) {
 	return (label ? q.parts?.[label] : q.ans) || '';
 }
+/** A Team question by its id (for /reportquestion team:<id>), or null. */
+export function findTeamQuestion(id: string): TeamQuestion | null {
+	try {
+		return getBank().find(q => q.id === id) || null;
+	} catch {
+		return null;
+	}
+}
 export function reloadBank() {
 	bank = null;
 }
@@ -389,6 +397,10 @@ export function renderSolution(q: TeamQuestion): string {
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>${solHtml}</div>`;
 }
 const FULLSCREEN = `<button class="button" name="joinRoom" value="view-amcraid">&#128421; Fullscreen</button> `;
+/** "Report" button for a Team question; the team: prefix tells /reportquestion which bank to look in. */
+function report(q: TeamQuestion, roomid = '') {
+	return QuizGate.reportButton(`team:${q.id}`, roomid);
+}
 
 function answerForm(roomid: string, qid: string, label: Label) {
 	const tag = `${qid}:${label || 'Q'}`;
@@ -409,7 +421,7 @@ export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomi
 		`<small>(your move is picked: answer to land it)</small> ` +
 		`<small>${title(q)} &middot; ${esc(q.division)} Team &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		answerForm(roomid, q.id, label) + FULLSCREEN +
+		answerForm(roomid, q.id, label) + FULLSCREEN + report(q) + ' ' +
 		`<small>${label ? `Only part ${label} counts for you. ` : ``}` +
 		`Right within 25s: 2x damage to the boss, within 50s: 1x, after that: 0.5x. ` +
 		`Skip or time runs out: random move at 0.5x. Wrong: random move that does no damage to the boss. ` +
@@ -435,7 +447,7 @@ export function renderMeteor(q: TeamQuestion, roomid: string): string {
 	return `<div class="infobox"><b>&#9732;&#65039; Team Meteor! Everyone answers ${meteorWhat(label)} (${METEOR_SECONDS}s)</b> ` +
 		`<small>${title(q)}</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` + hint +
-		answerForm(roomid, q.id, label) + FULLSCREEN +
+		answerForm(roomid, q.id, label) + FULLSCREEN + report(q) + ' ' +
 		`<small>1 right: 1.25x damage to the boss this turn &middot; 2 right: 1.5x &middot; all 3 right: 3x.</small></div>`;
 }
 
@@ -448,7 +460,8 @@ export function renderPartResolved(
 			.replace(/(Your move goes through\.|A random move was used\.)<\/div>$/, `${next}</div>`);
 	}
 	const key = esc((answerKey(q, label) || '?').split('|')[0]);
-	const head = `&#9876;&#65039; <small>${title(q)}${label ? ` part ${label}` : ``}</small> &mdash; `;
+	const head = `<span style="float:right">${report(q)}</span>` +
+		`&#9876;&#65039; <small>${title(q)}${label ? ` part ${label}` : ``}</small> &mdash; `;
 	const was = `${label ? `Part ${label}` : `The answer`} was <b>${key}</b>.`;
 	if (outcome === 'correct') {
 		return `<div class="infobox">${head}&#9989; <b>Correct!</b> (${esc(typed)}) Your move goes through.</div>`;
@@ -483,7 +496,7 @@ export function renderFullPage(
 		`<button class="button" name="send" value="/msgroom ${roomid},/answer skip ${tag}" style="font-size:16px;padding:8px 16px">Skip</button></form>` +
 		status +
 		`<div style="margin:12px 0"><button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button> ` +
-		`<small>Pick your move in the battle. The clock here refreshes every few seconds; the live bar is in the battle chat.</small></div></div>`;
+		`${report(q, roomid)} <small>Pick your move in the battle. The clock here refreshes every few seconds; the live bar is in the battle chat.</small></div></div>`;
 }
 export function renderFullPageWaiting(
 	roomid: string | null, status = '', note = 'No raid question for you right now.'
@@ -523,6 +536,7 @@ export function renderReviewMessages(log: RaidLogEntry[], maxImages = 4, perMess
 			(e.q.sol ? ` &mdash; <a href="${esc(e.q.sol)}" target="_blank" rel="noopener">solutions</a>` : ``);
 		pics[i] = 0;
 		if (shown.has(e.q.id)) return row + `</div>`;
+		row = row.replace(/^<div style="margin-top:6px">/, `$&<span style="float:right">${report(e.q)}</span>`);
 		const sol = hasSolution(e.q);
 		if (e.outcome !== 'correct') {
 			if (images < maxImages) {
