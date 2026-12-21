@@ -158,6 +158,19 @@ def do_test(job):
     return out, log
 
 
+def boxes_broken(doc, p0, p1):
+    """True when the text layer's line boxes are several times taller than their font (one Statistics test, made
+    with a broken converter): every line then reaches far above its ink, problems start a whole line early and each
+    crop holds the previous problem's choices with its own question but not its own choices."""
+    hs = []
+    for p in range(p0 - 1, p1):
+        if not has_text_layer(doc[p]): continue
+        for b in doc[p].get_text('dict')['blocks']:
+            for l in b.get('lines', []):
+                hs += [(s['bbox'][3] - s['bbox'][1]) / max(s['size'], 1) for s in l['spans'] if s['text'].strip()]
+    return bool(hs) and sorted(hs)[len(hs) // 2] > 3
+
+
 def p_key(out):
     return {p['num']: p['ans'] for p in out}
 
@@ -168,6 +181,8 @@ def attempt(div, t, sols):
     name = f"{t['year']} {t['round']} ({t['host']}) {div} Individual"
     doc = pymupdf.open(os.path.join(SRC, t['file'] + '.pdf'))
     combined = t['kind'].startswith('Combined')
+    if boxes_broken(doc, t['p0'], t['p1']):
+        return [], [f'{t["tid"]} {name}: text boxes far taller than the text, crops would be shifted, skipped'], False
     try:
         probs, info = crop_test(doc, t['p0'], t['p1'], doc_key=t['file'], ocr=OCR, stop_on_restart=True)
     except Exception as e:

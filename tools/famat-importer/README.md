@@ -33,10 +33,15 @@ key is read with `auto` first, as before, and `rows` only fills in numbers that 
   must be larger than the left one's, so "1." and "5." read off math or the column rule don't split the page; OCR
   specks (lines with under two letters or digits) are ignored when finding a column's left edge.
 - A problem that runs past the bottom of a page continues at the top of the next one, unless it already shows its
-  E / NOTA choice. Header lines at the top of a page are skipped.
+  E / NOTA choice. Header lines at the top of a page are skipped; a row of answer choices there ("a. 4x - 5y = 30 ...
+  e. NOTA") is never taken for a header, even with "NOTA" in it (Update 1.4.11).
 - Fractions set above the first line of a problem are pulled into that problem. On text PDFs the top of a problem
   then moves up to the first blank pixel gap (the text layer's boxes can sit below the ink of a numerator, an exponent
-  or the top row of a piecewise function), never past a line that starts at the column's left edge.
+  or the top row of a piecewise function), never past a line that starts at the column's left edge, and never past
+  a row of answer choices (an indented "a. 16 liters   b. 30 liters ..." row, or a wrapped "NOTA") in the same
+  column: before Update 1.4.11 the cut could go up through the gap above the previous problem's choices, so that
+  problem lost them and this one got them on top. A choice row touching the number's line stays with the problem
+  before it.
 - In combined files the problems stop where numbering restarts (the solutions).
 - A shared setup between problems ("The following information is needed for questions 9-10", with its table or
   figure) is cut off the problem above it and put on top of every problem it names.
@@ -59,6 +64,8 @@ run on the pages in reading order and the one covering more problems wins. When 
 - A test with fewer than 10 problems found, or that does not look multiple choice, is skipped.
 - Problems with no key letter, a crop taller than 1500px, or answer choices that are blank in the PDF (equations lost
   when the test was converted, detected as "A. B. C. D." with no text and no drawings) are dropped.
+- A test whose text layer has line boxes several times taller than the text (one 2012 Statistics test) is skipped:
+  every crop came out a question early.
 - A T# listed twice (two scans of one test) keeps only the copy that gives more problems: each copy's images are
   written under their own name first, so the two never mix images and answers.
 - `build-log-*.txt` lists every test kept or skipped and why.

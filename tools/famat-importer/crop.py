@@ -21,6 +21,10 @@ HEADER_WORDS = re.compile(r'famat|individual|regional|invitational|state|algebra
                           r'calculator|good luck|directions|select', re.I)
 
 
+# a row of answer choices ("a. 4x - 5y = 30   b. ...   e. NOTA"): never a running header, even with NOTA in it
+CHOICE_ROW = re.compile(r'^\s*\(?[A-Ea-e]\s*[.)]\s')
+
+
 PAGE_NO = re.compile(r'^\s*(page\s*:?\s*\d+(\s*of\s*\d+)?|-?\s*\d{1,2}\s*-?)\s*$', re.I)
 
 
@@ -250,6 +254,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
     cur, expected, dubious, scanned_any = None, 1, set(), False
     end_page = p1
     restarts = 0
+    mc_test = not solutions and not pixel_bounds      # an Individual test: its problems end with answer choices
 
     def flush():
         nonlocal parts, ptxt
@@ -342,7 +347,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
             foot = [l[1] for l in lines_all if l[1] > bottom + 4 and l[1] > 0.85 * H and l not in body]
             bottom = min(foot) - 2 if foot else 0.95 * H
         heads_top = [l[3] for l in body if l[1] < top_band + 0.10 * H and HEADER_WORDS.search(l[4]) and
-                     not ANCHOR.match(l[4])]
+                     not ANCHOR.match(l[4]) and not (mc_test and CHOICE_ROW.match(l[4]))]
         floor0 = max(heads_top) + 1 if heads_top else 0
         if not scanned:
             gfx = [pymupdf.Rect(d['rect']) for d in page.get_drawings()] + \
@@ -359,7 +364,8 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
             if cur is not None and (solutions or not CHOICE_E.search('\n'.join(ptxt))) and not (pno == p0 - 1):
                 x0, x1 = col_bounds(ci)
                 pre = [l for l in lines_in(x0, x1, 0, first_y - 2)
-                       if not (l[1] < top_band + 0.10 * H and HEADER_WORDS.search(l[4]))]
+                       if not (l[1] < top_band + 0.10 * H and HEADER_WORDS.search(l[4]) and
+                               not (mc_test and CHOICE_ROW.match(l[4])))]
                 if pre:
                     y0 = min(l[1] for l in pre) - 3
                     y1 = first_y - 3
@@ -376,9 +382,13 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
                 # (in solutions, lines sit closer together: only take a piece that overlaps the number's own row,
                 # or the previous solution's last line gets pulled in)
                 top = y
+                # (on a test, not the pieces of the answer-choice row above: denominators hanging below it)
+                rows = [(l[1], l[3]) for l in lines_in(x0c, x1c, y - 80, y) if mc_test and l[1] < y - 2 and
+                        (CHOICE_ROW.match(l[4]) or CHOICE_E.search(l[4]))]
                 for _ in range(1 if solutions else 4):
                     above = [l[1] for l in lines_in(x0c, x1c, top - 40, top)
-                             if l[3] > top - (-2 if solutions else 6) and l[0] > x0c + 30 and not ANCHOR.match(l[4]) and not CHOICE_E.search(l[4])]
+                             if l[3] > top - (-2 if solutions else 6) and l[0] > x0c + 30 and not ANCHOR.match(l[4]) and not CHOICE_E.search(l[4])
+                             and not any(l[1] < r1 and l[3] > r0 for r0, r1 in rows)]
                     if not above or min(above) >= top or min(above) < y - 45: break
                     top = min(above)
                 return top
@@ -393,7 +403,17 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
                     # row of a piecewise function, so go up from there to the first blank pixel gap; never past a
                     # line starting at the column's left edge (the previous problem's last line)
                     floor = floor0 if i == 0 else col_acc[i - 1][1] + 4
-                    bars = [l[3] for l in body if l[0] < x0c + 25 and l[3] <= t + 1 and l[1] < t - 2]
+                    # a choice row right above the number (touching its line, so the gap search would pull it in)
+                    # belongs to the problem before
+                    ch = [l[3] for l in body if x0c - 2 <= l[0] < x1c and l[1] < y - 2 and l[3] <= y + 4 and
+                          (CHOICE_ROW.match(l[4]) or CHOICE_E.search(l[4]))]
+                    if mc_test and ch: floor = max(floor, max(ch)); t = max(t, min(floor, y))
+                    # nor past a row of answer choices (indented "a. 16 liters   b. 30 liters ...", or the "NOTA" of a
+                    # wrapped one): the problem above ends there
+                    # (on a test, only lines of this column: the other column's lines are not the problem above)
+                    bars = [l[3] for l in body if l[3] <= t + 1 and l[1] < t - 2 and
+                            (l[0] < x0c + 25 and not mc_test or mc_test and x0c - 2 <= l[0] < x1c and
+                             (l[0] < x0c + 25 or CHOICE_ROW.match(l[4]) or CHOICE_E.search(l[4])))]
                     return min(t, pixel_cut(page, x0c, x1c, max(floor, t - 25), t, False, barriers=bars, fallback=t))
                 line = next((l for l in body if l[1] == y), None)
                 if heading and line and heading(line[4]):

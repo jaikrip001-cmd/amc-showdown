@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.10** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.11** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
@@ -236,6 +236,17 @@ and diagrams survive. The short version:
 ## Updates
 
 Newest first.
+
+### 1.4.11: FAMAT questions keep their answer choices
+- About 1,850 FAMAT problem images are fixed. Many questions showed no choices at all (like 2017 January Regional
+  Algebra I #24, whose choices sit at the top of the next page, and 2019 January Regional Algebra I #21), and many
+  others had the previous question's choices stuck on top. Two cropper bugs: a row of choices at the top of a page
+  that ends in "NOTA" was taken for a page header, and the cut between two problems could go up past the choices
+  of the one above.
+- A 2012 Statistics Individual test (Tampa Bay Tech Invitational) is gone: every crop of it was a question early, so
+  its answers were wrong.
+- Server data: unzip `famat-data-1.4.11-fixes.zip` over the repo folder (it holds `data/famat/problems.idx` and the
+  fixed images) and restart.
 
 ### 1.4.10: EventHorizon
 - Mr. Commuting's G-Max Orbeetle is nicknamed **EventHorizon**.
