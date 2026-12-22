@@ -147,36 +147,42 @@ Gerard Romo Garrido, CC BY-NC 4.0):
 Or copy an existing `data/amc/` folder from another install. Results: about 3,100 problems (AMC 8 1985-2026, AMC 10
 2000-2025 with some gaps, AMC 12 2008-2025).
 
-## Question IDs
-Every AMC question has a permanent ID: `d<difficulty>-<exam>-<year>-<number>`. Difficulty comes first, so sorting the
-IDs sorts the questions from easiest to hardest.
+## Question IDs and difficulty
+Every question has a permanent ID that says where it came from. Its difficulty can change over time, so it is stored next
+to the ID, never inside it. AMC and FAMAT work the same way.
 
 | Question | ID |
 |---|---|
-| 2020 AMC 10A #5 | `d14-amc10a-2020-05` |
-| 2021 Fall AMC 12B #17 | `d31-amc12b-2021f-17` (`f` = the extra fall exam of 2021; the spring one is plain `2021`) |
-| 2000 AMC 12 #3 | `d12-amc12-2000-03` (no A/B version that year) |
-| 1988 AJHSME #12 | `d15-amc8-1988-12` (the AMC 8's old name) |
+| 2020 AMC 10A #5 | `amc10a-2020-05` |
+| 2021 Fall AMC 12B #17 | `amc12b-2021f-17` (`f` = the extra fall exam of 2021; the spring one is plain `2021`) |
+| 2000 AMC 12 #3 | `amc12-2000-03` (no A/B version that year) |
+| 1988 AJHSME #12 | `amc8-1988-12` (the AMC 8's old name) |
+| FAMAT Individual | `famat-<division>-<test>-<number>`, e.g. `famat-algebrai-t163-01` |
+| FAMAT Team | `famatteam-<division>-<test>-<number>` |
 
-The difficulty is 10 times the AoPS Wiki's competition rating, estimated from the question's place on its test:
-
-| | #1 | #10 | #12 | #20 | #25 |
-|---|---|---|---|---|---|
-| AMC 8 | d10 | d14 | d15 | d21 | d25 |
-| AMC 10 | d10 | d20 | d21 | d25 | d40 |
-| AMC 12 | d10 | d20 | d23 | d35 | d50 |
-
-- The number in the ID is a starting estimate and never changes. A rating learned from players' answers should be saved
-  separately, under the question's ID, starting from this number.
-- Save this ID, never a picture name or a position in `problems.idx`, for anything about a question (reports, stats,
-  missed questions). Rebuilding the data doesn't change it. Never reuse an ID, even if its question is removed.
-- The server works the ID out when it loads the data (`questionId` in `server/quiz-gate.ts`), so `data/amc/` needs no
-  rebuild. Picture files keep their names. `/reportquestion` also accepts an ID without the difficulty
-  (`amc10a-2020-05`) and the older ids (`10-2020AMC10A-05`).
+**IDs**
+- Save the ID, never a picture name or a position in `problems.idx`, for anything about a question (reports, stats,
+  missed questions). Never reuse an ID, even if its question is removed.
+- The server works AMC IDs out when it loads the data (`questionId` in `server/quiz-gate.ts`), so `data/amc/` needs no
+  rebuild and picture files keep their names. `/reportquestion` still accepts older ids (`d14-amc10a-2020-05`,
+  `10-2020AMC10A-05`).
 - A problem that was on both the AMC 10 and the AMC 12 has two IDs, one per exam.
-- FAMAT questions keep the IDs they have, with no difficulty: `famat-<division>-<test>-<number>`, `famatteam-...` for Team.
-- `node build && node tools/question-ids.js > question-ids.csv` lists every AMC question, easiest first, and reports
-  questions that couldn't get an ID and exams with missing questions.
+
+**Difficulty** is the `difficulty` of a loaded question; higher is harder.
+- Saved values are in `difficulty.json` in the question's data folder (`data/amc/` or `data/famat/`, where one file covers
+  Individual and Team): `{"amc10a-2020-05": 17, "famat-algebrai-t163-01": 12}`. The file is optional, is read when the
+  server loads the questions, and survives a rebuild of the data.
+- An AMC question that isn't in the file gets a starting estimate from its place on the test: 10 times the AoPS Wiki's
+  competition rating. A FAMAT question that isn't in the file has no difficulty yet.
+
+| Starting difficulty | #1 | #10 | #12 | #20 | #25 |
+|---|---|---|---|---|---|
+| AMC 8 | 10 | 14 | 15 | 21 | 25 |
+| AMC 10 | 10 | 20 | 21 | 25 | 40 |
+| AMC 12 | 10 | 20 | 23 | 35 | 50 |
+
+`node build && node tools/question-ids.js > question-ids.csv` lists every question with its ID and difficulty, easiest
+first, and reports AMC questions that couldn't get an ID and exams with missing questions.
 
 ## FAMAT mode
 `/quizlevel famat` swaps the AMC problems for FAMAT (Florida Mu Alpha Theta) **Individual** test problems: 30-question,

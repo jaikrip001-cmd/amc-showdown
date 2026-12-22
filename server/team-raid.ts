@@ -69,6 +69,8 @@ export interface TeamQuestion {
 	/** answers to the lettered parts */
 	parts?: Partial<Record<PartLabel, string>>;
 	sol?: string;
+	/** current difficulty from difficulty.json (see quiz-gate); missing = not rated yet */
+	difficulty?: number;
 }
 
 export interface RaidLogEntry {
@@ -102,8 +104,9 @@ function hasAnswer(q: TeamQuestion) {
 /** A question is usable when it has an image and either part answers (A-C) or a final answer. */
 export function loadTeamQuestions(dir = dataDir()): TeamQuestion[] {
 	const raw = JSON.parse(fs.readFileSync(path.join(dir, 'team.idx'), 'utf8')).problems as TeamQuestion[];
+	const saved = QuizGate.savedDifficulties(dir);
 	return raw.filter(q => typeof q.id === 'string' && (hasParts(q) || hasAnswer(q)) &&
-		fs.existsSync(path.join(dir, 'images', `${q.id}.png`)));
+		fs.existsSync(path.join(dir, 'images', `${q.id}.png`))).map(q => ({ ...q, difficulty: saved.get(q.id) }));
 }
 /** The accepted answer(s) for a part, or for the whole question when label is ''. */
 export function answerKey(q: TeamQuestion, label: Label) {

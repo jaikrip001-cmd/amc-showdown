@@ -50,10 +50,12 @@ export type Level = '8' | '10' | '12' | 'mix' | 'famat';
 export const LEVELS: Level[] = ['8', '10', '12', 'mix', 'famat'];
 
 export interface QuizQuestion {
-	/** permanent question ID, e.g. "d14-amc10a-2020-05" (see questionId); anything saved about a question uses this */
+	/** permanent question ID, e.g. "amc10a-2020-05" (see questionId); anything saved about a question uses this */
 	id: string;
 	/** picture name in images/, without .png: the id in problems.idx, e.g. "10-2020AMC10A-05" */
 	file?: string;
+	/** current difficulty, higher = harder; can change, so it isn't part of the ID. Missing = not rated yet (FAMAT) */
+	difficulty?: number;
 	level: number;
 	exam: string;
 	year: number;
@@ -226,42 +228,62 @@ export function famatBank(): QuizQuestion[] {
 }
 
 /**
- * Difficulty of an AMC question by its place on the test, in tenths of the AoPS Wiki's competition rating scale
+ * Starting difficulty of an AMC question by its place on the test, in tenths of the AoPS Wiki's competition rating scale
  * (10 = beginner ... 50 = hardest AMC 12 problems): [problem number, difficulty] points, straight lines in between.
- * This is part of every question ID, so never change these numbers. A rating learned from players' answers belongs
- * in its own record, saved under the question's ID.
  */
 const AMC_DIFFICULTY: Record<string, [num: number, difficulty: number][]> = {
 	8: [[1, 10], [12, 15], [25, 25]],
 	10: [[1, 10], [10, 20], [20, 25], [25, 40]],
 	12: [[1, 10], [10, 20], [20, 35], [25, 50]],
 };
-function amcDifficulty(level: string, num: number): number {
+export function startingDifficulty(level: number, num: number): number | undefined {
 	const points = AMC_DIFFICULTY[level];
+	if (!points || !Number.isInteger(num) || num < 1 || num > 25) return undefined;
 	const next = Math.max(1, points.findIndex(([n]) => num <= n));
 	const [[n0, d0], [n1, d1]] = [points[next - 1], points[next]];
 	return Math.round(d0 + (d1 - d0) * (num - n0) / (n1 - n0));
 }
 
 /**
- * The permanent ID of an AMC question: difficulty first, so sorting IDs sorts questions from easiest to hardest, then
- * the exam and number. It only depends on those, so rebuilding the data can't change it:
- *   2020 AMC 10A #5 -> d14-amc10a-2020-05       2021 Fall AMC 12B #17 -> d31-amc12b-2021f-17
- *   2000 AMC 12 #3  -> d12-amc12-2000-03        1988 AJHSME #12 (the AMC 8's old name) -> d15-amc8-1988-12
+ * Difficulties saved beside the questions, in difficulty.json in their data folder: {"<question ID>": number}. They are
+ * kept out of the IDs and out of problems.idx, so they can change over time and survive a rebuild of the data.
+ */
+export function savedDifficulties(dir: string): Map<string, number> {
+	const file = path.join(dir, 'difficulty.json');
+	if (!fs.existsSync(file)) return new Map();
+	try {
+		const saved = Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')));
+		return new Map(saved.filter((e): e is [string, number] => Number.isFinite(e[1])));
+	} catch (e: any) {
+		console.error(`Couldn't read ${file}, so its difficulties are ignored: ${e.message}`);
+		return new Map();
+	}
+}
+
+/** For sorting questions from easiest to hardest: questions without a difficulty come last, ties go by ID. */
+export function byDifficulty(a: { id: string, difficulty?: number }, b: { id: string, difficulty?: number }): number {
+	const [x, y] = [a.difficulty ?? Infinity, b.difficulty ?? Infinity];
+	if (x !== y) return x < y ? -1 : 1;
+	return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * The permanent ID of an AMC question. It only depends on the exam and number, so rebuilding the data can't change it:
+ *   2020 AMC 10A #5 -> amc10a-2020-05       2021 Fall AMC 12B #17 -> amc12b-2021f-17
+ *   2000 AMC 12 #3  -> amc12-2000-03        1988 AJHSME #12 (the AMC 8's old name) -> amc8-1988-12
  * Returns null for an exam name it doesn't know. FAMAT questions keep the IDs they have (famat-<division>-<test>-<num>).
  */
 export function questionId(exam: string, num: number): string | null {
 	const m = /^(\d{4})(?: (Fall|Spring))? (?:(AJHSME)|AMC ?(8|10|12) ?([ABP])?)$/.exec(exam.trim());
 	if (!m || !Number.isInteger(num) || num < 1 || num > 25) return null;
 	const [, year, season, ajhsme, amc, version = ''] = m;
-	const level = ajhsme ? '8' : amc;
-	return `d${amcDifficulty(level, num)}-amc${level}${version.toLowerCase()}-${year}${season === 'Fall' ? 'f' : ''}-` +
+	return `amc${ajhsme ? '8' : amc}${version.toLowerCase()}-${year}${season === 'Fall' ? 'f' : ''}-` +
 		String(num).padStart(2, '0');
 }
 
 /**
- * Any AMC or FAMAT Individual problem by its ID, or null. AMC IDs also work without the difficulty (amc10a-2020-05),
- * and so do the older ids their pictures are named after (10-2020AMC10A-05).
+ * Any AMC or FAMAT Individual problem by its ID, or null. Older AMC ids still work: the ones with the difficulty in
+ * front (d14-amc10a-2020-05, Update 1.4.13) and the ones the pictures are named after (10-2020AMC10A-05).
  */
 export function findQuestion(id: string): QuizQuestion | null {
 	try {
@@ -269,7 +291,8 @@ export function findQuestion(id: string): QuizQuestion | null {
 	} catch {
 		bank = [];
 	}
-	return bank.find(q => q.id === id || q.id.replace(/^d\d+-/, '') === id || q.file === id) ||
+	const amcId = id.replace(/^d\d+-(?=amc)/, '');
+	return bank.find(q => q.id === amcId || q.file === id) ||
 		famatBank().find(q => q.id === id) || null;
 }
 
@@ -279,11 +302,14 @@ export function loadQuestions(dir = dataDir()): QuizQuestion[] {
 		fs.existsSync(path.join(dir, 'images', `${q.id}.png`)));
 	// a question whose exam name isn't recognized, or whose ID is already taken, keeps the id from the data
 	const taken = new Set<string>();
+	const saved = savedDifficulties(dir);
 	return questions.map(q => {
-		const id = q.contest === 'famat' ? null : questionId(q.exam, q.num);
-		if (!id || taken.has(id)) return { ...q, file: q.id };
+		const famat = q.contest === 'famat';
+		let id = famat ? null : questionId(q.exam, q.num);
+		if (!id || taken.has(id)) id = q.id;
 		taken.add(id);
-		return { ...q, id, file: q.id };
+		const difficulty = saved.get(id) ?? (famat ? undefined : startingDifficulty(q.level, q.num));
+		return { ...q, id, file: q.id, difficulty };
 	});
 }
 
