@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.12** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.25** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Play it
 
@@ -263,7 +263,71 @@ and diagrams survive. The short version:
 
 ## Updates
 
+### What the numbers mean
+If an update is x.y.z:
+- **x**: I learned a ton, it took forever, and everything broke.
+- **y**: I learned a good amount, it took some time, and a few things broke.
+- **z**: I knew how to do it, it took about 20 minutes, and nothing broke.
+
+### Update list
 Newest first.
+
+### 1.4.25: README catch-up
+- The update list covers everything since 1.4.12, and the 2.0.0 plans explain Skills and ratings.
+- New: [what the numbers mean](#what-the-numbers-mean) in x.y.z.
+
+### 1.4.24: Start Raid row stays on the card
+- With a raid open, the Start row on the Team Raid card shows how many players are in, with **Show raid card** and
+  **Close raid**. It used to disappear.
+- The card redraws itself when your raid opens, fills, starts or closes.
+- New `/raid card` puts your raid's card back at the bottom of the chat.
+- The `?` with the rules is now at the right end of the blue Current bar.
+
+### 1.4.23: Random or chosen raid teams
+- A **Teams** toggle on the Team Raid card and the host's lobby card: Random teams (default) or Chosen teams, where each
+  player picks one of their own when they join. The raid starts once all 3 have picked, and Raid again keeps the teams.
+- **[Gen 9] AMC Team Raid** is now double restricted: bring up to 6 Pokémon with at most 2 restricted legendaries, then
+  pick the 3 to bring in.
+- The boss gets 10% more HP for each restricted legendary the party brings in, random teams included.
+
+### 1.4.22: Invite list only after you start a raid
+- The Invite from active list now shows on the raid's own card after Start Raid, and in a raid battle waiting for its
+  third player, instead of on the setup card.
+
+### 1.4.21: Invite from active players
+- **Invite from active** in Team Raid: everyone online with an **Invite** button, labeled Free, In a battle, In a raid,
+  In a raid lobby, Busy, Away, Invited or Not taking invites. Free players come first.
+
+### 1.4.20: Each ? opens only its own rules
+- The `?` next to Your AMC Showdown setup shows how a battle works (or the Team Raid rules), and the one next to
+  Mr. Commuting shows only his part.
+
+### 1.4.19: Rules move into ? tooltips
+- `?` icons on the `/amchome` card replace the Rules button. Hover to read, or tap on a phone.
+
+### 1.4.18: Tidy the Mr. Commuting row
+- The explanation under Solo vs. Mr. Commuting is now a small `?` next to his name.
+
+### 1.4.17: 2.0.0 plans in the README
+- A 2.0.0 section under [Future Updates](#future-updates).
+
+### 1.4.16: Nightly backup to Google Drive
+- `tools/backup.py` saves settings, databases, saved answers, reports, the modlog and the last 60 days of chat to Google
+  Drive every night at 04:00, and keeps 30 days of backups. Setup is in [AMC-QUIZ.md](AMC-QUIZ.md#backups).
+
+### 1.4.15: Save answers, spot guessing
+- Every problem shown in 1v1, Mr. Commuting and Team Raid battles is saved in `logs/answers.jsonl`: player, question,
+  answer, result, how long it took and the mode. Guests aren't saved.
+- Answers too fast to have read the question, and players who are guessing, are left out when the answers get used.
+  Nothing in a battle changes. `tools/answers.js` lists it all.
+
+### 1.4.14: Difficulty lives next to question IDs
+- One system for AMC and FAMAT: the ID never changes, the difficulty beside it can. AMC IDs lose the number in front
+  (`d14-amc10a-2020-05` is now `amc10a-2020-05`), and older IDs still work in reports.
+
+### 1.4.13: Permanent question IDs
+- Every AMC question gets a permanent ID and a starting difficulty from its place on the test. `tools/question-ids.js`
+  lists them all, easiest first.
 
 ### 1.4.12: Report a problem, send feedback
 - A **🚩 Report** button on every problem card, result line, review row and Fullscreen tab (1v1 and Team Raid) flags a
@@ -597,9 +661,13 @@ Newest first.
 
 ### 2.0.0: The big Elo update
 The next big one. None of this is in the game yet, and details can still change.
-- **Ranked Elo**: play ranked battles for a rating that goes up and down with your results.
+- **Ranked Elo**: play ranked battles for a rating that goes up and down with your results. It runs on Glicko-2, and you
+  get two ratings: a **battle rating** from ranked wins and losses, and a **math rating** from right and wrong answers.
+  Being good at Pokémon won't get you harder questions.
 - **Blitz MathCounts**: a new, faster mode with MATHCOUNTS problems.
-- **Skills**: still being worked out.
+- **Skills**: the questions matter more than the move you pick. How much depends on how hard the question is for your math
+  rating: a harder one gives a bigger boost when you're right and a smaller penalty when you're wrong, and an easier one
+  does the reverse. The exact numbers aren't final.
 - **Player stats**: see how you've been doing.
 - **Missed questions**: look back at the questions you got wrong, even after the battle is over.
 - **Study mode**: practice only the questions you got wrong, by game mode.
@@ -645,12 +713,14 @@ A few other things you might notice:
 | `server/quiz-gate.ts` | New: problem bank, levels, picking, answer parsing, random-legal-move builder, rendering, scaled timer, countdown and fullscreen page rendering |
 | `server/room-battle.ts` | The gate in `choose()`, `/answer`, per-player history, timeout, countdown ticker, review, turn-timer hook |
 | `server/chat-plugins/amc-quiz.ts` | New: the Fullscreen problem tab (`/join view-amcquiz`) |
-| `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (mode toggle, click-to-pick menus, Rules and Commands views) |
+| `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (mode toggle, click-to-pick menus, `?` rules tooltips and a Commands view) |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe) |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest` |
 | `tools/famat-importer/` | New: crops FAMAT Individual and Team tests (text PDFs, and scans through Tesseract OCR), their worked solutions, and reads their keys |
 | `server/team-raid.ts` | New: Team Raid rounds, Team Meteor, the boss, the division and competition filters, the recap |
 | `server/chat-plugins/team-raid.ts` | New: `/raid new`, `/raid invite`, `/raid division`, `/raid test`, `/raid year`, `/raid set` and the lobby |
+| `server/quiz-answers.ts` | New: saved answers, and the too-fast and guessing checks |
+| `tools/backup.py` | New: nightly backup to Google Drive |
 | `sim/raid-boss-ai.ts` | New: how the raid boss picks its moves |
 | `config/formats.ts` | The two Team Raid formats and their rules |
 
