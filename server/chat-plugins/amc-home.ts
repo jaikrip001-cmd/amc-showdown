@@ -297,6 +297,7 @@ function commandsView(mode: Mode) {
 		commandRow(`<code>/famatdivision [name]</code>, <code>/famattest [name]</code>`,
 			'same as the FAMAT buttons; short forms like "alg 2" or "feb reg" work.'),
 		commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
+		commandRow(`<code>/rating [user]</code>`, 'math rating (picks your questions) and battle rating (ranked).'),
 		commandRow(`&#128681; Report`, 'on any problem card or review row: flag missing answer choices, a wrong answer key, a cut-off picture...'),
 		commandRow(button('/feedback', 'Send feedback', small), 'a bug, an idea, anything else, straight to the admins.'),
 		commandRow(`<code>/quizbot [easy|normal|hard]</code>`,

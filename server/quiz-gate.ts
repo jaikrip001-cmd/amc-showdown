@@ -58,6 +58,12 @@ export interface QuizQuestion {
 	file?: string;
 	/** current difficulty, higher = harder; can change, so it isn't part of the ID. Missing = not rated yet (FAMAT) */
 	difficulty?: number;
+	/**
+	 * where the starting difficulty came from, which says how sure it is (see quiz-ratings): 'results' = real students'
+	 * scores on it, 'same test' = from results on other problems of its test, 'estimate' = a guess, 'position' = its
+	 * number on the test (AMC). Missing = not rated yet.
+	 */
+	difficultyFrom?: DifficultyFrom;
 	level: number;
 	exam: string;
 	year: number;
@@ -251,20 +257,39 @@ export function startingDifficulty(level: number, num: number): number | undefin
 	return Math.round(d0 + (d1 - d0) * (num - n0) / (n1 - n0));
 }
 
+export type DifficultyFrom = 'results' | 'same test' | 'estimate' | 'position';
+const DIFFICULTY_FROM: DifficultyFrom[] = ['results', 'same test', 'estimate', 'position'];
+
 /**
- * Difficulties saved beside the questions, in difficulty.json in their data folder: {"<question ID>": number}. They are
- * kept out of the IDs and out of problems.idx, so they can change over time and survive a rebuild of the data.
+ * Difficulties saved beside the questions, in difficulty.json in their data folder. They are kept out of the IDs and
+ * out of problems.idx, so they can change over time and survive a rebuild of the data. Each entry is either a number,
+ *   "<question ID>": 24
+ * or a number and where it came from (see difficultyFrom), which decides how far answers can move it at first:
+ *   "<question ID>": {"difficulty": 24, "from": "results"}
+ * A plain number counts as an estimate.
  */
-export function savedDifficulties(dir: string): Map<string, number> {
+export function savedDifficultyEntries(dir: string): Map<string, { difficulty: number, from: DifficultyFrom }> {
 	const file = path.join(dir, 'difficulty.json');
-	if (!fs.existsSync(file)) return new Map();
+	const entries = new Map<string, { difficulty: number, from: DifficultyFrom }>();
+	if (!fs.existsSync(file)) return entries;
 	try {
-		const saved = Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')));
-		return new Map(saved.filter((e): e is [string, number] => Number.isFinite(e[1])));
+		for (const [id, value] of Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))) {
+			const v = value as any;
+			if (Number.isFinite(v)) {
+				entries.set(id, { difficulty: v, from: 'estimate' });
+			} else if (v && Number.isFinite(v.difficulty)) {
+				entries.set(id, { difficulty: v.difficulty, from: DIFFICULTY_FROM.includes(v.from) ? v.from : 'estimate' });
+			}
+		}
 	} catch (e: any) {
 		console.error(`Couldn't read ${file}, so its difficulties are ignored: ${e.message}`);
-		return new Map();
+		entries.clear();
 	}
+	return entries;
+}
+/** Just the numbers from difficulty.json (see savedDifficultyEntries). */
+export function savedDifficulties(dir: string): Map<string, number> {
+	return new Map([...savedDifficultyEntries(dir)].map(([id, entry]) => [id, entry.difficulty]));
 }
 
 /** For sorting questions from easiest to hardest: questions without a difficulty come last, ties go by ID. */
@@ -303,20 +328,33 @@ export function findQuestion(id: string): QuizQuestion | null {
 		famatBank().find(q => q.id === id) || null;
 }
 
+/** Every AMC and FAMAT Individual problem (empty for data that is missing). */
+export function allQuestions(): QuizQuestion[] {
+	try {
+		if (!bank) bank = loadQuestions();
+	} catch {
+		bank = [];
+	}
+	return [...bank, ...famatBank()];
+}
+
 export function loadQuestions(dir = dataDir()): QuizQuestion[] {
 	const raw = JSON.parse(fs.readFileSync(path.join(dir, 'problems.idx'), 'utf8')).problems as QuizQuestion[];
 	const questions = raw.filter(q => typeof q.id === 'string' && /^[A-E]{1,2}$/.test(q.ans) &&
 		fs.existsSync(path.join(dir, 'images', `${q.id}.png`)));
 	// a question whose exam name isn't recognized, or whose ID is already taken, keeps the id from the data
 	const taken = new Set<string>();
-	const saved = savedDifficulties(dir);
+	const saved = savedDifficultyEntries(dir);
 	return questions.map(q => {
 		const famat = q.contest === 'famat';
 		let id = famat ? null : questionId(q.exam, q.num);
 		if (!id || taken.has(id)) id = q.id;
 		taken.add(id);
-		const difficulty = saved.get(id) ?? (famat ? undefined : startingDifficulty(q.level, q.num));
-		return { ...q, id, file: q.id, difficulty };
+		const entry = saved.get(id);
+		const byPosition = famat || entry ? undefined : startingDifficulty(q.level, q.num);
+		const difficulty = entry?.difficulty ?? byPosition;
+		const difficultyFrom = entry?.from ?? (byPosition !== undefined ? 'position' : undefined);
+		return { ...q, id, file: q.id, difficulty, difficultyFrom };
 	});
 }
 
@@ -340,8 +378,26 @@ export function easyQuestions(pool: QuizQuestion[]): QuizQuestion[] {
 }
 
 /**
- * Random question at the player's level that they haven't seen this battle (resets once they've seen them all).
- * `easy`: only from the level's easy questions, for switching.
+ * Rating-matched picking (Update 2.0.0, see quiz-ratings): for a player, a rating to aim for (drawn fresh for every
+ * question, so there's some spread; `easy` aims well below it, for switching) and each question's rating. Null = every
+ * question is equally likely.
+ */
+export interface Match {
+	target: (rng: () => number, easy?: boolean) => number;
+	ratingOf: (q: QuizQuestion) => number;
+}
+type Matcher = (userid: string) => Match | null;
+/** picking takes one of this many questions nearest the aim, so it isn't always the same one */
+const NEAREST = 12;
+let matcher: Matcher | null = null;
+export function setMatcher(m: Matcher | null) {
+	matcher = m;
+}
+
+/**
+ * Random question at the player's level that they haven't seen this battle (resets once they've seen them all). With a
+ * matcher, questions near the player's math rating are more likely.
+ * `easy`: only from the level's easy questions, for switching (and with a matcher, the ones that are easy for them).
  */
 export function pickQuestion(
 	userid: string, asked: Set<string>, rng: () => number = Math.random, easy = false
@@ -363,7 +419,17 @@ export function pickQuestion(
 		for (const q of pool) asked.delete(q.id);
 		fresh = pool;
 	}
-	const q = fresh[Math.floor(rng() * fresh.length)];
+	const match = matcher?.(userid);
+	let q: QuizQuestion;
+	if (match && fresh.length > NEAREST) {
+		// aim first, then pick among the questions nearest the aim: a pile of easy questions doesn't crowd out hard ones
+		const target = match.target(rng, easy);
+		const nearest = fresh.map(question => ({ question, off: Math.abs(match.ratingOf(question) - target) }))
+			.sort((a, b) => a.off - b.off).slice(0, NEAREST);
+		q = nearest[Math.floor(rng() * nearest.length)].question;
+	} else {
+		q = fresh[Math.floor(rng() * fresh.length)];
+	}
 	asked.add(q.id);
 	return q;
 }

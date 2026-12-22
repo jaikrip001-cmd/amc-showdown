@@ -10,7 +10,7 @@
  * - Guessing: a player whose quick multiple-choice answers are right about as often as chance (1 in 5). All their
  *   answers are left out until that improves.
  *
- * Nothing uses the results yet; they are for question difficulty and player ratings.
+ * Math ratings and question ratings (quiz-ratings, Update 2.0.0) are worked out from these answers and the checks.
  */
 import { FS } from '../lib';
 
@@ -37,6 +37,8 @@ export interface SavedAnswer {
 	/** the shortest time it takes to read this question, in ms (see readMs); missing for Team Meteor */
 	readMs?: number;
 	mode: AnswerMode;
+	/** an easy question for switching out (Update 1.4.27), rather than one for a move */
+	forSwitch?: boolean;
 }
 
 // ---- too fast ------------------------------------------------------------------
@@ -121,13 +123,25 @@ export class AnswerChecker {
 
 // ---- the file ------------------------------------------------------------------
 
+/** Called with every answer once it's saved (quiz-ratings uses this to keep the ratings up to date). */
+export const onSaved: ((answer: SavedAnswer) => void)[] = [];
+
 export function saveAnswer(answer: Omit<SavedAnswer, 'time'>) {
 	// guest names are handed out again after a restart, so they don't stand for one person
 	if (!answer.userid || answer.userid.startsWith('guest')) return;
+	const saved: SavedAnswer = { time: Date.now(), ...answer };
 	try {
-		FS(LOG_PATH).appendSync(JSON.stringify({ time: Date.now(), ...answer }) + '\n');
+		FS(LOG_PATH).appendSync(JSON.stringify(saved) + '\n');
 	} catch (e: any) {
 		Monitor.crashlog(e, 'The quiz answer log');
+		return;
+	}
+	for (const listener of onSaved) {
+		try {
+			listener(saved);
+		} catch (e: any) {
+			Monitor.crashlog(e, 'A quiz answer listener');
+		}
 	}
 }
 

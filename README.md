@@ -694,10 +694,12 @@ Newest first.
 ## Future Updates
 
 ### 2.0.0: The big Elo update
-The next big one. None of this is in the game yet, and details can still change.
+The next big one. Ratings have started (2.0.0-beta.1); the rest isn't in the game yet, and details can still change.
 - **Ranked Elo**: play ranked battles for a rating that goes up and down with your results. It runs on Glicko-2, and you
   get two ratings: a **battle rating** from ranked wins and losses, and a **math rating** from right and wrong answers.
   Being good at Pokémon won't get you harder questions.
+  *Started in 2.0.0-beta.1: both ratings, a rating for every question, and questions picked near your math rating.
+  See `/elo`.*
 - **Blitz MathCounts**: a new, faster mode with MATHCOUNTS problems.
 - **Skills**: the questions matter more than the move you pick. How much depends on how hard the question is for your math
   rating: a harder one gives a bigger boost when you're right and a smaller penalty when you're wrong, and an easier one
@@ -749,7 +751,9 @@ A few other things you might notice:
 | `server/chat-plugins/amc-quiz.ts` | New: the Fullscreen problem tab (`/join view-amcquiz`) |
 | `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (mode toggle, click-to-pick menus, `?` rules tooltips and a Commands view) |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe) |
-| `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest` |
+| `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
+| `server/glicko2.ts` | New: Glicko-2, one game at a time |
+| `server/quiz-ratings.ts` | New: math, battle and question ratings, worked out from the saved answers and ranked results; rating-matched picking |
 | `tools/famat-importer/` | New: crops FAMAT Individual and Team tests (text PDFs, and scans through Tesseract OCR), their worked solutions, and reads their keys |
 | `server/team-raid.ts` | New: Team Raid rounds, Team Meteor, the boss, the division and competition filters, the recap |
 | `server/chat-plugins/team-raid.ts` | New: `/raid new`, `/raid invite`, `/raid division`, `/raid test`, `/raid year`, `/raid set` and the lobby |

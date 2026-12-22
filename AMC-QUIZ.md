@@ -201,8 +201,8 @@ first, and reports AMC questions that couldn't get an ID and exams with missing 
 
 ## Saved answers
 Every problem a player is shown in a battle adds one line to `logs/answers.jsonl` when it's over, for 1v1, Mr. Commuting
-and Team Raid (`server/quiz-answers.ts`). Answers from before Update 1.4.15 weren't saved. Nothing uses them yet: they are
-for question difficulty, expected times and player ratings later on.
+and Team Raid (`server/quiz-answers.ts`). Answers from before Update 1.4.15 weren't saved. The ratings below are worked
+out from them.
 
 | Field | Meaning |
 |---|---|
@@ -211,6 +211,7 @@ for question difficulty, expected times and player ratings later on.
 | `picked`, `result` | The answer, and `right`, `wrong`, `skip`, `timeout` or `unanswered` (the turn or battle ended first) |
 | `ms`, `readMs` | How long the question was up, and the shortest time it takes to read it |
 | `mode` | `1v1`, `bot`, `raid` or `meteor` (Team Meteor) |
+| `forSwitch` | `true` for an easy question for switching out (missing otherwise) |
 
 Two checks decide which answers say something about a question. They are worked out from the saved lines, never saved
 themselves, so changing a limit in `server/quiz-answers.ts` also applies to old answers.
@@ -224,6 +225,36 @@ Seeing a question a second time doesn't count either.
 
 `node build && node tools/answers.js > answers.csv` lists every answer with the reason it is left out, if any, and
 prints a summary of each player.
+
+## Ratings
+Everything is Glicko-2 (`server/glicko2.ts`, `server/quiz-ratings.ts`): a rating, a deviation (± how sure it is) and a
+volatility. Each answer or ranked battle is its own rating period, so ratings move right away.
+
+| Rating | Who | Moved by |
+|---|---|---|
+| Math rating | each player, 1500 to start | 1v1 and Mr. Commuting answers: right is a win, and wrong, skip, timeout or too fast is a loss, against the question's rating. A right answer faster than the question's expected time adds up to 6 points. Switch questions count too, except a skip or timeout there, which is choosing to stay in. |
+| Battle rating | each player, 1500 to start | ranked (rated) battles: wins and losses only. Kept apart, so Pokemon skill doesn't get anyone harder questions. |
+| Question rating | each AMC and FAMAT Individual question | right or wrong answers only, never speed: a strong player missing it pushes it up, a weaker player getting it pulls it down |
+
+- **Starting question ratings** come from `difficulty.json`: difficulty 30 = 1500, and each point is 25 rating points
+  (10 = 1000, 50 = 2000). An entry can say where it came from, `{"difficulty": 24, "from": "results"}`, and that sets
+  how far answers can move it at first: deviation 75 for `results` (real students' scores), 110 for `same test`, 150 for
+  `estimate` (also any plain number) and for AMC questions rated by their number on the test. A question with no
+  difficulty starts at 1500 ± 350.
+- **Who moves question ratings:** only answers the checks above keep (not too fast, not guessing, not seen before), and
+  only from players who already have 30 answers.
+- **Expected time:** the median of a question's latest right answers once it has 5, before that half its time limit.
+- **Away:** a player's deviation grows back a little for every day without answers or ranked battles.
+- **Picking:** each question aims at a rating drawn near the player's math rating minus 70 (about 3 in 5 right), spread
+  wider while their rating is unsure, then picks one of the 12 questions nearest it. A question for switching still
+  comes from the easiest fifth of the setting, and aims 400 below instead (about 9 in 10 right). Turn it off with
+  `Config.quizmatching = false`.
+
+Only the answers (`logs/answers.jsonl`) and ranked results (`logs/ranked.jsonl`) are saved. The ratings are worked out
+from them when the server first needs one, so changing a number in `server/quiz-ratings.ts` applies to everything after
+a restart, and the nightly backup already covers both files. `/elo [user]` shows a player's two ratings, and the end of
+a battle shows how far it moved yours. `node build && node tools/ratings.js players > players.csv` (or `questions`)
+lists them all.
 
 ## Backups
 `tools/backup.py` saves the server's own data to Google Drive every night at 04:00, so a dead SD card doesn't lose it.

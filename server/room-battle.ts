@@ -12,7 +12,7 @@
  */
 
 import { execSync } from "child_process";
-import { ProcessManager, type Streams } from '../lib';
+import { ProcessManager, Utils, type Streams } from '../lib';
 import { BattleStream } from "../sim/battle-stream";
 import { RoomGamePlayer, RoomGame } from "./room-game";
 import * as ConfigLoader from './config-loader';
@@ -23,6 +23,7 @@ import type { GameTimerSettings } from '../sim/dex-formats';
 import type { LadderRating } from './ladders';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
+import * as QuizRatings from './quiz-ratings';
 import * as TeamRaid from './team-raid';
 import * as QuizBot from './quiz-bot';
 
@@ -128,6 +129,8 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	quizLog: QuizGate.QuizLogEntry[] = [];
 	/** battle-start setup card: 'open' once shown, 'done' once folded away by the first problem */
 	quizSetup: '' | 'open' | 'done' = '';
+	/** Quiz Gate: this player's math rating when their first question came up, for the change shown at the end */
+	mathStart: number | null = null;
 	/** Team Raid: this slot is the raid boss, played by the server */
 	isRaidBoss = false;
 	/** 1v1 quiz bot: this slot is the bot (Mr. Commuting), played by the server */
@@ -742,6 +745,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		}
 		let question, html, seconds;
 		try {
+			if (player.mathStart === null && player.id) player.mathStart = QuizRatings.ratings().player(player.id).math.rating;
 			question = QuizGate.pickQuestion(player.id, player.quizAsked, Math.random, forSwitch);
 			// A positive quizseconds is a flat limit for every problem; otherwise the time scales with level and problem number.
 			const flat = Number((Config as any).quizseconds);
@@ -820,6 +824,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		QuizAnswers.saveAnswer({
 			userid: quiz.userid, qid: quiz.question.id, picked, result, ms: Date.now() - quiz.startAt,
 			readMs: QuizAnswers.readMs(QuizGate.imageBytes(quiz.question)), mode: this.quizBot ? 'bot' : '1v1',
+			...(quiz.forSwitch ? { forSwitch: true } : {}),
 		});
 	}
 	clearQuiz(player: RoomBattlePlayer) {
@@ -935,6 +940,30 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		for (const player of this.players) {
 			this.expireQuiz(player);
 			if (player.quizLog.length) player.sendRoom(`|html|${QuizGate.renderReview(player.quizLog)}`);
+			this.showMathRating(player);
+		}
+	}
+	/** End of battle: this player's math rating, and how much this battle moved it (guests have none). */
+	showMathRating(player: RoomBattlePlayer) {
+		if (player.mathStart === null || !player.id || player.id.startsWith('guest')) return;
+		const now = QuizRatings.ratings().current(player.id).math;
+		if (Math.round(now.rating) === Math.round(player.mathStart)) return;
+		player.sendRoom(`|html|<div class="infobox">Your math rating: ` +
+			`<strong>${QuizRatings.showChange(player.mathStart, now.rating)}</strong>` +
+			`${now.rd > QuizRatings.PROVISIONAL_RD ? ' (still settling in)' : ''}. See <code>/rating</code>.</div>`);
+	}
+	/** A ranked battle ended: save it, and show both players' new battle ratings. */
+	saveRankedResult(p1score: number) {
+		const [p1, p2] = [this.p1, this.p2];
+		if (!p1?.id || !p2?.id || p1.isServerBot || p2.isServerBot) return;
+		if (p1.id.startsWith('guest') || p2.id.startsWith('guest')) return;
+		try {
+			const change = QuizRatings.saveRanked(p1.id, p2.id, p1score, this.format);
+			this.room.add(`|raw|<div class="infobox">Battle ratings: ${Utils.escapeHTML(p1.name)} ` +
+				`${QuizRatings.showChange(change.p1[0], change.p1[1])}, ${Utils.escapeHTML(p2.name)} ` +
+				`${QuizRatings.showChange(change.p2[0], change.p2[1])}</div>`).update();
+		} catch (e: any) {
+			Monitor.crashlog(e, 'Saving a ranked result');
 		}
 	}
 	/**
@@ -1189,6 +1218,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		}
 		Chat.runHandlers('onBattleEnd', this, winnerid, this.players.map(p => p.id));
 		if (this.room.rated && !this.options.isBestOfSubBattle) {
+			if (!this.raid && this.quizEnabled()) this.saveRankedResult(p1score);
 			void this.updateLadder(p1score, winnerid);
 		} else if (Config.logchallenges) {
 			void this.logBattle(p1score);

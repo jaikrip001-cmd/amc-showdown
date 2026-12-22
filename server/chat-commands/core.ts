@@ -14,6 +14,7 @@
  */
 
 import * as QuizGate from '../quiz-gate';
+import * as QuizRatings from '../quiz-ratings';
 import * as QuizBot from '../quiz-bot';
 import * as TeamRaid from '../team-raid';
 import { Utils, ProcessManager } from '../../lib';
@@ -1191,6 +1192,31 @@ export const commands: Chat.ChatCommands = {
 	},
 	quizlevelhelp: [
 		`/quizlevel [8|10|12|mix|famat] - Choose which contest your battle questions come from. AMC 8 is the easiest, AMC 12 the hardest. FAMAT uses Florida Mu Alpha Theta Individual tests; see /famatdivision and /famattest.`,
+	],
+	rating: 'elo',
+	mathrating: 'elo',
+	elo(target, room, user) {
+		this.runBroadcast();
+		const userid = toID(target) || user.id;
+		const name = Users.get(userid)?.name || target.trim() || user.name;
+		if (userid.startsWith('guest')) {
+			throw new Chat.ErrorMessage(`Guests don't get ratings, since guest names are reused. Log in to start one.`);
+		}
+		const r = QuizRatings.ratings().current(userid);
+		const row = (label: string, rating: QuizRatings.PlayerRatings['math'], count: number, what: string, none: string) => {
+			const shown = count ? `<strong>${QuizRatings.showRating(rating)}</strong> &plusmn;${Math.round(rating.rd)}` :
+				'not rated yet';
+			return `<tr><td><strong>${label}</strong></td><td>${shown}</td>` +
+				`<td><small>${count ? `${count} ${what}` : none}</small></td></tr>`;
+		};
+		this.sendReplyBox(`<strong>${Utils.escapeHTML(name)}</strong><table style="margin-top:4px">` +
+			row('Math rating', r.math, r.answers, 'questions', 'answer a question in a battle') +
+			row('Battle rating', r.battle, r.battles, 'ranked battles', 'play a ranked battle') +
+			`</table><small>Glicko-2, 1500 to start. ? = still settling in. Questions are picked near your math rating.` +
+			`</small>`);
+	},
+	elohelp: [
+		`/elo [user] - Shows a math rating (from right and wrong answers; questions are picked near it) and a battle rating (from ranked wins and losses). Both start at 1500 and use Glicko-2; ± is how sure the rating is. Also /rating.`,
 	],
 	famatdiv: 'famatdivision',
 	famatdivision(target, room, user) {
