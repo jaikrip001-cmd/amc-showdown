@@ -590,6 +590,25 @@ Newest first.
 - About 3,100 problems from AMC 8, 10 and 12, cropped from the source PDFs.
 
 ## Future Updates
+
+### 2.0.0: The big Elo update
+The next big one. None of this is in the game yet, and details can still change.
+- **Ranked Elo**: play ranked battles for a rating that goes up and down with your results.
+- **Blitz MathCounts**: a new, faster mode with MATHCOUNTS problems.
+- **Skills**: still being worked out.
+- **Player stats**: see how you've been doing.
+- **Missed questions**: look back at the questions you got wrong, even after the battle is over.
+- **Study mode**: practice only the questions you got wrong, by game mode.
+
+How question difficulty will work:
+- **Every question gets its own Elo**, which moves only on right or wrong answers. If a strong player misses it, it goes
+  up. If a weaker player gets it, it goes down.
+- **Speed never changes difficulty**, since fast doesn't mean easy and slow doesn't mean hard. Each question gets a
+  separate expected time instead, and beating it gives you a small rating bonus.
+- **Not every answer counts**: an account has to answer a set number of questions before it can affect difficulty, and
+  guesses are left out.
+
+### Other ideas
 Updates that may come, organized from most to least likely
 1. Last Second Warning, allows you to toggle a warning before your timer runs out.
 2. Custom Time Settings, pick your own time limit or multiplier before a match instead of relying on the host's settings.
@@ -597,12 +616,11 @@ Updates that may come, organized from most to least likely
    in 1.2.1--beta).
 4. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
    FAMAT team.
-5. Feedback System, feedback for bad crops, since it was largely automated, and maybe as a way to recommend updates.
-6. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or providing an override
+5. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or providing an override
    on the random while the first move but giving a larger stat boost to opponent on incorrect, TBD I guess.
-7. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
+6. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
    currently not a priority.
-8. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
+7. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
    so don't be surprised if it never comes. It would also allow a true click-the-question-to-fill-the-screen mode, since
    the current Fullscreen tab is a workaround within the official client.
 
