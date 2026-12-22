@@ -97,6 +97,8 @@ const BATTLE_RULES = [
 	`Pick a move, then answer the problem that appears. Right = your move goes through.`,
 	`Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random move, no boost. ` +
 	`After a miss the random move is locked in: no Cancel and re-pick.`,
+	`Switching needs an easy problem from your setting. Right = you switch. Anything else = you stay in and use a random ` +
+	`move, no boost. Replacing a fainted Pok&eacute;mon and moves like U-turn are free.`,
 	`Harder problems get more time.`,
 ];
 /** "?" next to Solo vs. Mr. Commuting */
@@ -289,7 +291,7 @@ function commandsView(mode: Mode) {
 	}
 	const rows = [
 		commandRow(`<code>/answer A-E</code>, <code>/skip</code>`,
-			'answer or skip the problem blocking your move (the buttons do the same).'),
+			'answer or skip the problem blocking your move or switch (the buttons do the same).'),
 		commandRow(button('/join view-amcquiz', 'Big problem view', small), 'opens the current problem in a wide tab.'),
 		commandRow(`<code>/quizlevel 8|10|12|mix|famat</code>`, 'same as the Problems buttons.'),
 		commandRow(`<code>/famatdivision [name]</code>, <code>/famattest [name]</code>`,

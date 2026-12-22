@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.26** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.27** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -43,7 +43,9 @@ install: the normal Showdown client works.
 | Answer wrong                                    | A random legal move is used, and **your opponent** gets +1 to a random Atk / Def / SpA / SpD |
 | `/skip`, an empty `/answer`, or time runs out   | Random legal move, no boost                                                               |
 
-Switching Pokémon is never gated, only moves. The time you get depends on the exam and the problem number: harder
+Switching (outside Team Raid) takes an **easy problem**, one of the easiest fifth of your level or FAMAT setting. Get it
+right and you switch; miss it, skip it or run out of time and you stay in and use a random move, with no boost for your
+opponent. Replacing a fainted Pokémon and switches from moves like U-turn are free. The time you get depends on the exam and the problem number: harder
 problems get more time (see [Timer](#timer)). A countdown bar under each problem shows what is left.
 
 ## Features
@@ -289,6 +291,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 1.4.27: An easy problem before switching
+- Outside Team Raid, switching takes an easy problem first, from the easiest fifth of your level or FAMAT setting. Right:
+  you switch. Wrong, skip or timeout: you stay in and use a random move, with no boost for your opponent.
+- Replacing a fainted Pokémon and switches from moves like U-turn stay free.
+- Picking a switch while a move's problem is open no longer gets you out of it.
 
 ### 1.4.26: Easier to read README
 - A table of contents near the top, and updates older than 1.4.0 are folded away under **Older updates**.

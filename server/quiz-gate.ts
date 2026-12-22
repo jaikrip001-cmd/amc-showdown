@@ -9,6 +9,8 @@ import * as path from 'path';
  *  - Wrong:   the move is replaced with a random legal one, and the OPPONENT
  *             gets a random +1 to Atk/Def/SpA/SpD.
  *  - Blank (/skip, empty /answer) or timeout: random legal move, no boost.
+ * Switching (outside Team Raid) needs an easy problem from the same setting: right = switch, anything else = stay in
+ * and use a random legal move, no boost. Replacing a fainted Pokemon and switches from moves like U-turn are free.
  *
  * Problems are images (so math/diagrams are exactly as published) in data/amc/:
  *   problems.idx  (JSON) {problems: [{ id, level, exam, year, num, ans, sol }]   ans = accepted letter(s), sol = AoPS solution link }]}
@@ -74,8 +76,10 @@ export interface QuizQuestion {
 }
 
 export interface PendingQuiz {
-	/** the move choice the player originally wanted, e.g. "move 2" */
+	/** the choice the player originally wanted, e.g. "move 2" or "switch 3" */
 	choice: string;
+	/** an easy question for switching out, rather than one for a move */
+	forSwitch?: boolean;
 	rqid: number;
 	question: QuizQuestion;
 	timeout: NodeJS.Timeout | null;
@@ -322,8 +326,26 @@ export function questionCount(level: Level, userid?: string): number {
 	return bank.filter(q => level === 'mix' || String(q.level) === level).length;
 }
 
-/** Random question at the player's level that they haven't seen this battle (resets once they've seen them all). */
-export function pickQuestion(userid: string, asked: Set<string>, rng: () => number = Math.random): QuizQuestion {
+/**
+ * The easy questions of a pool, for switching: its easiest fifth by difficulty (at least 10, so a narrow FAMAT setting
+ * has some variety). Ties, and questions that aren't rated yet, go by how early they come on their test.
+ */
+export function easyQuestions(pool: QuizQuestion[]): QuizQuestion[] {
+	const place = (q: QuizQuestion) => q.num / (q.contest === 'famat' ? q.of || 30 : 25);
+	const sorted = [...pool].sort((a, b) => {
+		const [x, y] = [a.difficulty ?? Infinity, b.difficulty ?? Infinity];
+		return x === y ? place(a) - place(b) : x < y ? -1 : 1;
+	});
+	return sorted.slice(0, Math.max(10, Math.ceil(pool.length / 5)));
+}
+
+/**
+ * Random question at the player's level that they haven't seen this battle (resets once they've seen them all).
+ * `easy`: only from the level's easy questions, for switching.
+ */
+export function pickQuestion(
+	userid: string, asked: Set<string>, rng: () => number = Math.random, easy = false
+): QuizQuestion {
 	const level = getLevel(userid);
 	let pool: QuizQuestion[];
 	if (level === 'famat') {
@@ -335,9 +357,10 @@ export function pickQuestion(userid: string, asked: Set<string>, rng: () => numb
 		pool = bank.filter(q => level === 'mix' || String(q.level) === level);
 		if (!pool.length) throw new Error(`No questions for level ${level} in ${dataDir()}`);
 	}
+	if (easy) pool = easyQuestions(pool);
 	let fresh = pool.filter(q => !asked.has(q.id));
 	if (!fresh.length) {
-		asked.clear();
+		for (const q of pool) asked.delete(q.id);
 		fresh = pool;
 	}
 	const q = fresh[Math.floor(rng() * fresh.length)];
@@ -377,6 +400,12 @@ export function isMoveRequest(requestJSON: string): boolean {
 /** Does this choice string contain at least one actual move (as opposed to only switches/passes)? */
 export function choiceHasMove(choice: string): boolean {
 	return choice.split(',').some(part => /^\s*move\b/i.test(part));
+}
+
+/** Is this choice only about switching out (e.g. "switch 3", or "switch 3, pass" in doubles)? */
+export function choiceIsSwitch(choice: string): boolean {
+	const parts = choice.split(',');
+	return parts.some(part => /^\s*switch\b/i.test(part)) && parts.every(part => /^\s*(switch|pass)\b/i.test(part));
 }
 
 /**
@@ -537,7 +566,8 @@ export function renderSetupDone(level: Level, famat: FamatFilter): string {
 }
 
 export function renderQuestion(
-	q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10', famat?: FamatFilter, roomid = ''
+	q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10', famat?: FamatFilter, roomid = '',
+	forSwitch = false
 ): string {
 	const answerButtons = LETTERS.map(l =>
 		`<button class="button" name="send" value="/answer ${l} ${q.id}" style="min-width:36px"><b>${l}</b></button>`).join(' ');
@@ -547,12 +577,15 @@ export function renderQuestion(
 		LEVELS.map(l => [l, levelLabel(l)] as [string, string]), level, roomid);
 	const famatRows = level === 'famat' && famat ? renderFamatMenus(famat, roomid) : '';
 	const mode = level === 'famat' && famat ? `FAMAT: ${esc(famatFilterName(famat))}` : level === 'mix' ? 'mixed levels' : 'AMC ' + level;
-	return `<div class="infobox"><b>📐 Answer to move!</b> <small>${esc(q.exam)} #${q.num} &middot; ` +
+	const rules = forSwitch ?
+		`Right: you switch. Wrong, skip or timeout: you stay in and use a random move. ` :
+		`Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. `;
+	return `<div class="infobox"><b>📐 ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}</b> <small>${esc(q.exam)} #${q.num} &middot; ` +
 		`${mode} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		`<div style="margin:4px 0">${answerButtons} &nbsp; ${skip} &nbsp; ${full} ${reportButton(q.id)}</div>` +
 		`<div style="margin:4px 0">${levelMenu}</div>${famatRows}` +
-		`<small>Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. ` +
+		`<small>${rules}` +
 		`You can also type <code>/answer C</code>.</small></div>`;
 }
 
@@ -585,17 +618,18 @@ export function renderFullPage(q: QuizQuestion, left: number, total: number, roo
 
 export function renderFullPageEmpty(roomid: string | null): string {
 	return `<div class="pad" style="max-width:700px;margin:0 auto"><h2>&#128208; No question right now</h2>` +
-		`<p>Your next problem appears here when you pick a move in a battle.</p>` +
+		`<p>Your next problem appears here when you pick a move or switch in a battle.</p>` +
 		(roomid ? `<button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button>` : ``) + `</div>`;
 }
 
-export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome): string {
+export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome, forSwitch = false): string {
 	const ans = esc(q.ans.split('').join(' or '));
 	const head = `📐 <small>${esc(q.exam)} #${q.num}</small> &mdash; `;
 	const report = ` <span style="float:right">${reportButton(q.id)}</span>`;
-	if (outcome === 'correct') return `<div class="infobox">${report}${head}✅ <b>Correct!</b> (${letter}) Your move goes through.</div>`;
-	if (outcome === 'wrong') return `<div class="infobox">${report}${head}❌ <b>Not quite.</b> You said ${letter}; the answer was <b>${ans}</b>. A random move was used.</div>`;
-	if (outcome === 'blank') return `<div class="infobox">${report}${head}⏭️ <b>No answer.</b> It was <b>${ans}</b>. A random move was used.</div>`;
+	const missed = forSwitch ? 'You stayed in and used a random move.' : 'A random move was used.';
+	if (outcome === 'correct') return `<div class="infobox">${report}${head}✅ <b>Correct!</b> (${letter}) ${forSwitch ? 'You switch.' : 'Your move goes through.'}</div>`;
+	if (outcome === 'wrong') return `<div class="infobox">${report}${head}❌ <b>Not quite.</b> You said ${letter}; the answer was <b>${ans}</b>. ${missed}</div>`;
+	if (outcome === 'blank') return `<div class="infobox">${report}${head}⏭️ <b>No answer.</b> It was <b>${ans}</b>. ${missed}</div>`;
 	return `<div class="infobox">${report}${head}⌛ <b>Expired.</b> The answer was <b>${ans}</b>.</div>`;
 }
 

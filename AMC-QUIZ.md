@@ -9,7 +9,12 @@ real AMC 8 / 10 / 12 problem (shown as an image). Players use the normal Showdow
 | Answer wrong                                    | A random legal move is used, and **your opponent** gets a random +1 Atk / Def / SpA / SpD        |
 | `/skip`, an empty `/answer`, or time runs out   | Random legal move, no boost                                                                      |
 
-Switching Pokémon is never gated. Re-picking a move while a problem is open keeps the same problem.
+Switching Pokémon (outside Team Raid) takes an easy problem: one of the easiest fifth of the player's level or FAMAT
+setting by difficulty, at least 10 problems, with ties and unrated ones going by their place on the test. Right = the
+switch goes through; wrong, skip or timeout = they stay in and a random legal move is used, with no boost. Replacing a
+fainted Pokémon and switches from moves like U-turn are free. In doubles, one move plus one switch gets a normal problem.
+
+Re-picking while a problem is open keeps the same problem, and an easy one for switching can't be used for a move.
 After a wrong answer, a skip or a timeout, the random move is locked in: Cancel is hidden and refused, so you
 can't pick again and get a fresh problem. After a right answer, Cancel works as usual.
 

@@ -121,7 +121,7 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	hasTeam: boolean;
 	/** Team Raid: the packed team this player brought ('' = random), so Raid again can use it again */
 	raidTeam = '';
-	/** Quiz Gate: question the player must answer before their move is committed */
+	/** Quiz Gate: question the player must answer before their move or switch is committed */
 	quiz: QuizGate.PendingQuiz | null = null;
 	/** Quiz Gate: problems already asked this battle (no repeats) and the running log for the review */
 	quizAsked = new Set<string>();
@@ -709,8 +709,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			this.raid.choose(player, choice, request.rqid);
 			return;
 		}
-		if (this.quizEnabled() && QuizGate.isMoveRequest(request.request) && QuizGate.choiceHasMove(choice)) {
-			if (this.startQuiz(player, choice, request.rqid)) return;
+		if (this.quizEnabled() && QuizGate.isMoveRequest(request.request)) {
+			// switching out costs an easy question; forced switches (a faint, U-turn...) aren't move requests, so they're free
+			const forSwitch = QuizGate.choiceIsSwitch(choice);
+			if ((forSwitch || QuizGate.choiceHasMove(choice)) &&
+				this.startQuiz(player, choice, request.rqid, forSwitch)) return;
 		}
 		request.isWait = true;
 		request.choice = choice;
@@ -724,7 +727,13 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		return (Config as any).quizgate !== false;
 	}
 	/** Returns true if a question was opened (the move is held); false means "no quiz, commit the move normally". */
-	startQuiz(player: RoomBattlePlayer, choice: string, rqid: number): boolean {
+	startQuiz(player: RoomBattlePlayer, choice: string, rqid: number, forSwitch = false): boolean {
+		if (player.quiz?.forSwitch && !forSwitch) {
+			// An easy question can't pay for a move: the switch stays, and the client goes back to showing it.
+			player.sendRoom(`|error|This easy question is for switching, so you can't change to a move now. Use /answer [A-E] or /skip.`);
+			player.sendRoom(`|request|${player.request.request}\n|sentchoice|${player.quiz.choice}`);
+			return true;
+		}
 		if (player.quiz) {
 			// Same question stays up (no rerolling an easy one); just remember the newer choice.
 			player.quiz.choice = choice;
@@ -733,20 +742,20 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		}
 		let question, html, seconds;
 		try {
-			question = QuizGate.pickQuestion(player.id, player.quizAsked);
+			question = QuizGate.pickQuestion(player.id, player.quizAsked, Math.random, forSwitch);
 			// A positive quizseconds is a flat limit for every problem; otherwise the time scales with level and problem number.
 			const flat = Number((Config as any).quizseconds);
 			seconds = flat > 0 ? flat : QuizGate.secondsFor(question, Number((Config as any).quiztimescale) || 1);
 			html = QuizGate.renderQuestion(question, seconds, QuizGate.getLevel(player.id), QuizGate.getFamat(player.id),
-				this.roomid);
+				this.roomid, forSwitch);
 		} catch (err: any) {
 			console.error(`[quizgate] could not load a question: ${err.message}`);
-			player.sendRoom(`|error|Quiz data is missing on this server (data/amc or data/famat), or no problems match your /famatdivision and /famattest, so your move goes through.`);
+			player.sendRoom(`|error|Quiz data is missing on this server (data/amc or data/famat), or no problems match your /famatdivision and /famattest, so your ${forSwitch ? 'switch' : 'move'} goes through.`);
 			if (QuizGate.getLevel(player.id) !== 'famat') player.sendRoom(`|error|Tell the host.`);
 			return false;
 		}
 		const quiz: QuizGate.PendingQuiz = {
-			choice, rqid, question,
+			choice, rqid, question, forSwitch,
 			timeout: setTimeout(() => this.resolveQuiz(player, '', true), seconds * 1000),
 		};
 		quiz.startAt = Date.now();
@@ -800,7 +809,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (!quiz) return;
 		this.clearQuiz(player);
 		this.saveQuizAnswer(player, quiz, '', 'unanswered');
-		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, '', 'expired')}`);
+		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, '', 'expired', quiz.forSwitch)}`);
 	}
 	saveQuizAnswer(
 		player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz, picked: string, result: QuizAnswers.AnswerResult
@@ -835,7 +844,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (!player) return;
 		if (this.raid) return this.raid.answer(player, data);
 		if (!player.quiz) {
-			player.sendRoom(`|error|You don't have a question pending. Pick a move first!`);
+			player.sendRoom(`|error|You don't have a question pending. Pick a move or switch first!`);
 			return;
 		}
 		// Typed: "/answer C". From a button: "/answer C <questionId>" or "/answer skip <questionId>".
@@ -868,11 +877,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		player.quizLog.push({ q: quiz.question, picked: letter, outcome });
 		const result = outcome === 'correct' ? 'right' : outcome === 'wrong' ? 'wrong' : timedOut ? 'timeout' : 'skip';
 		this.saveQuizAnswer(player, quiz, letter, result);
-		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, letter, outcome)}`);
+		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, letter, outcome, quiz.forSwitch)}`);
 		if (outcome !== 'correct') {
 			finalChoice = QuizGate.randomMoveChoice(request.request) || quiz.choice;
 			if (letter) {
-				const stat = QuizGate.pickBoostStat();
+				const stat = quiz.forSwitch ? 'none' : QuizGate.pickBoostStat(); // a missed switch gives no boost
 				void this.stream.write(`>quizresult ${player.slot} wrong ${stat}`);
 			} else {
 				void this.stream.write(`>quizresult ${player.slot} blank`);
