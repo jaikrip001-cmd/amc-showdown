@@ -670,6 +670,8 @@ export class RaidController {
 	logs = new Map<string, RaidLogEntry[]>();
 	round: Round | null = null;
 	roundCount = 0;
+	/** players who have the "Invite from active" list open, while the raid waits for its third player */
+	inviteOpen = new Set<ID>();
 	constructor(battle: RoomBattle, division = '', test = '', year = 0, host = '' as ID) {
 		this.battle = battle;
 		this.division = division;
@@ -1339,6 +1341,8 @@ export interface RaidLobby {
 	members: ID[];
 	/** invited, not joined yet (shown on the card) */
 	invited?: ID[];
+	/** members who have the "Invite from active" list open: their copy of the card shows it */
+	inviteOpen?: Set<ID>;
 }
 export const lobbies = new Map<ID, RaidLobby>();
 
@@ -1347,7 +1351,90 @@ export function findLobby(userid: ID) {
 	return null;
 }
 
-export function renderLobby(lobby: RaidLobby, closed = '') {
+// ---- "Invite from active": who's online, and whether they're free ------------------------
+
+export interface ActivePlayer {
+	id: ID;
+	name: string;
+	/** Free, In a battle, In a raid, Away... */
+	label: string;
+	color: string;
+	canInvite: boolean;
+	/** list order: free players first */
+	rank: number;
+}
+const GREEN = '#2e7d32', ORANGE = '#b45309', BLUE = '#2f6fd6', GRAY = '#6b7280';
+/** Longest list shown; past this, typing the name is quicker. */
+const ACTIVE_MAX = 40;
+
+function activeStatus(target: User, viewer: User | null, invited: readonly ID[]) {
+	if (invited.includes(target.id)) return { label: 'Invited', color: BLUE, canInvite: false, rank: 5 };
+	// joining a second lobby is refused, so an invite would only fail
+	if (findLobby(target.id)) return { label: 'In a raid lobby', color: ORANGE, canInvite: false, rank: 4 };
+	if (target.settings.blockChallenges && !viewer?.can('bypassblocks', target)) {
+		return { label: 'Not taking invites', color: GRAY, canInvite: false, rank: 6 };
+	}
+	const battles = [...target.games].map(roomid => Rooms.get(roomid)?.battle)
+		.filter(battle => battle && !battle.ended && battle.playerTable[target.id]);
+	if (battles.some(battle => battle!.raid)) return { label: 'In a raid', color: ORANGE, canInvite: true, rank: 3 };
+	if (battles.length) return { label: 'In a battle', color: ORANGE, canInvite: true, rank: 2 };
+	if (target.statusType === 'busy') return { label: 'Busy', color: GRAY, canInvite: true, rank: 1 };
+	if (target.statusType === 'idle') return { label: 'Away', color: GRAY, canInvite: true, rank: 1 };
+	return { label: 'Free', color: GREEN, canInvite: true, rank: 0 };
+}
+/** Everyone online with a name, except the people already in this raid; free players first, then by name. */
+export function activePlayers(viewerid: ID, members: readonly ID[], invited: readonly ID[] = []): ActivePlayer[] {
+	const viewer = Users.get(viewerid);
+	const list: ActivePlayer[] = [];
+	for (const user of Users.users.values()) {
+		if (!user.connected || !user.named || user.id === viewerid || members.includes(user.id)) continue;
+		list.push({ id: user.id, name: user.name, ...activeStatus(user, viewer, invited) });
+	}
+	return list.sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1));
+}
+
+/**
+ * The "Invite from active" dropdown. Unlike the other menus it's opened by the server (toggleCmd), so the list and
+ * the labels are fresh each time, and only the person who opened it sees it.
+ */
+export function renderActiveMenu(opts: {
+	open: boolean, viewer: ID, members: readonly ID[], invited?: readonly ID[],
+	toggleCmd: string, refreshCmd: string, inviteCmd: (id: ID) => string,
+}) {
+	const toggle = `<button class="button" name="send" value="${esc(opts.toggleCmd)}">` +
+		`<b>Invite from active</b> ${opts.open ? '&#9652;' : '&#9662;'}</button>`;
+	if (!opts.open) return `<div style="margin:4px 0">${toggle}</div>`;
+	const refresh = ` <button class="button" name="send" value="${esc(opts.refreshCmd)}">Refresh</button>`;
+	const players = activePlayers(opts.viewer, opts.members, opts.invited);
+	const rows = players.slice(0, ACTIVE_MAX).map(p =>
+		`<tr><td style="padding:2px 8px 2px 0"><b>${esc(p.name)}</b></td>` +
+		`<td style="padding:2px 8px 2px 0"><span style="background:${p.color};color:#fff;border-radius:8px;padding:1px 7px;` +
+		`font-size:8pt;white-space:nowrap">${p.label}</span></td>` +
+		`<td style="padding:2px 0">${p.canInvite ?
+			`<button class="button" name="send" value="${esc(opts.inviteCmd(p.id))}">Invite</button>` : ``}</td></tr>`);
+	const more = players.length - rows.length;
+	const list = rows.length ? `<table style="border-collapse:collapse">${rows.join('')}</table>` :
+		`<small>Nobody else is online right now.</small>`;
+	return `<div style="margin:4px 0">${toggle}${refresh}` +
+		`<div style="max-height:180px;overflow-y:auto;max-width:420px;padding:4px 0">${list}` +
+		`${more > 0 ? `<small>and ${more} more: type their name to invite them.</small>` : ``}</div></div>`;
+}
+
+/** Redraw a lobby's card for the room, then for the members who have their invite list open. */
+export function updateLobbyCard(lobby: RaidLobby, closed = '') {
+	const room = Rooms.get(lobby.roomid);
+	if (!room) return;
+	room.add(`|uhtmlchange|teamraid-${lobby.host}|${renderLobby(lobby, closed)}`).update();
+	if (closed) return;
+	for (const id of lobby.inviteOpen || []) sendLobbyCard(lobby, id);
+}
+/** One person's copy of the card: with their invite list, if they opened it. */
+export function sendLobbyCard(lobby: RaidLobby, userid: ID) {
+	const room = Rooms.get(lobby.roomid);
+	if (room) Users.get(userid)?.sendTo(room, `|uhtmlchange|teamraid-${lobby.host}|${renderLobby(lobby, '', userid)}`);
+}
+
+export function renderLobby(lobby: RaidLobby, closed = '', viewer: ID = '') {
 	const names = lobby.members.map(id => Users.get(id)?.name || id).map(n => n.replace(/</g, '&lt;'));
 	const div = esc(filterName(lobby.division, lobby.test, lobby.year));
 	if (closed) {
@@ -1360,6 +1447,12 @@ export function renderLobby(lobby: RaidLobby, closed = '') {
 		`click a menu, then an option)</small><br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button> ` +
 		`<button class="button" name="send" value="/raid leave">Leave</button>` +
+		renderActiveMenu({
+			open: !!viewer && lobby.members.includes(viewer) && !!lobby.inviteOpen?.has(viewer),
+			viewer, members: lobby.members, invited: lobby.invited,
+			toggleCmd: `/raid active ${lobby.host}`, refreshCmd: `/raid active ${lobby.host}, refresh`,
+			inviteCmd: id => `/raid invite ${id}`,
+		}) +
 		`<form data-submitsend="/raid invite {username}" style="margin-top:4px">` +
 		`<input name="username" class="textbox" placeholder="Names, comma separated" /> ` +
 		`<button class="button" type="submit">Invite</button></form></div>`;

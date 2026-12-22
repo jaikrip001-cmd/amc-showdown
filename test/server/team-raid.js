@@ -677,6 +677,77 @@ describe('Team Raid', () => {
 			}
 		});
 
+		it('Invite from active lists who is online with a status, to the person who opened it', async () => {
+			const lobbyRoom = Rooms.createChatRoom('raidtest5', 'Raid Test 5', {});
+			for (const user of users) {
+				Users.users.set(user.id, user);
+				user.joinRoom(lobbyRoom.roomid);
+			}
+			const [host, friend, other] = users;
+			const sent = users.map(() => []);
+			for (const [i, user] of users.entries()) user.sendTo = (to, msg) => sent[i].push(msg);
+			const label = id => TeamRaid.activePlayers(host.id, [host.id], TeamRaid.lobbies.get(host.id)?.invited)
+				.find(p => p.id === id)?.label;
+			const other2 = makeUser('Raid Extra', '10.2.0.9');
+			Users.users.set(other2.id, other2);
+			try {
+				await Chat.parse(`/raid new`, lobbyRoom, host, host.connections[0]);
+				const lobby = TeamRaid.lobbies.get(host.id);
+				assert(!TeamRaid.renderLobby(lobby).includes(friend.name), 'closed for everyone else');
+				await Chat.parse(`/raid active ${host.id}`, lobbyRoom, host, host.connections[0]);
+				assert(sent[0].at(-1).includes(`/raid invite ${friend.id}`));
+				assert.equal(sent[1].filter(m => m.includes('/raid invite raid')).length, 0);
+
+				assert.equal(label(friend.id), 'Free');
+				friend.statusType = 'idle';
+				assert.equal(label(friend.id), 'Away');
+				friend.statusType = 'online';
+				friend.settings.blockChallenges = true;
+				assert.equal(label(friend.id), 'Not taking invites');
+				friend.settings.blockChallenges = false;
+				room = Rooms.createBattle({ format: 'gen9randombattle', players: [{ user: friend }, { user: other }] });
+				battle = room.battle;
+				assert.equal(label(friend.id), 'In a battle');
+				const order = TeamRaid.activePlayers(host.id, [host.id]).map(p => p.id);
+				assert(order.indexOf(other2.id) < order.indexOf(friend.id), 'free players first');
+
+				await Chat.parse(`/raid invite ${friend.id}`, lobbyRoom, host, host.connections[0]);
+				assert.equal(label(friend.id), 'Invited');
+				assert(sent[0].at(-1).includes('Invited</span>'), 'the open list is redrawn after an invite');
+				await Chat.parse(`/raid active ${host.id}`, lobbyRoom, host, host.connections[0]);
+				assert(!sent[0].at(-1).includes('Refresh'), 'a second click closes it');
+
+				await Chat.parse(`/raid new`, lobbyRoom, other, other.connections[0]);
+				assert.equal(label(other.id), 'In a raid lobby');
+				friend.connected = false;
+				assert.equal(label(friend.id), undefined, 'offline players are left out');
+				friend.connected = true;
+			} finally {
+				for (const user of users) TeamRaid.lobbies.delete(user.id);
+				other2.destroy();
+				lobbyRoom.destroy();
+			}
+		});
+
+		it('Invite from active works in a raid challenge waiting for its third player', async () => {
+			room = Rooms.createBattle({
+				format: TeamRaid.RANDOM_FORMAT_ID,
+				players: users.slice(0, 2).map(user => ({ user })),
+				delayedStart: 'multi',
+				challengeType: 'challenge',
+			});
+			battle = room.battle;
+			for (const user of users) Users.users.set(user.id, user);
+			users[0].joinRoom(room.roomid);
+			const sent = [];
+			users[0].connections[0].sendTo = (to, msg) => sent.push(msg);
+			await Chat.parse(`/raid active`, room, users[0], users[0].connections[0]);
+			const cmd = `/msgroom ${room.roomid},/raid invite ${users[2].id}`;
+			assert(sent.at(-1).includes(cmd));
+			await Chat.parse(cmd, null, users[0], users[0].connections[0]);
+			assert.equal(battle.p3.invite, users[2].id);
+		});
+
 		it('/raid decline takes the invite back and tells the host', async () => {
 			const lobbyRoom = Rooms.createChatRoom('raidtest4', 'Raid Test 4', {});
 			for (const user of users) Users.users.set(user.id, user);

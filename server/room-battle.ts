@@ -1588,6 +1588,17 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			[playerForms[1], playerForms[2]] = [playerForms[2], playerForms[1]];
 			playerForms.splice(2, 0, '&mdash; vs &mdash;');
 		}
+		const viewer = connection instanceof Users.User ? connection.id : (connection as Connection).user.id;
+		if (this.raid && this.playerTable[viewer] && !this.invitesFull()) {
+			const cmd = `/msgroom ${this.roomid},/raid`;
+			playerForms.push(TeamRaid.renderActiveMenu({
+				open: this.raid.inviteOpen.has(viewer), viewer,
+				members: this.players.map(player => player.id).filter(Boolean) as ID[],
+				invited: this.players.map(player => player.invite).filter(Boolean),
+				toggleCmd: `${cmd} active`, refreshCmd: `${cmd} active , refresh`,
+				inviteCmd: id => `${cmd} invite ${id}`,
+			}));
+		}
 		connection.sendTo(
 			this.room,
 			`|uhtmlchange|invites|<div class="broadcast broadcast-blue"><strong>This battle needs more players to start</strong><br /><br />${playerForms.join(``)}</div>`

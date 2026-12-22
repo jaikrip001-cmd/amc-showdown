@@ -141,6 +141,7 @@ Starting one:
 | With friends           | `/raid with name, name`: both get a PM with a **Join** button, and the raid starts when they've both clicked |
 | Again                  | After a raid, everyone clicks **Raid again** for a new one with the same party                  |
 | Lobby                  | `/raid new [division]` in a chat room; others click **Join**, or you `/raid invite name` them   |
+| Invite from active     | Open the dropdown on your raid's card: everyone online, labeled Free, In a battle, Away...; click **Invite** |
 
 **The question set is the host's pick for the whole party** (the lobby host, the challenger, or in Find a battle the
 first player matched), so everyone works the same test. Division + competition + year is one exact paper, for example
