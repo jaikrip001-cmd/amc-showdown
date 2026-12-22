@@ -66,6 +66,7 @@ function openLobby(user: User, room: Room) {
 	TeamRaid.lobbies.set(user.id, lobby);
 	if (!user.inRooms.has(room.roomid)) void user.tryJoinRoom(room.roomid, user.connections[0]);
 	room.add(`|uhtml|teamraid-${user.id}|${TeamRaid.renderLobby(lobby)}`).update();
+	TeamRaid.sendLobbyCard(lobby, user.id);
 	return lobby;
 }
 /** PM each name a Join button for the lobby. Returns what to tell the inviter, one line per name. */
@@ -133,6 +134,7 @@ export const commands: Chat.ChatCommands = {
 			const lobby: TeamRaid.RaidLobby = { host: user.id, roomid: room.roomid, division, test, year, members: [user.id] };
 			TeamRaid.lobbies.set(user.id, lobby);
 			room.add(`|uhtml|teamraid-${user.id}|${TeamRaid.renderLobby(lobby)}`).update();
+			TeamRaid.sendLobbyCard(lobby, user.id);
 		},
 		party: 'with',
 		with(target, room, user) {
@@ -435,5 +437,17 @@ export const pages: Chat.PageTable = {
 			return battle.raid.fullPage(player);
 		}
 		return TeamRaid.renderFullPageWaiting(null, '', `You're not in a Team Raid right now.`);
+	},
+};
+
+export const handlers: Chat.Handlers = {
+	/** Joining or reloading shows the room's copy of the card: give members of the raid theirs, with the invite menu. */
+	onRoomJoin(room, user) {
+		if (TeamRaid.findLobby(user.id)?.roomid !== room.roomid) return;
+		// wait until the room's backlog has been sent
+		setImmediate(() => {
+			const lobby = TeamRaid.findLobby(user.id);
+			if (lobby?.roomid === room.roomid) TeamRaid.sendLobbyCard(lobby, user.id);
+		});
 	},
 };

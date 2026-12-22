@@ -17,12 +17,7 @@ import * as AmcVersion from '../amc-version';
 
 type Mode = 'battle' | 'raid';
 type View = 'main' | 'rules' | 'botrules' | 'commands';
-interface HomeState {
-	mode: Mode;
-	view: View;
-	/** the "Invite from active" list is open */
-	inviteOpen?: boolean;
-}
+interface HomeState { mode: Mode; view: View }
 
 const UHTML_ID = 'amchome';
 const states = new Map<string, HomeState>();
@@ -224,13 +219,9 @@ function raidSettings(userid: ID) {
 			`can change it. Pick a division, competition and year for one exact test, like Algebra I 2015 Jan Reg.`) +
 			`</small></div>`;
 	}
-	const invite = TeamRaid.renderActiveMenu({
-		open: !!getState(userid).inviteOpen, viewer: userid, members: lobby?.members || [], invited: lobby?.invited,
-		toggleCmd: '/amchome active', refreshCmd: '/amchome active refresh', inviteCmd: id => `/amchome invite ${id}`,
-	});
-	if (lobby) return html + invite;
+	if (lobby) return html;
 	html += `<div style="margin-top:6px"><b>Start:</b> ${button('/raid new', 'Start Raid')} ` +
-		`<small>or search <b>[Gen 9] AMC Random Team Raid</b> in Find a battle (the first player matched is the host).</small></div>` + invite;
+		`<small>or search <b>[Gen 9] AMC Random Team Raid</b> in Find a battle (the first player matched is the host).</small></div>`;
 	return html;
 }
 
@@ -348,7 +339,6 @@ export const commands: Chat.ChatCommands = {
 		let note = '';
 		if (!toID(action)) {
 			state.view = 'main';
-			state.inviteOpen = false;
 			return this.sendReply(`|uhtml|${UHTML_ID}|${renderHome(user.id)}`);
 		}
 		try {
@@ -356,7 +346,6 @@ export const commands: Chat.ChatCommands = {
 			case 'mode':
 				state.mode = toID(arg) === 'raid' ? 'raid' : 'battle';
 				state.view = 'main';
-				state.inviteOpen = false;
 				break;
 			case 'view': {
 				const view: string = toID(arg);
@@ -406,15 +395,6 @@ export const commands: Chat.ChatCommands = {
 				QuizBot.setDifficulty(user.id, difficulty);
 				break;
 			}
-			case 'active':
-				state.mode = 'raid';
-				state.inviteOpen = toID(arg) === 'refresh' || !state.inviteOpen;
-				break;
-			case 'invite':
-				// opens a lobby if they aren't in one, like typing it
-				state.mode = 'raid';
-				this.parse(`/raid invite ${arg}`);
-				break;
 			case 'raidset': {
 			// the Division/Competition/Year menus: "division|competition|year"
 				state.mode = 'raid';

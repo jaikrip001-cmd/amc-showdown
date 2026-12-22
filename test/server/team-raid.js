@@ -693,7 +693,9 @@ describe('Team Raid', () => {
 			try {
 				await Chat.parse(`/raid new`, lobbyRoom, host, host.connections[0]);
 				const lobby = TeamRaid.lobbies.get(host.id);
-				assert(!TeamRaid.renderLobby(lobby).includes(friend.name), 'closed for everyone else');
+				assert(!TeamRaid.renderLobby(lobby).includes('Invite from active'), 'only for people in the raid');
+				assert(sent[0].some(m => m.includes('Invite from active')), 'the host gets the menu');
+				assert(!sent[1].some(m => m.includes('Invite from active')));
 				await Chat.parse(`/raid active ${host.id}`, lobbyRoom, host, host.connections[0]);
 				assert(sent[0].at(-1).includes(`/raid invite ${friend.id}`));
 				assert.equal(sent[1].filter(m => m.includes('/raid invite raid')).length, 0);

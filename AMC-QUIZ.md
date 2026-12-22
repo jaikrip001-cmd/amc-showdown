@@ -90,7 +90,7 @@ Starting one:
   **Add Player** box in the battle (the boss fills p4).
 - Random-teams lobby: `/raid new [division]` in a chat room. Others click **Join**, or you invite them with the
   lobby's **Invite** box or `/raid invite name`, which PMs them a Join button. The battle starts at 3.
-- **Invite from active** (on the `/amchome` card in Team Raid mode, the lobby card, and a raid battle waiting for
+- **Invite from active** (once you're in a raid: on the lobby card, or in a raid battle waiting for
   players; `/raid active` toggles it) lists who's online with a label: Free, In a battle, In a raid, In a raid lobby,
   Busy, Away, Invited or Not taking invites. Click **Invite** next to a name. Free players come first; only you see your open list.
 - `/raid division Algebra II` (or `any`) picks the division for raids you start; `/raid divisions` lists them.

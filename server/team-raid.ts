@@ -1307,6 +1307,7 @@ export class RaidController {
 			lobby.roomid = home.roomid;
 			lobbies.set(host, lobby);
 			home.add(`|uhtml|teamraid-${host}|${renderLobby(lobby)}`).update();
+			for (const id of lobby.members) sendLobbyCard(lobby, id);
 			this.battle.room.add(`|uhtmlchange|raidagain|<div class="infobox">A new raid lobby is open in the Lobby room. ` +
 				`Invite a third player with <code>/raid invite [name]</code>.</div>`).update();
 			return null;
@@ -1420,15 +1421,15 @@ export function renderActiveMenu(opts: {
 		`${more > 0 ? `<small>and ${more} more: type their name to invite them.</small>` : ``}</div></div>`;
 }
 
-/** Redraw a lobby's card for the room, then for the members who have their invite list open. */
+/** Redraw a lobby's card for the room, then the members' own copies, which have the invite menu. */
 export function updateLobbyCard(lobby: RaidLobby, closed = '') {
 	const room = Rooms.get(lobby.roomid);
 	if (!room) return;
 	room.add(`|uhtmlchange|teamraid-${lobby.host}|${renderLobby(lobby, closed)}`).update();
 	if (closed) return;
-	for (const id of lobby.inviteOpen || []) sendLobbyCard(lobby, id);
+	for (const id of lobby.members) sendLobbyCard(lobby, id);
 }
-/** One person's copy of the card: with their invite list, if they opened it. */
+/** A member's own copy of the card: only people in the raid get the "Invite from active" menu. */
 export function sendLobbyCard(lobby: RaidLobby, userid: ID) {
 	const room = Rooms.get(lobby.roomid);
 	if (room) Users.get(userid)?.sendTo(room, `|uhtmlchange|teamraid-${lobby.host}|${renderLobby(lobby, '', userid)}`);
@@ -1447,12 +1448,12 @@ export function renderLobby(lobby: RaidLobby, closed = '', viewer: ID = '') {
 		`click a menu, then an option)</small><br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button> ` +
 		`<button class="button" name="send" value="/raid leave">Leave</button>` +
-		renderActiveMenu({
-			open: !!viewer && lobby.members.includes(viewer) && !!lobby.inviteOpen?.has(viewer),
+		(!lobby.members.includes(viewer) ? '' : renderActiveMenu({
+			open: !!lobby.inviteOpen?.has(viewer),
 			viewer, members: lobby.members, invited: lobby.invited,
 			toggleCmd: `/raid active ${lobby.host}`, refreshCmd: `/raid active ${lobby.host}, refresh`,
 			inviteCmd: id => `/raid invite ${id}`,
-		}) +
+		})) +
 		`<form data-submitsend="/raid invite {username}" style="margin-top:4px">` +
 		`<input name="username" class="textbox" placeholder="Names, comma separated" /> ` +
 		`<button class="button" type="submit">Invite</button></form></div>`;
