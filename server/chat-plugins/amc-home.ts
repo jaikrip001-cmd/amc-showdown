@@ -87,6 +87,16 @@ function statusBar(parts: string[], note = '') {
 		(note ? `<br /><small style="color:#c0392b">${esc(note)}</small>` : ``) + `</div>`;
 }
 
+/**
+ * Small "?" button: hovering shows the lines as a native tooltip (the client keeps title on chat HTML). Phones have no
+ * hover, so a tap opens the Rules view, which says the same.
+ */
+function helpIcon(lines: string[]) {
+	return `<button class="button" name="send" value="/amchome view rules" aria-label="Help" ` +
+		`title="${lines.map(esc).join('&#10;')}" ` +
+		`style="font-size:8pt;font-weight:bold;line-height:1;padding:2px 5px;border-radius:9px;cursor:help">?</button>`;
+}
+
 function battleSettings(userid: string) {
 	const level = QuizGate.getLevel(userid);
 	const famat = QuizGate.getFamat(userid);
@@ -124,11 +134,13 @@ function battleSettings(userid: string) {
 	const botLevels = QuizBot.DIFFICULTIES.map(d => button(
 		`/amchome bot ${d}`, QuizBot.difficultyName(d), { active: difficulty === d, small: true }
 	));
-	html += `<div style="margin-top:6px"><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}:</b> ${botLevels.join(' ')} ` +
+	const botHelp = helpIcon([
+		`${QuizBot.BOT_NAME} answers problems from your setting too: Easy gets about half right, Hard most of them.`,
+		`Pick format & team opens the usual challenge window: any format, with your own team.`,
+	]);
+	html += `<div style="margin-top:6px"><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}</b> ${botHelp} ${botLevels.join(' ')} ` +
 		`${button('/quizbot', 'Random Battle')} ${challengeButton('Pick format &amp; team')}` +
-		`<br /><small>${QuizBot.BOT_NAME} answers problems from your setting too: Easy gets about half right, Hard most ` +
-		`of them. <b>Pick format &amp; team</b> opens the usual challenge window: any format, with your own team.` +
-		`</small></div>`;
+		`</div>`;
 	return html;
 }
 
@@ -204,8 +216,9 @@ function rulesView(mode: Mode) {
 		`&bull; Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random move, no boost. ` +
 		`After a miss the random move is locked in: no Cancel and re-pick.<br />` +
 		`&bull; Harder problems get more time.<br />` +
-		`&bull; No one around? <b>Play vs. ${QuizBot.BOT_NAME}</b>: it answers problems from your setting before each move, ` +
-		`with the same rules (its misses give you a boost).<br />` +
+		`&bull; No one around? <b>Solo vs. ${QuizBot.BOT_NAME}</b>: he answers problems from your setting before each move, ` +
+		`with the same rules (his misses give you a boost). Easy gets about half right, Hard most of them. ` +
+		`<b>Pick format &amp; team</b> opens the usual challenge window: any format, with your own team.<br />` +
 		`&bull; Every battle opens with a card to change the level, FAMAT division and test before your first move.<br />` +
 		`&bull; After the battle you get a review: AoPS solution links for AMC, worked solutions for FAMAT.`;
 }
