@@ -4,13 +4,19 @@ const fs = require("fs");
 const child_process = require("child_process");
 const esbuild = require('esbuild');
 
+// The quiz problem data (data/amc, data/famat) is read straight from data/, never from dist/, so it isn't copied
+const QUIZ_DATA = ['data/amc', 'data/famat'];
+
 const copyOverDataJSON = (file = 'data') => {
 	const files = fs.readdirSync(file);
 	for (const f of files) {
 		if (fs.statSync(`${file}/${f}`).isDirectory()) {
-			copyOverDataJSON(`${file}/${f}`);
+			if (!QUIZ_DATA.includes(`${file}/${f}`)) copyOverDataJSON(`${file}/${f}`);
 		} else if (f.endsWith('.json')) {
-			fs.copyFileSync(`${file}/${f}`, require('path').resolve('dist', `${file}/${f}`));
+			const dest = require('path').resolve('dist', `${file}/${f}`);
+			// a folder with no .ts files in it has no dist/ folder yet
+			fs.mkdirSync(require('path').dirname(dest), { recursive: true });
+			fs.copyFileSync(`${file}/${f}`, dest);
 		}
 	}
 };

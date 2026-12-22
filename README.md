@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.27** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.0.1** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -694,11 +694,11 @@ Newest first.
 ## Future Updates
 
 ### 2.0.0: The big Elo update
-The next big one. Ratings have started (2.0.0-beta.1); the rest isn't in the game yet, and details can still change.
+The next big one. Ratings have started (2.0.0); the rest isn't in the game yet, and details can still change.
 - **Ranked Elo**: play ranked battles for a rating that goes up and down with your results. It runs on Glicko-2, and you
   get two ratings: a **battle rating** from ranked wins and losses, and a **math rating** from right and wrong answers.
   Being good at Pokémon won't get you harder questions.
-  *Started in 2.0.0-beta.1: both ratings, a rating for every question, and questions picked near your math rating.
+  *Started in 2.0.0: both ratings, a rating for every question, and questions picked near your math rating.
   See `/elo`.*
 - **Blitz MathCounts**: a new, faster mode with MATHCOUNTS problems.
 - **Skills**: the questions matter more than the move you pick. How much depends on how hard the question is for your math
