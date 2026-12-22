@@ -1421,13 +1421,13 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 		// Hardcoded in gen1/moves.ts
 		// Can't be disabled (no precedent for how else to handle desyncs)
 	},
-	deoxyscamouflageclausemod: {
+	versioncamouflageclausemod: {
 		effectType: 'Rule',
-		name: 'Deoxys Camouflage Clause Mod',
-		desc: "Reveals the Deoxys forme when it is sent in battle",
+		name: 'Version Camouflage Clause Mod',
+		desc: "Reveals the Deoxys forme when it is sent in battle and the e-Reader berry when consumed",
 		// Hardcoded into effect, cannot be disabled.
 		onBegin() {
-			this.add('rule', 'Deoxys Camouflage Clause Mod: Reveals the Deoxys forme when it is sent in battle.');
+			this.add('rule', 'Version Camouflage Clause Mod: Reveals the Deoxys forme and the e-Reader berry when used in battle.');
 		},
 	},
 	freezeclausemod: {
@@ -1678,7 +1678,7 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 					(this.dex.gen === 9 && !this.ruleTable.has('natdexmod')) ?
 					this.dex.gen : species.gen;
 				for (let i = this.dex.gen; i >= minObtainableSpeciesGen && i >= move.gen; i--) {
-					const dex = this.dex.forGen(i);
+					const dex = champions ? this.dex : this.dex.forGen(i);
 					moveTypes.push(dex.moves.get(move.name).type);
 
 					const pokemon = dex.species.get(species.name);
