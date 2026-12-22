@@ -287,6 +287,14 @@ export const commands: Chat.ChatCommands = {
 			toggle(lobby.inviteOpen ||= new Set());
 			TeamRaid.sendLobbyCard(lobby, user.id);
 		},
+		/** Bring the card of the lobby you're in back to the bottom of the chat. */
+		show: 'card',
+		async card(target, room, user, connection) {
+			const lobby = TeamRaid.findLobby(user.id);
+			if (!lobby) throw new Chat.ErrorMessage(`You're not in a raid lobby. Open one with /raid new.`);
+			if (!user.inRooms.has(lobby.roomid)) await user.tryJoinRoom(lobby.roomid, connection);
+			TeamRaid.sendLobbyCard(lobby, user.id, true);
+		},
 		decline(target, room, user) {
 			const lobby = TeamRaid.lobbies.get(toID(target));
 			if (!lobby?.invited?.includes(user.id)) throw new Chat.ErrorMessage(`That invite isn't open anymore.`);
@@ -473,6 +481,7 @@ export const commands: Chat.ChatCommands = {
 		`/raid active - Open or close the "Invite from active" list on your raid's card: who's online, and whether ` +
 		`they're free, in a battle, in a raid, in a raid lobby, busy or away.`,
 		`/raid again - After a raid, click Raid again: when the whole party has, a new raid starts with the same players.`,
+		`/raid card - Show the card of the raid lobby you're in again, at the bottom of the chat.`,
 		`/raid leave - Leave the lobby you're in. /raid cancel - Close the lobby you're hosting.`,
 		`/raid division [name|any] - Choose the FAMAT division for raids you start (also for challenge battles you start). ` +
 		`In a raid battle, the host (the lobby host or challenger) can change it for the next round; it applies to everyone.`,

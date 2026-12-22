@@ -95,6 +95,8 @@ Starting one:
   random|chosen` (random is the default). With chosen teams, each player gets the client's team window when they join
   and picks one of their own; the raid starts once all 3 have picked. **Pick my team** /
   **Change my team** on the lobby card (`/raid team`) opens the window again. Raid again keeps the same teams.
+- While your raid is open, the `/amchome` card's Start row has **Show raid card** (`/raid card`, puts the lobby card back at
+  the bottom of the chat) and **Close raid**. Start Raid comes back as soon as the raid starts or closes.
 - **Invite from active** (once you're in a raid: on the lobby card, or in a raid battle waiting for
   players; `/raid active` toggles it) lists who's online with a label: Free, In a battle, In a raid, In a raid lobby,
   Busy, Away, Invited or Not taking invites. Click **Invite** next to a name. Free players come first; only you see your open list.

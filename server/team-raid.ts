@@ -1388,6 +1388,8 @@ export interface PickedTeam {
 	inviteOnly?: boolean;
 }
 export const lobbies = new Map<ID, RaidLobby>();
+/** Set by the /amchome card, which shows whether you're in a lobby: called for each player whose lobby changed. */
+export const lobbyEvents: { onChange: ((userid: ID) => void) | null } = { onChange: null };
 
 export function findLobby(userid: ID) {
 	for (const lobby of lobbies.values()) if (lobby.members.includes(userid)) return lobby;
@@ -1428,6 +1430,7 @@ export function removeMember(lobby: RaidLobby, userid: ID) {
 	lobby.members = lobby.members.filter(id => id !== userid);
 	lobby.picked?.delete(userid);
 	closeTeamPicker(lobby, userid);
+	lobbyEvents.onChange?.(userid);
 }
 /** Switch an open lobby between random and chosen teams. Teams already picked are kept, in case it's switched back. */
 export function setLobbyTeams(lobby: RaidLobby, mode: TeamMode) {
@@ -1534,13 +1537,18 @@ export function updateLobbyCard(lobby: RaidLobby, closed = '') {
 	const room = Rooms.get(lobby.roomid);
 	if (!room) return;
 	room.add(`|uhtmlchange|teamraid-${lobby.host}|${renderLobby(lobby, closed)}`).update();
-	if (closed) return;
-	for (const id of lobby.members) sendLobbyCard(lobby, id);
+	for (const id of lobby.members) {
+		if (closed) lobbyEvents.onChange?.(id);
+		else sendLobbyCard(lobby, id);
+	}
 }
 /** A member's own copy of the card: only people in the raid get the "Invite from active" menu. */
-export function sendLobbyCard(lobby: RaidLobby, userid: ID) {
+export function sendLobbyCard(lobby: RaidLobby, userid: ID, repost = false) {
+	lobbyEvents.onChange?.(userid);
 	const room = Rooms.get(lobby.roomid);
-	if (room) Users.get(userid)?.sendTo(room, `|uhtmlchange|teamraid-${lobby.host}|${renderLobby(lobby, '', userid)}`);
+	// uhtml moves the card to the bottom of the chat, uhtmlchange redraws it where it is
+	const type = repost ? 'uhtml' : 'uhtmlchange';
+	if (room) Users.get(userid)?.sendTo(room, `|${type}|teamraid-${lobby.host}|${renderLobby(lobby, '', userid)}`);
 }
 
 /** The Random / Chosen buttons; each sends `cmd random` or `cmd chosen`. */

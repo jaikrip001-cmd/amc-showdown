@@ -777,6 +777,30 @@ describe('Team Raid', () => {
 			assert.match(log(), /The party brought 2 restricted legendaries: the boss has 20% more HP!/, 'only the ones picked');
 		});
 
+		it('the /amchome card always has a way to start a raid, or back to the open one', async () => {
+			const lobbyRoom = Rooms.createChatRoom('raidtest8', 'Raid Test 8', {});
+			const [host] = users;
+			Users.users.set(host.id, host);
+			host.joinRoom(lobbyRoom.roomid);
+			const sent = [];
+			host.sendTo = (to, msg) => sent.push(msg);
+			const home = () => sent.filter(m => m.startsWith('|uhtmlchange|amchome|')).at(-1) || '';
+			const run = message => Chat.parse(message, lobbyRoom, host, host.connections[0]);
+			try {
+				await run(`/amchome mode raid`);
+				await run(`/raid new`);
+				assert(home().includes('value="/raid card"') && home().includes('value="/raid cancel"'));
+				assert(!home().includes('value="/raid new"'));
+				await run(`/raid card`);
+				assert(sent.some(m => m.startsWith(`|uhtml|teamraid-${host.id}|`)), 'the raid card is posted again');
+				await run(`/raid cancel`);
+				assert(home().includes('value="/raid new"'), 'closing the raid brings Start Raid back');
+			} finally {
+				TeamRaid.lobbies.delete(host.id);
+				lobbyRoom.destroy();
+			}
+		});
+
 		it('switching a full lobby from chosen to random teams starts the raid', async () => {
 			const lobbyRoom = Rooms.createChatRoom('raidtest7', 'Raid Test 7', {});
 			for (const user of users) {

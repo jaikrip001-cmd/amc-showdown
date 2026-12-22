@@ -18,7 +18,8 @@ import * as AmcVersion from '../amc-version';
 type Mode = 'battle' | 'raid';
 type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules';
 type View = 'main' | 'commands' | HelpView;
-interface HomeState { mode: Mode; view: View }
+/** roomid: the room the card was last shown in */
+interface HomeState { mode: Mode; view: View; roomid?: RoomID }
 
 const UHTML_ID = 'amchome';
 const states = new Map<string, HomeState>();
@@ -83,14 +84,15 @@ function divisionOptions(divisions: string[]): [string, string][] {
 	return [['any', 'All divisions'], ...divisions.map(d => [d, d] as [string, string])];
 }
 
-function statusBar(parts: string[], note = '') {
+/** The blue bar with what's in effect, and the "?" with the rules at its right end. */
+function statusBar(parts: string[], note: string, help: string) {
 	return `<div style="margin:6px 0;padding:4px 8px;border-radius:4px;background:rgba(47,111,214,0.15);` +
-		`border:1px solid rgba(47,111,214,0.4)"><small>Current:</small> <b>${parts.map(esc).join(' | ')}</b>` +
+		`border:1px solid rgba(47,111,214,0.4)"><span style="float:right;margin-left:6px">${help}</span><small>Current:</small> <b>${parts.map(esc).join(' | ')}</b>` +
 		(note ? `<br /><small style="color:#c0392b">${esc(note)}</small>` : ``) + `</div>`;
 }
 
 // The rules, one HTML line each: the "?" tooltips and the Rules view both use them.
-/** "?" next to the card's title, 1v1 Battle */
+/** "?" on the blue bar, 1v1 Battle */
 const BATTLE_RULES = [
 	`Pick a move, then answer the problem that appears. Right = your move goes through.`,
 	`Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random move, no boost. ` +
@@ -105,7 +107,7 @@ const BOT_RULES = [
 	`Every battle opens with a card to change the level, FAMAT division and test before your first move.`,
 	`After the battle you get a review: AoPS solution links for AMC, worked solutions for FAMAT.`,
 ];
-/** "?" next to the card's title, Team Raid */
+/** "?" on the blue bar, Team Raid */
 const RAID_RULES = [
 	`Three players team up against a raid boss bot that attacks back.`,
 	`Each round is one FAMAT Team question. Each player answers their own part (A, B or C), ` +
@@ -165,7 +167,7 @@ function battleSettings(userid: string) {
 	const levels = QuizGate.LEVELS.map(l => button(
 		`/amchome level ${l}`, l === 'mix' ? 'Mix' : levelLabel(l), { active: level === l }
 	));
-	let html = statusBar(status, note) +
+	let html = statusBar(status, note, helpIcon('rules', BATTLE_RULES)) +
 		`<div style="margin:3px 0"><b>Problems:</b> ${levels.join(' ')}</div>`;
 	if (level === 'famat') {
 		let divisions: string[] = QuizGate.FAMAT_DIVISIONS;
@@ -220,7 +222,7 @@ function raidSettings(userid: ID) {
 	const teams = guest ? guest.teams || 'random' : TeamRaid.getTeamMode(userid);
 	const status = ['Team Raid', teams === 'chosen' ? 'Chosen teams' : 'Random teams', shortDivision(division),
 		shortTest(test, 'Any competition'), year ? `${year}` : 'Any year', `${count} question${count === 1 ? '' : 's'}`];
-	let html = statusBar(status, note) +
+	let html = statusBar(status, note, helpIcon('rules', RAID_RULES)) +
 		`<div style="margin:3px 0">3 players vs. a raid boss on FAMAT Team questions.</div>`;
 	if (!guest) {
 		html += `<div style="margin:6px 0"><b>Teams:</b> ${TeamRaid.renderTeamToggle(teams, '/amchome raidteams')} ` +
@@ -231,7 +233,8 @@ function raidSettings(userid: ID) {
 	if (guest) {
 		const hostName = esc(Users.get(guest.host)?.name || guest.host);
 		html += `<div><small>You're in <b>${hostName}</b>'s raid lobby. ${hostName} is the host and picks this set ` +
-			`for everyone.</small> ${button('/raid leave', 'Leave lobby', { small: true })}</div>`;
+			`for everyone.</small> ${button('/raid card', 'Show raid card', { small: true })} ` +
+			`${button('/raid leave', 'Leave lobby', { small: true })}</div>`;
 	} else {
 		const d = division || 'any', t = test || 'any', y = year ? `${year}` : 'any';
 		const yearOptions: [string, string][] = [['any', 'Any year'], ...years.map(n => [`${n}`, `${n}`] as [string, string])];
@@ -243,8 +246,11 @@ function raidSettings(userid: ID) {
 		];
 		html += `<div style="margin:4px 0">${menus.join('')}</div>`;
 	}
-	if (lobby) return html;
-	html += `<div style="margin-top:6px"><b>Start:</b> ${button('/raid new', 'Start Raid')}</div>`;
+	// with a raid open, this row leads back to it, or closes it so you can start over
+	const start = !lobby ? button('/raid new', 'Start Raid') :
+		`your raid is open (${lobby.members.length}/3 players) ${button('/raid card', 'Show raid card')} ` +
+		`${button('/raid cancel', 'Close raid')}`;
+	if (!guest) html += `<div style="margin-top:6px"><b>Start:</b> ${start}</div>`;
 	return html;
 }
 
@@ -302,8 +308,7 @@ export function renderHome(userid: string, note = '') {
 	const toggle = button('/amchome mode battle', '⚔️ 1v1 Battle', { active: state.mode === 'battle' }) + ' ' +
 		button('/amchome mode raid', '🛡️ Team Raid', { active: state.mode === 'raid' });
 	// one small title line: the room intro above already has the big header and the tagline
-	const help = state.view === 'main' ? ` ${helpIcon('rules', state.mode === 'raid' ? RAID_RULES : BATTLE_RULES)}` : '';
-	const header = `<div><b>📐 Your AMC Showdown setup</b>${help}</div>`;
+	const header = `<div><b>📐 Your AMC Showdown setup</b></div>`;
 	let body: string;
 	if (state.view === 'main') {
 		body = `<div style="margin:6px 0">${toggle} <span style="float:right">` +
@@ -323,6 +328,14 @@ export function renderHome(userid: string, note = '') {
 		`${button('/amcversion', AmcVersion.shortLabel(), { small: true })}</small></div>`;
 	return `<div class="infobox">${header}${body}${noteLine}${versionLine}</div>`;
 }
+
+/** Someone's raid lobby opened, changed or closed: redraw their card if it's showing the Team Raid settings. */
+TeamRaid.lobbyEvents.onChange = userid => {
+	const state = states.get(userid);
+	if (state?.mode !== 'raid' || state.view !== 'main' || !state.roomid) return;
+	const room = Rooms.get(state.roomid);
+	if (room) Users.get(userid)?.sendTo(room, `|uhtmlchange|${UHTML_ID}|${renderHome(userid)}`);
+};
 
 /** Change a raid setting quietly, and redraw the lobby the user hosts, if any. */
 function setRaidFilter(
@@ -355,10 +368,12 @@ export const commands: Chat.ChatCommands = {
 			if (!home) throw new Chat.ErrorMessage(`Use /amchome in a chat room, like the lobby.`);
 			if (!user.inRooms.has(home.roomid)) user.joinRoom(home.roomid, connection);
 			getState(user.id).view = 'main';
+			getState(user.id).roomid = home.roomid;
 			connection.sendTo(home, `|uhtml|${UHTML_ID}|${renderHome(user.id)}`);
 			return;
 		}
 		const state = getState(user.id);
+		state.roomid = room.roomid;
 		const [action, ...rest] = target.trim().split(' ');
 		const arg = rest.join(' ');
 		let note = '';
@@ -577,6 +592,7 @@ export const handlers: Chat.Handlers = {
 		// wait until the room's backlog and intro have been sent, so the card shows under them
 		setImmediate(() => {
 			if (!connection.inRooms.has(room.roomid)) return;
+			getState(user.id).roomid = room.roomid;
 			connection.sendTo(room, `|uhtml|${UHTML_ID}|${renderHome(user.id)}`);
 		});
 	},
