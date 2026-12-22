@@ -210,6 +210,53 @@ Seeing a question a second time doesn't count either.
 `node build && node tools/answers.js > answers.csv` lists every answer with the reason it is left out, if any, and
 prints a summary of each player.
 
+## Backups
+`tools/backup.py` saves the server's own data to Google Drive every night at 04:00, so a dead SD card doesn't lose it.
+
+| In the backup | Not in it |
+|---|---|
+| `config/` (settings, ranks, rooms, bans, ladders) | Files that come with the repo |
+| `databases/*.db`, copied safely while the server runs | The question data (`data/amc`, `data/famat`): keep the zips |
+| `logs/*.jsonl` (saved answers, reports), `logs/modlog`, `logs/tickets` | Battle logs and the server's other logs |
+| `logs/chat` from the last 60 days, if `exports.logchat = true` | The Google sign-in |
+| `difficulty.json` from `data/amc` and `data/famat`, and the systemd service file | |
+
+Drive keeps the last backup of each of the newest 30 days that have one. Older ones are deleted for good, but only after
+the new one has arrived, so chat is gone from Drive after 90 days. Nothing is ever deleted on the server. Backups hold
+passwords and players' IPs: don't share the Drive folder, and never put a backup in the repo.
+
+### Connect Google Drive (once)
+rclone's built-in Google sign-in is being shut down, so make your own. Use a personal Google account.
+1. Google wants a home page and a privacy page. On GitHub, make a public repo named `<your GitHub name>.github.io` with
+   two files: `index.md` (`Personal backup tool. [Privacy](privacy)`) and `privacy.md` (`This tool saves its owner's own
+   files to their own Google Drive. It collects nothing from anyone else.`). In **Settings > Pages**, deploy from `main`,
+   and check that `https://<your GitHub name>.github.io/privacy` opens.
+2. On https://console.cloud.google.com make a project, search for **Google Drive API** and click **Enable**.
+3. Search for **Google Auth Platform** and click **Get started**: any app name, your email, **External**.
+4. **Branding**: fill in the home page, the privacy page, and `<your GitHub name>.github.io` as authorized domain. No logo.
+5. **Data Access > Add or remove scopes**: tick only `.../auth/drive.file`, then **Update** and **Save**. The backup can
+   then only reach files it made itself, not the rest of the Drive.
+6. **Audience > Publish app**. Do this before step 8: a sign-in made while it says "Testing" stops working after 7 days.
+   Google's verification isn't needed.
+7. **Clients > Create client > Desktop app**. Save the client ID and secret in a password manager.
+8. From your PC, open the server with `ssh -L 53682:localhost:53682 <user>@<server>`, then on the server:
+
+        sudo apt update && sudo apt install -y rclone
+        cd ~/amc-showdown && python3 tools/backup.py setup
+
+   Paste the ID and secret, and open the link it prints in the browser on your PC. If Google says it hasn't verified the
+   app, click **Advanced** and continue: it's your own. Setup then makes a first backup and turns on the nightly timer.
+
+### Check, run, restore
+- `python3 tools/backup.py status`: the newest backups on Drive, and when the next one runs. Look now and then: a
+  backup that fails is tried again every 15 minutes, 4 times in all, and then only `journalctl -u amc-backup` says so.
+- `python3 tools/backup.py run`: back up now.
+- `python3 tools/backup.py restore`: unpack the newest backup into a new folder and print the commands that put it in
+  place. It changes nothing on the server itself. Add a name from Drive for an older one.
+- **New SD card:** install the server and the question data again, download the newest backup from Drive in a browser,
+  copy it over with `scp`, and run `python3 tools/backup.py restore <file>`. Then run `setup` again with the same client
+  ID and secret. The service file is in the `system` folder of the backup.
+
 ## FAMAT mode
 `/quizlevel famat` swaps the AMC problems for FAMAT (Florida Mu Alpha Theta) **Individual** test problems: 30-question,
 A-E (E = NOTA) tests from the January/February/March Regionals, the Invitationals, State and Nationals.
@@ -250,6 +297,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
   `config/formats.ts`, `>raidmult` in `sim/battle-stream.ts`, and raid hooks in `server/room-battle.ts`
 - `tools/amc-importer/`: scripts that crop the PDFs into problem images and parse the answer keys
 - `tools/famat-importer/`: the same for FAMAT Individual tests (text PDFs, and scans through Tesseract OCR)
+- `tools/backup.py` (new): nightly backup to Google Drive. See [Backups](#backups)
 
 ## License and credits
 Showdown's code is MIT-licensed (see LICENSE). Keep this project **non-commercial**: the AMC problems belong to the
