@@ -62,11 +62,14 @@ function openLobby(user: User, room: Room) {
 	try {
 		({ division, test, year } = fitFilter(division, test, year, true));
 	} catch {}
-	const lobby: TeamRaid.RaidLobby = { host: user.id, roomid: room.roomid, division, test, year, members: [user.id] };
+	const lobby: TeamRaid.RaidLobby = {
+		host: user.id, roomid: room.roomid, division, test, year, members: [user.id], teams: TeamRaid.getTeamMode(user.id),
+	};
 	TeamRaid.lobbies.set(user.id, lobby);
 	if (!user.inRooms.has(room.roomid)) void user.tryJoinRoom(room.roomid, user.connections[0]);
 	room.add(`|uhtml|teamraid-${user.id}|${TeamRaid.renderLobby(lobby)}`).update();
 	TeamRaid.sendLobbyCard(lobby, user.id);
+	if (lobby.teams === 'chosen') TeamRaid.openTeamPicker(lobby, user.id);
 	return lobby;
 }
 /** PM each name a Join button for the lobby. Returns what to tell the inviter, one line per name. */
@@ -131,10 +134,13 @@ export const commands: Chat.ChatCommands = {
 			try {
 				({ test, year } = fitFilter(division, test, year, true));
 			} catch {}
-			const lobby: TeamRaid.RaidLobby = { host: user.id, roomid: room.roomid, division, test, year, members: [user.id] };
+			const lobby: TeamRaid.RaidLobby = {
+				host: user.id, roomid: room.roomid, division, test, year, members: [user.id], teams: TeamRaid.getTeamMode(user.id),
+			};
 			TeamRaid.lobbies.set(user.id, lobby);
 			room.add(`|uhtml|teamraid-${user.id}|${TeamRaid.renderLobby(lobby)}`).update();
 			TeamRaid.sendLobbyCard(lobby, user.id);
+			if (lobby.teams === 'chosen') TeamRaid.openTeamPicker(lobby, user.id);
 		},
 		party: 'with',
 		with(target, room, user) {
@@ -171,6 +177,10 @@ export const commands: Chat.ChatCommands = {
 			if (hostUser && lobby.members.length < 3) {
 				hostUser.popup(`${user.name} joined your Team Raid (${lobby.members.length}/3).`);
 			}
+			if (lobby.teams === 'chosen') {
+				TeamRaid.updateLobbyCard(lobby);
+				return TeamRaid.openTeamPicker(lobby, user.id);
+			}
 			if (lobby.members.length < 3) return TeamRaid.updateLobbyCard(lobby);
 			const error = TeamRaid.startRaid(lobby);
 			if (error) {
@@ -179,6 +189,57 @@ export const commands: Chat.ChatCommands = {
 				throw new Chat.ErrorMessage(`Couldn't start the raid: ${error}`);
 			}
 			TeamRaid.updateLobbyCard(lobby, `started!`);
+		},
+		/** Random or chosen teams, for the lobby you host and the ones you open later. */
+		teams(target, room, user) {
+			const hosted = TeamRaid.lobbies.get(user.id);
+			const names = { random: 'random teams', chosen: 'chosen teams (each player picks their own)' };
+			if (!target.trim()) {
+				return this.sendReply(`Raids you start use ${names[hosted?.teams || TeamRaid.getTeamMode(user.id)]}. ` +
+					`Change it with /raid teams random or /raid teams chosen.`);
+			}
+			const mode = TeamRaid.parseTeamMode(target);
+			if (!mode) throw new Chat.ErrorMessage(`Usage: /raid teams random, or /raid teams chosen`);
+			if (!hosted && TeamRaid.findLobby(user.id)) {
+				throw new Chat.ErrorMessage(`Only the raid host picks random or chosen teams for this lobby.`);
+			}
+			TeamRaid.setTeamMode(user.id, mode);
+			if (!hosted) return this.sendReply(`Raids you start will use ${names[mode]}.`);
+			TeamRaid.setLobbyTeams(hosted, mode);
+			const error = TeamRaid.startIfReady(hosted);
+			if (error) throw new Chat.ErrorMessage(`Couldn't start the raid: ${error}`);
+		},
+		/** Chosen teams: open the client's team window (again). */
+		pickteam: 'team',
+		team(target, room, user) {
+			const lobby = TeamRaid.findLobby(user.id);
+			if (!lobby) throw new Chat.ErrorMessage(`You're not in a raid lobby. Open one with /raid new.`);
+			if (lobby.teams !== 'chosen') {
+				throw new Chat.ErrorMessage(`This raid uses random teams. The host can change that with /raid teams chosen.`);
+			}
+			TeamRaid.openTeamPicker(lobby, user.id);
+		},
+		/** Sent by the team window's accept button, right after the client sends the team itself (see /accept). */
+		async useteam(target, room, user, connection) {
+			const lobby = TeamRaid.findLobby(user.id);
+			if (lobby?.teams !== 'chosen') throw new Chat.ErrorMessage(`You're not in a raid that needs a team.`);
+			const userid = user.id;
+			// checks the team against the format's rules, and pops up what's wrong with it
+			const ready = await Ladders(TeamRaid.FORMAT_ID).prepBattle(connection, 'challenge');
+			// the lobby may have started, closed or changed while the team was being checked
+			if (user.id !== userid || TeamRaid.lobbies.get(lobby.host) !== lobby || lobby.teams !== 'chosen' ||
+				!lobby.members.includes(userid)) return;
+			if (!ready) return TeamRaid.openTeamPicker(lobby, userid);
+			const { team, hidden, inviteOnly } = ready.settings;
+			(lobby.picked ||= new Map()).set(userid, { team, hidden, inviteOnly });
+			TeamRaid.closeTeamPicker(lobby, userid);
+			const error = TeamRaid.startIfReady(lobby);
+			if (error) throw new Chat.ErrorMessage(`Couldn't start the raid: ${error}`);
+		},
+		/** The team window's "Not now" button. */
+		noteam(target, room, user) {
+			const lobby = TeamRaid.findLobby(user.id);
+			if (lobby) TeamRaid.closeTeamPicker(lobby, user.id);
 		},
 		invite(target, room, user) {
 			const names = nameList(target);
@@ -245,7 +306,7 @@ export const commands: Chat.ChatCommands = {
 			const lobby = TeamRaid.findLobby(user.id);
 			if (!lobby) throw new Chat.ErrorMessage(`You're not in a raid lobby.`);
 			if (lobby.host === user.id) return this.parse('/raid cancel');
-			lobby.members = lobby.members.filter(id => id !== user.id);
+			TeamRaid.removeMember(lobby, user.id);
 			TeamRaid.updateLobbyCard(lobby);
 			this.sendReply(`You left the raid.`);
 		},
@@ -253,6 +314,7 @@ export const commands: Chat.ChatCommands = {
 			const lobby = TeamRaid.lobbies.get(user.id);
 			if (!lobby) throw new Chat.ErrorMessage(`You're not hosting a raid lobby.`);
 			TeamRaid.lobbies.delete(user.id);
+			for (const id of lobby.members) TeamRaid.closeTeamPicker(lobby, id);
 			TeamRaid.updateLobbyCard(lobby, `cancelled.`);
 		},
 		division(target, room, user) {
@@ -397,9 +459,13 @@ export const commands: Chat.ChatCommands = {
 		},
 	},
 	raidhelp: [
-		`/raid new [division] - Open a random-teams Team Raid lobby in this room (3 players vs. a raid boss). ` +
+		`/raid new [division] - Open a Team Raid lobby in this room (3 players vs. a raid boss). ` +
 		`Division is optional, e.g. "Algebra II".`,
 		`/raid join [host] - Join a raid lobby (or click Join). The battle starts when the third player joins.`,
+		`/raid teams [random|chosen] - Random teams for everyone (the default), or chosen: each player picks one of their ` +
+		`own teams, and the raid starts once all 3 have. For the lobby you host and later ones.`,
+		`Chosen teams: ${TeamRaid.OWN_TEAM_RULES}. Doubles Ubers rules otherwise.`,
+		`/raid team - In a chosen-teams lobby, opens the window to pick or change your team.`,
 		`/raid with [name], [name] - The quick way: opens a raid lobby and PMs both of them a Join button. ` +
 		`The battle starts the moment both join. (/raid new [name], [name] does the same.)`,
 		`/raid invite [name], [name] - Invite people to your raid (opens a lobby if you aren't in one). In a Team Raid ` +
@@ -416,10 +482,10 @@ export const commands: Chat.ChatCommands = {
 		`(like 2015 January Regional Algebra I Team), so the whole party works the same paper. /raid years lists them.`,
 		`/raid set [division]|[competition]|[year] - Set all three at once (what the Set button on the raid cards does).`,
 		`/raid divisions - List the divisions that have FAMAT Team questions.`,
-		`Quickest way in: pick [Gen 9] AMC Team Raid (your own teams, Doubles Ubers rules, 3 Pokémon) or ` +
+		`Quickest way in: pick [Gen 9] AMC Team Raid (your own teams, Doubles Ubers rules, at most 2 restricted) or ` +
 		`[Gen 9] AMC Random Team Raid in the format list and click Battle! The raid starts once 3 players are searching.`,
 		`With friends: challenge one of them in either raid format, then invite the third with /raid invite [name] or the ` +
-		`Add Player box. Or open a random-teams lobby with /raid new. The boss (p4) is always a random bot.`,
+		`Add Player box. Or open a lobby with /raid new. The boss (p4) is always a random bot.`,
 		`In the battle: each player answers their part (A, B or C) of a FAMAT Team question to land their move, with 75 seconds ` +
 		`on the clock. Right within 25s deals 2x damage to the boss, 50s 1x, 75s 0.5x; wrong, skip or timeout deals none. ` +
 		`If the question has a part D, everyone gets 15 seconds for Team Meteor (1/2/3 right: 1.25x/1.5x/3x damage that turn).`,
@@ -447,7 +513,13 @@ export const handlers: Chat.Handlers = {
 		// wait until the room's backlog has been sent
 		setImmediate(() => {
 			const lobby = TeamRaid.findLobby(user.id);
-			if (lobby?.roomid === room.roomid) TeamRaid.sendLobbyCard(lobby, user.id);
+			if (lobby?.roomid !== room.roomid) return;
+			// everyone had picked but someone was offline: this may be them coming back
+			if (lobby.teams === 'chosen' && TeamRaid.lobbyReady(lobby) && lobby.members.every(id => Users.get(id)?.connected)) {
+				TeamRaid.startIfReady(lobby);
+			} else {
+				TeamRaid.sendLobbyCard(lobby, user.id);
+			}
 		});
 	},
 };

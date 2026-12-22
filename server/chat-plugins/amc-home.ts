@@ -16,7 +16,8 @@ import * as QuizBot from '../quiz-bot';
 import * as AmcVersion from '../amc-version';
 
 type Mode = 'battle' | 'raid';
-type View = 'main' | 'rules' | 'botrules' | 'commands';
+type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules';
+type View = 'main' | 'commands' | HelpView;
 interface HomeState { mode: Mode; view: View }
 
 const UHTML_ID = 'amchome';
@@ -114,12 +115,34 @@ const RAID_RULES = [
 	`Any player can change the division or competition from the battle card; it applies from the next round.`,
 	`After the raid you get a review with worked solutions for every question you missed.`,
 ];
+/** "?" next to Question set for the whole party, Team Raid */
+const SET_RULES = [
+	`When you host (Start Raid, or challenge friends), all 3 players get questions from this set and only you can change it.`,
+	`Pick a division, competition and year for one exact test, like Algebra I 2015 Jan Reg.`,
+	`If your raid lobby is already open, a change applies to it right away.`,
+];
+/** "?" next to Teams, Team Raid */
+const TEAM_RULES = [
+	`<b>Random teams</b>: everyone gets a random team of 3.`,
+	`<b>Chosen teams</b>: each player picks one of their own teams in a window that opens when they join. ` +
+	`The raid starts once all 3 have picked.`,
+	`A chosen team has 3 to 6 Pok&eacute;mon (Doubles Ubers rules) with at most 2 restricted legendaries. ` +
+	`You see the boss, then choose which 3 to bring in.`,
+	`The boss gets 10% more HP for each restricted legendary the party brings in, random teams included.`,
+	`The host's choice counts for the whole party.`,
+];
+/** The page each "?" opens on a tap: its title and its own lines, and which side of the card it's on. */
+const HELP_PAGES: Record<Exclude<HelpView, 'rules'>, { title: string, rules: string[], mode: Mode }> = {
+	botrules: { title: `Solo vs. ${QuizBot.BOT_NAME}`, rules: BOT_RULES, mode: 'battle' },
+	setrules: { title: 'Question set for the whole party', rules: SET_RULES, mode: 'raid' },
+	teamrules: { title: 'Random or chosen teams', rules: TEAM_RULES, mode: 'raid' },
+};
 
 /**
  * Small "?" button: hovering shows the rules as a native tooltip (the client keeps title on chat HTML). Phones have no
  * hover, so a tap opens a view with the same lines, and only those.
  */
-function helpIcon(view: 'rules' | 'botrules', rules: string[]) {
+function helpIcon(view: HelpView, rules: string[]) {
 	// the lines are HTML already: drop the tags, keep the entities
 	const title = rules.map(rule => `&bull; ${rule.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}`).join('&#10;');
 	return `<button class="button" name="send" value="/amchome view ${view}" aria-label="Rules" title="${title}" ` +
@@ -194,11 +217,17 @@ function raidSettings(userid: ID) {
 	} catch {
 		note = 'FAMAT Team data is missing on this server (data/famat/team.idx).';
 	}
-	const status = ['Team Raid', shortDivision(division), shortTest(test, 'Any competition'),
-		year ? `${year}` : 'Any year', `${count} question${count === 1 ? '' : 's'}`];
+	const teams = guest ? guest.teams || 'random' : TeamRaid.getTeamMode(userid);
+	const status = ['Team Raid', teams === 'chosen' ? 'Chosen teams' : 'Random teams', shortDivision(division),
+		shortTest(test, 'Any competition'), year ? `${year}` : 'Any year', `${count} question${count === 1 ? '' : 's'}`];
 	let html = statusBar(status, note) +
-		`<div style="margin:3px 0">3 players vs. a raid boss on FAMAT Team questions.</div>` +
-		`<div style="margin:6px 0 2px"><b>&#128218; Question set for the whole party</b></div>`;
+		`<div style="margin:3px 0">3 players vs. a raid boss on FAMAT Team questions.</div>`;
+	if (!guest) {
+		html += `<div style="margin:6px 0"><b>Teams:</b> ${TeamRaid.renderTeamToggle(teams, '/amchome raidteams')} ` +
+			`${helpIcon('teamrules', TEAM_RULES)}</div>`;
+	}
+	const setHelp = guest ? `` : ` ${helpIcon('setrules', SET_RULES)}`;
+	html += `<div style="margin:6px 0 2px"><b>&#128218; Question set for the whole party</b>${setHelp}</div>`;
 	if (guest) {
 		const hostName = esc(Users.get(guest.host)?.name || guest.host);
 		html += `<div><small>You're in <b>${hostName}</b>'s raid lobby. ${hostName} is the host and picks this set ` +
@@ -213,15 +242,9 @@ function raidSettings(userid: ID) {
 			QuizGate.picker('Year', yearOptions, y, v => set(d, t, v)),
 		];
 		html += `<div style="margin:4px 0">${menus.join('')}</div>`;
-		html += `<div><small>` + (lobby ?
-			`You're hosting a lobby: this applies to it now, and all 3 players get the same questions.` :
-			`When you host (Start Raid, or challenge friends), all 3 players get questions from this set and only you ` +
-			`can change it. Pick a division, competition and year for one exact test, like Algebra I 2015 Jan Reg.`) +
-			`</small></div>`;
 	}
 	if (lobby) return html;
-	html += `<div style="margin-top:6px"><b>Start:</b> ${button('/raid new', 'Start Raid')} ` +
-		`<small>or search <b>[Gen 9] AMC Random Team Raid</b> in Find a battle (the first player matched is the host).</small></div>`;
+	html += `<div style="margin-top:6px"><b>Start:</b> ${button('/raid new', 'Start Raid')}</div>`;
 	return html;
 }
 
@@ -242,7 +265,9 @@ function commandsView(mode: Mode) {
 	if (mode === 'raid') {
 		const rows = [
 			commandRow(button('/raid new', 'Start Raid', small),
-				'opens a lobby in this room; the raid starts when 3 players are in.'),
+				'opens a lobby in this room; the raid starts when 3 players are in. ' +
+				'Or search <b>[Gen 9] AMC Random Team Raid</b> in Find a battle (the first player matched is the host).'),
+			commandRow(`<code>/raid teams random</code>, <code>/raid teams chosen</code>`, 'same as the Teams buttons.'),
 			commandRow(inputForm('/raid invite', 'username', 'Username', 'Invite'),
 				'sends them a PM with a Join button (also works in a raid battle waiting for players).'),
 			commandRow(inputForm('/raid join', 'host', 'Host', 'Join'), 'joins someone\'s lobby.'),
@@ -252,7 +277,7 @@ function commandsView(mode: Mode) {
 		];
 		return `<p style="margin:4px 0"><b>Team Raid commands</b></p>${rows.join('')}` +
 			`<div style="margin-top:4px"><small>With friends: challenge one of them in <b>[Gen 9] AMC Team Raid</b> ` +
-			`(your own teams, 3 Pokémon each) or the random-teams format, then invite the third player. ` +
+			`(your own teams) or the random-teams format, then invite the third player. ` +
 			`Typed versions: <code>/raid division [name]</code>, <code>/raid test [name]</code>, ` +
 			`<code>/help raid</code>.</small></div>`;
 	}
@@ -288,8 +313,8 @@ export function renderHome(userid: string, note = '') {
 	} else {
 		body = `<div style="margin:6px 0">${button('/amchome view main', '← Back', { small: true })} ` +
 			`<small>${state.mode === 'raid' ? 'Team Raid' : '1v1 Battle'}</small></div>` +
-			(state.view === 'botrules' ? rulesView(`Solo vs. ${QuizBot.BOT_NAME}`, BOT_RULES) :
-			state.view === 'commands' ? commandsView(state.mode) :
+			(state.view === 'commands' ? commandsView(state.mode) :
+			state.view !== 'rules' ? rulesView(HELP_PAGES[state.view].title, HELP_PAGES[state.view].rules) :
 			state.mode === 'raid' ? rulesView('Team Raid rules', RAID_RULES) : rulesView('How it works', BATTLE_RULES));
 	}
 	const noteLine = note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
@@ -349,9 +374,28 @@ export const commands: Chat.ChatCommands = {
 				break;
 			case 'view': {
 				const view: string = toID(arg);
-				state.view = view === 'rules' || view === 'botrules' || view === 'commands' ? view : 'main';
-				// Mr. Commuting is only on the 1v1 side
-				if (view === 'botrules') state.mode = 'battle';
+				if (Object.hasOwn(HELP_PAGES, view)) {
+					state.view = view as keyof typeof HELP_PAGES;
+					state.mode = HELP_PAGES[state.view].mode;
+				} else {
+					state.view = view === 'rules' || view === 'commands' ? view : 'main';
+				}
+				break;
+			}
+			case 'raidteams': {
+				state.mode = 'raid';
+				const mode = TeamRaid.parseTeamMode(arg);
+				if (!mode) throw new Chat.ErrorMessage(`Usage: /amchome raidteams random, or /amchome raidteams chosen`);
+				const lobby = TeamRaid.findLobby(user.id);
+				if (lobby && lobby.host !== user.id) {
+					throw new Chat.ErrorMessage(`Only the raid host picks random or chosen teams for this lobby.`);
+				}
+				TeamRaid.setTeamMode(user.id, mode);
+				if (lobby) {
+					TeamRaid.setLobbyTeams(lobby, mode);
+					const error = TeamRaid.startIfReady(lobby);
+					if (error) note = `Couldn't start the raid: ${error}`;
+				}
 				break;
 			}
 			case 'level': {

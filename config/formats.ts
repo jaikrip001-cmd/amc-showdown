@@ -38,6 +38,8 @@ function isRaidSupportMove(move: { id: string, target: string }) {
 }
 const RAID_PARTY_TEAM_SIZE = 3;
 const RAID_BOSS_HP_MULT = 5;
+/** extra boss HP for each Restricted Legendary the party brings in, as a part of its normal HP (0.1 = +10% each) */
+const RAID_RESTRICTED_HP = 0.1;
 const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 	gameType: 'freeforall',
 	rated: false,
@@ -46,8 +48,8 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 	onBegin() {
 		const boss = this.sides[3]!;
 		for (const side of this.sides.slice(0, 3)) {
-			// random teams come with 6 Pokemon; the party brings 3 each
-			if (side.pokemon.length > RAID_PARTY_TEAM_SIZE) {
+			// the party brings 3 each: random teams are cut to 3, chosen teams pick their 3 at Team Preview
+			if (!this.ruleTable.pickedTeamSize && side.pokemon.length > RAID_PARTY_TEAM_SIZE) {
 				side.pokemon = side.pokemon.slice(0, RAID_PARTY_TEAM_SIZE);
 				side.team = side.team.slice(0, RAID_PARTY_TEAM_SIZE);
 				side.pokemonLeft = side.pokemon.length;
@@ -64,6 +66,20 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 		(this as any).raidSpeedMods = {};
 		this.add('-message', `A raid boss appears! The raid party wins by knocking it out.`);
 		this.add('-message', `Status conditions and percentage-based moves don't work on the boss.`);
+	},
+	// after Team Preview, so it counts the 3 Pokemon each player really brings
+	onBattleStart() {
+		const restricted = this.sides.slice(0, 3).flatMap(side => side.pokemon)
+			.filter(pokemon => pokemon.baseSpecies.tags.includes('Restricted Legendary')).length;
+		if (!restricted) return;
+		for (const pokemon of this.sides[3]!.pokemon) {
+			pokemon.baseMaxhp = Math.floor(pokemon.baseMaxhp * (1 + RAID_RESTRICTED_HP * restricted));
+			pokemon.maxhp = pokemon.baseMaxhp;
+			pokemon.hp = pokemon.maxhp;
+		}
+		const legends = `${restricted} restricted legendar${restricted === 1 ? 'y' : 'ies'}`;
+		const percent = Math.round(RAID_RESTRICTED_HP * restricted * 100);
+		this.add('-message', `The party brought ${legends}: the boss has ${percent}% more HP!`);
 	},
 	onSwitchIn(pokemon) {
 		if (pokemon.side === this.sides[3]) {
@@ -284,12 +300,17 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 	},
 	{
 		name: "[Gen 9] AMC Team Raid",
-		desc: `<b>Beta.</b> Three players (3 Pok&eacute;mon each, Doubles Ubers rules) team up against a random raid boss bot that attacks back, ` +
-			`answering FAMAT Team questions to land their moves. Challenge a player, then <code>/addplayer</code> the third.`,
+		desc: `<b>Beta.</b> Three players team up against a random raid boss bot that attacks back, ` +
+			`answering FAMAT Team questions to land their moves. Bring up to 6 Pok&eacute;mon (Doubles Ubers rules, at most 2 restricted ` +
+			`legendaries) and pick 3 before the raid starts. Challenge a player, then <code>/addplayer</code> the third.`,
 		mod: 'gen9',
 		...teamRaidRules,
-		// player teams follow Doubles Ubers rules, 3 Pokemon each
-		ruleset: ['Standard Doubles', '!Gravity Sleep Clause', 'Min Team Size = 3', 'Max Team Size = 3'],
+		// player teams follow Doubles Ubers rules plus double restricted: up to 6 Pokemon, 3 picked at Team Preview
+		ruleset: [
+			'Standard Doubles', '!Gravity Sleep Clause', 'Limit Two Restricted',
+			'Min Team Size = 3', 'Max Team Size = 6', 'Picked Team Size = 3',
+		],
+		restricted: ['Restricted Legendary'],
 		banlist: ['Super Fang', 'Ruination', 'Nature\'s Madness', 'Endeavor', 'Pain Split', 'Final Gambit'],
 	},
 	{

@@ -54,6 +54,8 @@ export function isRaidFormat(formatid: string) {
 	return id === FORMAT_ID || id === RANDOM_FORMAT_ID;
 }
 export const PARTY_TEAM_SIZE = 3;
+/** What a chosen team can be: the rules of FORMAT_ID, in short. */
+export const OWN_TEAM_RULES = `up to 6 Pokémon, at most 2 restricted legendaries; you pick ${PARTY_TEAM_SIZE} when the raid starts`;
 
 export interface TeamQuestion {
 	id: string;
@@ -182,6 +184,24 @@ export function getYear(userid: string) {
 }
 export function setYear(userid: string, year: number) {
 	yearPrefs.set(userid, year);
+}
+/**
+ * How the party gets its Pokemon in lobbies this user opens: 'random' (the server makes everyone a team) or
+ * 'chosen' (each player picks one of their own).
+ */
+export type TeamMode = 'random' | 'chosen';
+const teamModePrefs = new Map<string, TeamMode>();
+export function getTeamMode(userid: string): TeamMode {
+	return teamModePrefs.get(userid) || 'random';
+}
+export function setTeamMode(userid: string, mode: TeamMode) {
+	teamModePrefs.set(userid, mode);
+}
+export function parseTeamMode(text: string): TeamMode | null {
+	const t = toID(text);
+	if (['random', 'randoms', 'randomteams', 'rand'].includes(t)) return 'random';
+	if (['chosen', 'choose', 'chosenteams', 'own', 'ownteams', 'custom', 'pick', 'my', 'myteam'].includes(t)) return 'chosen';
+	return null;
 }
 /** "2015", "'15", "15" -> 2015; "any" -> 0; anything else -> null */
 export function parseYear(text: string): number | null {
@@ -1278,7 +1298,11 @@ export class RaidController {
 		}
 		// one click to go again with the same party, no re-inviting
 		const want = this.party().filter(p => p.id).length;
-		if (want) this.battle.room.add(`|uhtml|raidagain|${renderAgain(this.battle.roomid, 0, want, [])}`).update();
+		if (want) this.battle.room.add(`|uhtml|raidagain|${renderAgain(this.battle.roomid, 0, want, [], this.ownTeams())}`).update();
+	}
+	/** players brought their own teams, instead of random ones */
+	ownTeams() {
+		return toID(this.battle.format) === FORMAT_ID;
 	}
 	/** party members who clicked Raid again */
 	againVotes = new Set<ID>();
@@ -1292,7 +1316,8 @@ export class RaidController {
 		const ready = want.filter(id => this.againVotes.has(id));
 		if (ready.length < want.length) {
 			const waiting = party.filter(p => !this.againVotes.has(p.id)).map(p => esc(p.name));
-			this.battle.room.add(`|uhtmlchange|raidagain|${renderAgain(this.battle.roomid, ready.length, want.length, waiting)}`).update();
+			this.battle.room.add(`|uhtmlchange|raidagain|${renderAgain(this.battle.roomid, ready.length, want.length, waiting,
+				this.ownTeams())}`).update();
 			return null;
 		}
 		const host = want.includes(this.host) ? this.host : want[0];
@@ -1300,6 +1325,11 @@ export class RaidController {
 			host, roomid: this.battle.roomid, division: this.division, test: this.test, year: this.year,
 			members: [host, ...want.filter(id => id !== host)],
 		};
+		if (this.ownTeams()) {
+			// an own-teams raid stays one: everyone keeps the team they brought
+			lobby.teams = 'chosen';
+			lobby.picked = new Map(party.filter(p => p.raidTeam).map(p => [p.id as ID, { team: p.raidTeam }]));
+		}
 		if (want.length < 3) {
 			// someone left: open a lobby with whoever's here, so the host can invite a third
 			const home = Rooms.get('lobby');
@@ -1344,12 +1374,90 @@ export interface RaidLobby {
 	invited?: ID[];
 	/** members who have the "Invite from active" list open: their copy of the card shows it */
 	inviteOpen?: Set<ID>;
+	/** random teams (the default), or each player picks their own */
+	teams?: TeamMode;
+	/** chosen teams: the validated team of each member who has picked one */
+	picked?: Map<ID, PickedTeam>;
+	/** chosen teams: members whose client has the team window open */
+	picking?: Set<ID>;
+}
+export interface PickedTeam {
+	team: string;
+	/** "Don't allow spectators" in the team window */
+	hidden?: boolean;
+	inviteOnly?: boolean;
 }
 export const lobbies = new Map<ID, RaidLobby>();
 
 export function findLobby(userid: ID) {
 	for (const lobby of lobbies.values()) if (lobby.members.includes(userid)) return lobby;
 	return null;
+}
+
+// ---- chosen teams: each player picks theirs in the client's own team window --------------
+
+/**
+ * Only the client knows a player's saved teams, and it only offers them in its own windows. So the server sends each
+ * player a challenge in the own-teams format from "Team Raid" (not a real user): the client shows its usual team menu,
+ * and the accept button sends the team, then "/accept teamraid" (see /accept, which hands it to /raid useteam).
+ */
+export const PICKER_NAME = 'Team Raid';
+export const PICKER_ID = 'teamraid';
+
+function sendPicker(user: User, challenge: string) {
+	user.send(`|pm| ${PICKER_NAME}|${user.getIdentity()}|/challenge${challenge}`);
+}
+/** Open (or redraw) the team window for a member of a chosen-teams lobby. */
+export function openTeamPicker(lobby: RaidLobby, userid: ID) {
+	const user = Users.get(userid);
+	if (!user) return;
+	(lobby.picking ||= new Set()).add(userid);
+	const host = (Users.get(lobby.host)?.name || lobby.host).replace(/\|/g, '');
+	const whose = lobby.host === userid ? 'your raid' : `${host}'s raid`;
+	const message = `Pick your team for ${whose}: ${OWN_TEAM_RULES}.`;
+	sendPicker(user, ` ${FORMAT_ID}|${FORMAT_ID}|${message}|Use this team|Not now`);
+}
+/** Close the team window, if it's open: an update to someone without one would only pop up an empty PM. */
+export function closeTeamPicker(lobby: RaidLobby, userid: ID) {
+	if (!lobby.picking?.delete(userid)) return;
+	const user = Users.get(userid);
+	if (user) sendPicker(user, '');
+}
+/** Someone left the lobby: their team goes with them. */
+export function removeMember(lobby: RaidLobby, userid: ID) {
+	lobby.members = lobby.members.filter(id => id !== userid);
+	lobby.picked?.delete(userid);
+	closeTeamPicker(lobby, userid);
+}
+/** Switch an open lobby between random and chosen teams. Teams already picked are kept, in case it's switched back. */
+export function setLobbyTeams(lobby: RaidLobby, mode: TeamMode) {
+	if ((lobby.teams || 'random') === mode) return;
+	lobby.teams = mode;
+	for (const id of lobby.members) {
+		if (mode === 'random') closeTeamPicker(lobby, id);
+		else if (!lobby.picked?.has(id)) openTeamPicker(lobby, id);
+	}
+}
+/** Three players in, and with chosen teams, everyone has picked. */
+export function lobbyReady(lobby: RaidLobby) {
+	return lobby.members.length >= 3 &&
+		(lobby.teams !== 'chosen' || lobby.members.every(id => lobby.picked?.has(id)));
+}
+/** Start the raid if the lobby is ready, and redraw its card either way. Returns what went wrong, if anything. */
+export function startIfReady(lobby: RaidLobby): string | null {
+	if (!lobbyReady(lobby)) {
+		updateLobbyCard(lobby);
+		return null;
+	}
+	const error = startRaid(lobby);
+	if (error) {
+		// free the slots of players who went offline, so the host can invite someone else
+		for (const id of lobby.members) {
+			if (id !== lobby.host && !Users.get(id)?.connected) removeMember(lobby, id);
+		}
+	}
+	updateLobbyCard(lobby, error ? '' : `started!`);
+	return error;
 }
 
 // ---- "Invite from active": who's online, and whether they're free ------------------------
@@ -1435,20 +1543,43 @@ export function sendLobbyCard(lobby: RaidLobby, userid: ID) {
 	if (room) Users.get(userid)?.sendTo(room, `|uhtmlchange|teamraid-${lobby.host}|${renderLobby(lobby, '', userid)}`);
 }
 
+/** The Random / Chosen buttons; each sends `cmd random` or `cmd chosen`. */
+export function renderTeamToggle(current: TeamMode | undefined, cmd: string) {
+	return ([['random', 'Random teams'], ['chosen', 'Chosen teams']] as const).map(([mode, label]) => {
+		const active = (current || 'random') === mode;
+		return `<button class="button" name="send" value="${esc(`${cmd} ${mode}`)}"` +
+			`${active ? ' style="background:#2f6fd6;color:#fff;border-color:#1f4f9e;font-weight:bold"' : ''}>` +
+			`${active ? '&#10003; ' : ''}${label}</button>`;
+	}).join(' ');
+}
+
 export function renderLobby(lobby: RaidLobby, closed = '', viewer: ID = '') {
 	const names = lobby.members.map(id => Users.get(id)?.name || id).map(n => n.replace(/</g, '&lt;'));
+	const chosen = lobby.teams === 'chosen';
+	const players = !chosen ? `<b>${names.join(', ')}</b>` : names.map((name, i) => `<b>${name}</b> <small>` +
+		`${lobby.picked?.has(lobby.members[i]) ? '(&#10003; team ready)' : '(picking a team)'}</small>`).join(', ');
+	const viewerIn = lobby.members.includes(viewer);
 	const div = esc(filterName(lobby.division, lobby.test, lobby.year));
 	if (closed) {
 		return `<div class="infobox">&#9876;&#65039; Team Raid (${div}) by ${names[0] || lobby.host}: ${closed}</div>`;
 	}
+	let teamsRow = `<b>${chosen ? 'Chosen' : 'Random'}</b>`;
+	if (viewerIn && viewer === lobby.host) teamsRow = renderTeamToggle(lobby.teams, '/raid teams');
+	if (chosen && viewerIn) {
+		teamsRow += ` <button class="button" name="send" value="/raid team">` +
+			`${lobby.picked?.has(viewer) ? 'Change my team' : '<b>Pick my team</b>'}</button>`;
+	} else if (chosen) {
+		teamsRow += ` <small>(bring your own: ${OWN_TEAM_RULES})</small>`;
+	}
 	return `<div class="infobox"><b>&#9876;&#65039; Team Raid</b> <small>FAMAT ${div} Team questions</small><br />` +
-		`3 players vs. a raid boss. Players (${lobby.members.length}/3): <b>${names.join(', ')}</b>` +
+		`3 players vs. a raid boss. Players (${lobby.members.length}/3): ${players}` +
 		`${lobby.invited?.length ? ` <small>(invited: ${lobby.invited.map(id => esc(Users.get(id)?.name || id)).join(', ')})</small>` : ``}<br />` +
 		`${renderFilterMenus(lobby.division, lobby.test, lobby.year)}<small>(only ${names[0] || lobby.host} can change these; ` +
 		`click a menu, then an option)</small><br />` +
+		`<div style="margin:4px 0">Teams: ${teamsRow}</div>` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button> ` +
 		`<button class="button" name="send" value="/raid leave">Leave</button>` +
-		(!lobby.members.includes(viewer) ? '' : renderActiveMenu({
+		(!viewerIn ? '' : renderActiveMenu({
 			open: !!lobby.inviteOpen?.has(viewer),
 			viewer, members: lobby.members, invited: lobby.invited,
 			toggleCmd: `/raid active ${lobby.host}`, refreshCmd: `/raid active ${lobby.host}, refresh`,
@@ -1528,19 +1659,20 @@ export function fitFilter(division: string, test: string, year: number, keep = f
 }
 
 /** The card at the end of a raid: Raid again with the same party. */
-export function renderAgain(roomid: string, ready: number, total: number, waiting: string[]) {
+export function renderAgain(roomid: string, ready: number, total: number, waiting: string[], sameTeams = false) {
 	const wait = waiting.length ? `, waiting on ${waiting.join(', ')}` : ``;
 	const status = ready ? ` <small>(${ready}/${total} ready${wait})</small>` : ``;
 	return `<div class="infobox"><b>&#9876;&#65039; Raid again with the same party?</b> ` +
 		`<button class="button" name="send" value="/msgroom ${roomid},/raid again"><b>Raid again</b></button>${status}<br />` +
-		`<small>The next raid starts when everyone has clicked. Same questions setting, new boss and teams.</small></div>`;
+		`<small>The next raid starts when everyone has clicked. Same questions setting, ${sameTeams ? 'same teams, new boss' : 'new boss and teams'}.</small></div>`;
 }
 
 /** The PM a lobby invite sends: who's in, and a Join button. */
 export function renderInvite(lobby: RaidLobby, from: string) {
 	const names = lobby.members.map(id => esc(Users.get(id)?.name || id));
 	return `<div class="infobox"><b>&#9876;&#65039; ${esc(from)} invited you to a Team Raid</b> ` +
-		`<small>FAMAT ${esc(filterName(lobby.division, lobby.test, lobby.year))} Team questions, random teams</small><br />` +
+		`<small>FAMAT ${esc(filterName(lobby.division, lobby.test, lobby.year))} Team questions, ` +
+		`${lobby.teams === 'chosen' ? `your own team (${OWN_TEAM_RULES})` : `random teams`}</small><br />` +
 		`Players (${lobby.members.length}/3): ${names.join(', ')}<br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}"><b>Join</b></button> ` +
 		`<button class="button" name="send" value="/raid decline ${lobby.host}">Can't now</button></div>`;
@@ -1632,10 +1764,16 @@ export function startRaid(lobby: RaidLobby) {
 	const users = lobby.members.map(id => Users.get(id));
 	const missing = lobby.members.filter((id, i) => !users[i]?.connected);
 	if (missing.length) return `${missing.join(', ')} went offline.`;
+	const chosen = lobby.teams === 'chosen';
+	if (chosen && !lobbyReady(lobby)) return `Not everyone has picked a team.`;
+	for (const id of lobby.members) closeTeamPicker(lobby, id);
+	const open = lobbies.get(lobby.host) === lobby;
 	lobbies.delete(lobby.host);
 	const room = Rooms.createBattle({
-		format: RANDOM_FORMAT_ID,
-		players: users.map(user => ({ user: user!, team: makePartyTeam() })),
+		format: chosen ? FORMAT_ID : RANDOM_FORMAT_ID,
+		players: users.map(user => ({
+			user: user!, ...(chosen ? lobby.picked!.get(user!.id)! : { team: makePartyTeam() }),
+		})),
 		raidBoss: { name: BOSS_NAME, team: makeBoss() },
 		raidDivision: lobby.division,
 		raidTest: lobby.test,
@@ -1643,5 +1781,7 @@ export function startRaid(lobby: RaidLobby) {
 		challengeType: 'challenge',
 		rated: 0,
 	} as any);
-	return room ? null : `The server couldn't start the battle.`;
+	if (room) return null;
+	if (open) lobbies.set(lobby.host, lobby);
+	return `The server couldn't start the battle.`;
 }

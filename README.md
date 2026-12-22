@@ -112,10 +112,12 @@ example `Garchomp @ Dunce Cap`, and save. The item box then shows Dunce Cap with
 > **Beta** since 1.3.0. Team Raid works end to end, but expect balance changes and the odd rough crop.
 
 Three players team up against one raid boss run by the server. Two formats, both under **Find a battle**:
-**[Gen 9] AMC Team Raid** (your own team: Doubles Ubers rules, exactly 3 Pokémon) and **[Gen 9] AMC Random Team Raid**.
+**[Gen 9] AMC Team Raid** (your own team: Doubles Ubers rules with at most 2 restricted legendaries; bring
+up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Team Raid**.
 
 - **The boss**: a random level 100 set: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Pokémon (double HP)
-  or Eternamax Eternatus. It has 5x HP and +1 in every stat, picks its moves with a real damage estimate (it goes for
+  or Eternamax Eternatus. It has 5x HP (plus 10% for each restricted legendary the
+  party brings in) and +1 in every stat, picks its moves with a real damage estimate (it goes for
   KOs, uses Protect when it's low, sets up and heals when it makes sense).
   Status conditions and percentage moves (Super Fang, Ruination, Endeavor, Pain Split, ...) don't work on it.
 - **Your moves**: attacks always go to the boss, support moves (Helping Hand, Heal Pulse, Coaching, ...) only work on
@@ -141,6 +143,7 @@ Starting one:
 | With friends           | `/raid with name, name`: both get a PM with a **Join** button, and the raid starts when they've both clicked |
 | Again                  | After a raid, everyone clicks **Raid again** for a new one with the same party                  |
 | Lobby                  | `/raid new [division]` in a chat room; others click **Join**, or you `/raid invite name` them   |
+| Random or chosen teams | The **Teams** buttons on the `/amchome` card or your lobby card (or `/raid teams chosen`). Chosen: each player picks one of their own teams in the window that opens, and the raid starts once all 3 have |
 | Invite from active     | Once your raid is open, use the dropdown on its card: everyone online, labeled Free, In a battle, Away...; click **Invite** |
 
 **The question set is the host's pick for the whole party** (the lobby host, the challenger, or in Find a battle the

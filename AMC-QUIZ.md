@@ -61,9 +61,10 @@ active Pokémon one stage in the random stat instead of boosting the foe ("X's D
 
 ## Team Raid (3 players vs. a raid boss, FAMAT Team questions)
 Two formats: **[Gen 9] AMC Random Team Raid** (random teams) and **[Gen 9] AMC Team Raid** (your own teams:
-Doubles Ubers rules, exactly 3 Pokémon). Players p1-p3 are the party; p4 is always a server-run boss with a random
+Doubles Ubers rules with at most 2 restricted legendaries; bring 3 to 6 Pokémon and pick 3 at Team Preview). Players p1-p3 are the party; p4 is always a server-run boss with a random
 set at level 100: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Pokémon (double HP; Gen 9 has no Max
-Moves) or Eternamax Eternatus. The boss has 5x HP and +1 in every stat, and attacks back. Status conditions (and confusion, Taunt, Encore, etc.) and percentage-based moves (Super Fang,
+Moves) or Eternamax Eternatus. The boss has 5x HP and +1 in every stat, and attacks back. It gets 10% more HP for each
+restricted legendary among the 3 Pokémon each player brings in (`RAID_RESTRICTED_HP` in `config/formats.ts`), in both formats. Status conditions (and confusion, Taunt, Encore, etc.) and percentage-based moves (Super Fang,
 Ruination, Nature's Madness, Endeavor, Pain Split, Final Gambit) don't work on it. The party's attacks always go to
 the boss, never to a teammate, and support moves (Helping Hand, Coaching, Heal Pulse, etc.) only work on teammates,
 never on the boss. Moves for your side or your allies (Reflect, Light Screen, Tailwind, Life Dew, Howl, Heal Bell,
@@ -88,8 +89,12 @@ Starting one:
   After a raid, **Raid again** starts the next one with the same party once everyone clicks it.
 - With friends: challenge one of them in either raid format, then invite the third with `/raid invite name` or the
   **Add Player** box in the battle (the boss fills p4).
-- Random-teams lobby: `/raid new [division]` in a chat room. Others click **Join**, or you invite them with the
+- Lobby: `/raid new [division]` in a chat room. Others click **Join**, or you invite them with the
   lobby's **Invite** box or `/raid invite name`, which PMs them a Join button. The battle starts at 3.
+- **Random or chosen teams**: the Teams buttons on the `/amchome` card and the host's lobby card, or `/raid teams
+  random|chosen` (random is the default). With chosen teams, each player gets the client's team window when they join
+  and picks one of their own; the raid starts once all 3 have picked. **Pick my team** /
+  **Change my team** on the lobby card (`/raid team`) opens the window again. Raid again keeps the same teams.
 - **Invite from active** (once you're in a raid: on the lobby card, or in a raid battle waiting for
   players; `/raid active` toggles it) lists who's online with a label: Free, In a battle, In a raid, In a raid lobby,
   Busy, Away, Invited or Not taking invites. Click **Invite** next to a name. Free players come first; only you see your open list.

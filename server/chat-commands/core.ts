@@ -15,6 +15,7 @@
 
 import * as QuizGate from '../quiz-gate';
 import * as QuizBot from '../quiz-bot';
+import * as TeamRaid from '../team-raid';
 import { Utils, ProcessManager } from '../../lib';
 import type { UserSettings } from '../users';
 import type { GlobalPermission, RoomPermission } from '../user-groups';
@@ -1727,6 +1728,8 @@ export const commands: Chat.ChatCommands = {
 
 	async accept(target, room, user, connection) {
 		const { targetUser, targetUsername, rest } = this.splitUser(target);
+		// the team window of a Team Raid lobby (see TeamRaid.openTeamPicker): the client just sent the team
+		if (toID(targetUsername) === TeamRaid.PICKER_ID && TeamRaid.findLobby(user.id)) return this.parse('/raid useteam');
 		if (rest) return this.popupReply(this.TL`This command does not support specifying multiple users`);
 		this.pmTarget = targetUser || this.pmTarget;
 		this.pmTargetName = targetUsername || this.pmTargetName;
@@ -1749,6 +1752,7 @@ export const commands: Chat.ChatCommands = {
 
 	reject(target, room, user, connection) {
 		const { targetUser, targetUsername, rest } = this.splitUser(target);
+		if (toID(targetUsername) === TeamRaid.PICKER_ID && TeamRaid.findLobby(user.id)) return this.parse('/raid noteam');
 		if (rest) return this.popupReply(this.TL`This command does not support specifying multiple users`);
 		this.pmTarget = targetUser || this.pmTarget;
 		this.pmTargetName = targetUsername || this.pmTargetName;

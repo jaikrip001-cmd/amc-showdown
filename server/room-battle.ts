@@ -119,6 +119,8 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	 * in which case players will need to bring their own team.
 	 */
 	hasTeam: boolean;
+	/** Team Raid: the packed team this player brought ('' = random), so Raid again can use it again */
+	raidTeam = '';
 	/** Quiz Gate: question the player must answer before their move is committed */
 	quiz: QuizGate.PendingQuiz | null = null;
 	/** Quiz Gate: problems already asked this battle (no repeats) and the running log for the review */
@@ -1408,6 +1410,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			};
 			void this.stream.write(`>player ${slot} ${JSON.stringify(options)}`);
 			player.hasTeam = true;
+			if (toID(this.format) === TeamRaid.FORMAT_ID) player.raidTeam = playerOpts.team || '';
 		}
 
 		if (user) {

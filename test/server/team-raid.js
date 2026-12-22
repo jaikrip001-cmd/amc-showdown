@@ -677,6 +677,133 @@ describe('Team Raid', () => {
 			}
 		});
 
+		it('chosen teams: each player picks in the team window, and the raid starts once all three have', async () => {
+			const lobbyRoom = Rooms.createChatRoom('raidtest6', 'Raid Test 6', {});
+			for (const user of users) {
+				Users.users.set(user.id, user);
+				user.joinRoom(lobbyRoom.roomid);
+			}
+			const [host, friend, other] = users;
+			const sent = users.map(() => []);
+			for (const [i, user] of users.entries()) user.send = msg => sent[i].push(msg);
+			const window = i => sent[i].filter(m => m.startsWith('|pm| Team Raid|')).at(-1)?.split('|/challenge')[1];
+			const run = (user, message) => Chat.parse(message, lobbyRoom, user, user.connections[0]);
+			const team = ['Garchomp', 'Kingambit', 'Weavile'].map(species =>
+				`${species}||leftovers|H|protect,swordsdance,rest,sleeptalk|Adamant|252,252,,,4,|||||`).join(']');
+			const popups = [];
+			host.connections[0].popup = msg => popups.push(msg);
+			const accept = async (user, packed) => {
+				await Chat.parse(`/utm ${packed}`, null, user, user.connections[0]);
+				await Chat.parse(`/accept teamraid`, null, user, user.connections[0]);
+			};
+			let made;
+			try {
+				await run(host, `/raid new`);
+				const lobby = TeamRaid.lobbies.get(host.id);
+				assert.equal(lobby.teams, 'random', 'random is the default');
+				assert.equal(window(0), undefined);
+				await run(host, `/raid teams chosen`);
+				assert(window(0).startsWith(` ${TeamRaid.FORMAT_ID}|${TeamRaid.FORMAT_ID}|`), 'the host gets the team window');
+				await run(friend, `/raid join ${host.id}`);
+				await run(other, `/raid join ${host.id}`);
+				assert(window(1) && window(2), 'so does everyone who joins');
+				assert(TeamRaid.lobbies.has(host.id), 'three players, but no teams yet');
+
+				await accept(host, party);
+				assert(!lobby.picked?.has(host.id), 'one Pokemon is not a legal team');
+				assert(window(0), 'the window comes back to try again');
+				await accept(host, team);
+				assert(lobby.picked?.has(host.id), popups.at(-1));
+				assert.equal(window(0), '', 'the window closes');
+				assert(TeamRaid.renderLobby(lobby).includes('team ready'));
+				await run(friend, `/raid teams random`);
+				assert.equal(lobby.teams, 'chosen', 'only the host can switch');
+				await accept(friend, team);
+				assert(TeamRaid.lobbies.has(host.id));
+				await accept(other, team);
+				assert(!TeamRaid.lobbies.has(host.id), 'the raid started');
+				made = [...Rooms.rooms.values()].find(r => r.battle?.raid && r.battle.playerTable[other.id]);
+				assert.equal(made.battle.format, TeamRaid.FORMAT_ID);
+				await sleep(100);
+				for (const user of users) made.battle.choose(user, 'team 123');
+				await sleep(100);
+				const mons = JSON.parse(made.battle.p1.request.request).side.pokemon.map(p => p.details.split(',')[0]);
+				assert.deepEqual(mons.sort(), ['Garchomp', 'Kingambit', 'Weavile']);
+
+				// Raid again keeps the teams
+				made.battle.end(TeamRaid.BOSS_NAME);
+				for (const user of users) assert.equal(made.battle.raid.again(user), null);
+				const next = [...Rooms.rooms.values()].find(r => r !== made && r.battle?.raid && r.battle.playerTable[other.id]);
+				assert.equal(next.battle.format, TeamRaid.FORMAT_ID);
+				assert.equal(next.battle.p2.raidTeam, made.battle.p2.raidTeam);
+				next.destroy();
+			} finally {
+				made?.destroy();
+				for (const user of users) TeamRaid.setTeamMode(user.id, 'random');
+				TeamRaid.lobbies.delete(host.id);
+				lobbyRoom.destroy();
+			}
+		});
+
+		it('own teams: up to 6 with at most two restricted legendaries, and each player brings 3', async () => {
+			const set = species => `${species}||leftovers|pressure|protect,earthquake,rest,sleeptalk|Adamant|252,252,,,4,||||50|`;
+			const validate = team => new (require('../../dist/sim').TeamValidator)(TeamRaid.FORMAT_ID)
+				.validateTeam(Teams.unpack(team)) || [];
+			const six = ['Garchomp', 'Kingambit', 'Weavile', 'Groudon', 'Kyogre', 'Tyranitar'];
+			const isLimit = p => /up to two restricted/.test(p);
+			assert(!validate(six.map(set).join(']')).some(p => isLimit(p) || /at most|must bring/.test(p)));
+			assert(validate(['Garchomp', 'Groudon', 'Kyogre', 'Rayquaza'].map(set).join(']')).some(isLimit));
+
+			room = Rooms.createBattle({
+				format: TeamRaid.FORMAT_ID,
+				players: users.map(user => ({ user, team: six.map(set).join(']') })),
+				raidBoss: { name: TeamRaid.BOSS_NAME, team: boss },
+				challengeType: 'challenge',
+			});
+			battle = room.battle;
+			await sleep(100);
+			const request = JSON.parse(battle.p1.request.request);
+			assert(request.teamPreview);
+			assert.equal(request.maxChosenTeamSize, 3);
+			assert.equal(request.side.pokemon.length, 6);
+			assert.equal(battle.raid.round, null, 'no question while picking');
+			battle.choose(users[0], 'team 642');
+			battle.choose(users[1], 'team 123');
+			battle.choose(users[2], 'team 531');
+			await sleep(100);
+			const mons = JSON.parse(battle.p1.request.request).side.pokemon.map(p => p.details.split(',')[0]);
+			assert.deepEqual(mons, ['Tyranitar', 'Groudon', 'Kingambit']);
+			assert(battle.raid.round, 'the first question round starts after the picks');
+			assert.match(log(), /The party brought 2 restricted legendaries: the boss has 20% more HP!/, 'only the ones picked');
+		});
+
+		it('switching a full lobby from chosen to random teams starts the raid', async () => {
+			const lobbyRoom = Rooms.createChatRoom('raidtest7', 'Raid Test 7', {});
+			for (const user of users) {
+				Users.users.set(user.id, user);
+				user.joinRoom(lobbyRoom.roomid);
+			}
+			const [host, friend, other] = users;
+			let made;
+			try {
+				TeamRaid.setTeamMode(host.id, 'chosen');
+				await Chat.parse(`/raid new`, lobbyRoom, host, host.connections[0]);
+				assert.equal(TeamRaid.lobbies.get(host.id).teams, 'chosen', 'the saved choice applies to a new lobby');
+				await Chat.parse(`/raid join ${host.id}`, lobbyRoom, friend, friend.connections[0]);
+				await Chat.parse(`/raid join ${host.id}`, lobbyRoom, other, other.connections[0]);
+				assert(TeamRaid.lobbies.has(host.id));
+				await Chat.parse(`/amchome raidteams random`, lobbyRoom, host, host.connections[0]);
+				assert(!TeamRaid.lobbies.has(host.id), 'the raid started');
+				made = [...Rooms.rooms.values()].find(r => r.battle?.raid && r.battle.playerTable[other.id]);
+				assert.equal(made.battle.format, TeamRaid.RANDOM_FORMAT_ID);
+			} finally {
+				made?.destroy();
+				TeamRaid.setTeamMode(host.id, 'random');
+				TeamRaid.lobbies.delete(host.id);
+				lobbyRoom.destroy();
+			}
+		});
+
 		it('Invite from active lists who is online with a status, to the person who opened it', async () => {
 			const lobbyRoom = Rooms.createChatRoom('raidtest5', 'Raid Test 5', {});
 			for (const user of users) {
