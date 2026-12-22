@@ -18,7 +18,7 @@ export const pages: Chat.PageTable = {
 			if (quiz) {
 				const total = quiz.total || QuizGate.QUIZ_SECONDS;
 				const left = quiz.endAt ? Math.max(0, Math.ceil((quiz.endAt - Date.now()) / 1000)) : total;
-				return QuizGate.renderFullPage(quiz.question, left, total, battleRoomid);
+				return QuizGate.renderFullPage(quiz.question, left, total, battleRoomid, quiz.note);
 			}
 		}
 		return QuizGate.renderFullPageEmpty(battleRoomid);

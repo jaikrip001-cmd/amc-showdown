@@ -787,4 +787,5 @@ exports.quizgate = true;      // set false to turn the whole mod off
 exports.quizlevel = '10';     // default difficulty: '8', '10', '12', 'mix' or 'famat' (players change theirs with /quizlevel)
 // exports.famatdivision = 'Algebra II'; // default FAMAT division for /quizlevel famat ('' = all; players use /famatdivision)
 // exports.famattest = 'February Regional'; // default FAMAT test type ('' = any; players use /famattest)
+// exports.mathcountsdata = '/other/folder'; // MATHCOUNTS problems for Blitz (default data/mathcounts)
 // exports.quizmatching = false; // pick questions at random instead of near each player's math rating (see /elo)

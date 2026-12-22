@@ -322,6 +322,18 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 		ruleset: ['Obtainable', 'HP Percentage Mod', 'Cancel Mod', 'Sleep Clause Mod', 'Illusion Level Mod'],
 	},
 	{
+		name: "[Gen 9] MATHCOUNTS Blitz",
+		desc: `Random teams, and every move takes a MATHCOUNTS Sprint or Countdown problem: type the answer within 45 seconds.`,
+		mod: 'gen9',
+		team: 'random',
+		ruleset: [
+			'[Gen 9] Random Battle',
+			// about 30 seconds to pick a move; server/room-battle.ts then adds the question's own 45
+			'Timer Starting = 120', 'Timer Add Per Turn = 30',
+			'Timer Max Per Turn = 35', 'Timer Max First Turn = 60', 'Timeout Auto Choose',
+		],
+	},
+	{
 		name: "[Gen 9] Random Battle (Blitz)",
 		mod: 'gen9',
 		team: 'random',

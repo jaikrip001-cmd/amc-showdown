@@ -4,8 +4,8 @@ const fs = require("fs");
 const child_process = require("child_process");
 const esbuild = require('esbuild');
 
-// The quiz problem data (data/amc, data/famat) is read straight from data/, never from dist/, so it isn't copied
-const QUIZ_DATA = ['data/amc', 'data/famat'];
+// The quiz problem data (data/amc, data/famat, data/mathcounts) is read straight from data/, never from dist/, so it isn't copied
+const QUIZ_DATA = ['data/amc', 'data/famat', 'data/mathcounts'];
 
 const copyOverDataJSON = (file = 'data') => {
 	const files = fs.readdirSync(file);

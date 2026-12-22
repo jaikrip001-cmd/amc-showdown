@@ -134,7 +134,7 @@ interface FoundQuestion {
 	solution: () => string;
 }
 
-/** The problem behind a /reportquestion id: AMC or FAMAT Individual, or a Team question with a team: prefix. */
+/** The problem behind a /reportquestion id: AMC, FAMAT Individual or MATHCOUNTS, or a Team question with a team: prefix. */
 export function findQuestion(tag: string): FoundQuestion | null {
 	tag = tag.trim();
 	if (!/^(team:)?[\w~-]{1,120}$/.test(tag)) return null;
@@ -151,7 +151,7 @@ export function findQuestion(tag: string): FoundQuestion | null {
 	const q = QuizGate.findQuestion(tag);
 	if (!q) return null;
 	return {
-		tag: q.id, title: `${q.exam} #${q.num}`, answer: q.ans.split('').join(' or '),
+		tag: q.id, title: `${q.exam} #${q.num}`, answer: QuizGate.answerText(q),
 		image: () => QuizGate.imageDataUri(q), solution: () => QuizGate.solutionDataUri(q),
 	};
 }

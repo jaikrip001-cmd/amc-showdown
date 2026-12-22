@@ -3,7 +3,7 @@
  * (see "Question IDs and difficulty" in AMC-QUIZ.md). Questions with no difficulty yet come last.
  *
  * Usage, from the repo folder:  node build && node tools/question-ids.js [data folder] > question-ids.csv
- * The data folder holds amc/ and famat/ (default: data). The CSV goes to the file; the summary and any problems are
+ * The data folder holds amc/, famat/ and mathcounts/ (default: data). The CSV goes to the file; the summary and any problems are
  * printed to the screen.
  */
 'use strict';
@@ -23,9 +23,11 @@ const amc = load('amc/problems.idx', QuizGate.loadQuestions);
 const famat = load('famat/problems.idx', QuizGate.loadQuestions);
 const team = load('famat/team.idx', TeamRaid.loadTeamQuestions);
 
+const mathcounts = fs.existsSync(path.join(data, 'mathcounts')) ? QuizGate.loadMathcounts(path.join(data, 'mathcounts')) : [];
+
 const cell = value => /[",\n]/.test(String(value)) ? `"${String(value).replace(/"/g, '""')}"` : String(value);
 const rows = [['id', 'difficulty', 'exam', 'year', 'num', 'picture']];
-for (const q of [...amc, ...famat, ...team].sort(QuizGate.byDifficulty)) {
+for (const q of [...amc, ...famat, ...team, ...mathcounts].sort(QuizGate.byDifficulty)) {
 	rows.push([q.id, q.difficulty ?? '', q.exam, q.year ?? '', q.num, `${q.file || q.id}.png`]);
 }
 process.stdout.write(rows.map(row => row.map(cell).join(',')).join('\n') + '\n');
@@ -35,6 +37,7 @@ const summary = (name, list) =>
 summary('AMC', amc);
 summary('FAMAT Individual', famat);
 summary('FAMAT Team', team);
+summary('MATHCOUNTS', mathcounts);
 
 const exams = new Map();
 for (const q of amc) {

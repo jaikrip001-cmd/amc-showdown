@@ -1,0 +1,178 @@
+'use strict';
+
+const assert = require('assert').strict;
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const { makeUser } = require('../users-utils');
+
+const sleep = ms => new Promise(resolve => { setTimeout(resolve, ms); });
+
+describe('Typed answers', () => {
+	let grade, showAnswer;
+	before(() => {
+		const TypedAnswers = require('../../dist/server/typed-answers');
+		grade = (key, typed, unit) => TypedAnswers.gradeAnswer(key, typed, unit).result;
+		showAnswer = TypedAnswers.showAnswer;
+	});
+	const check = (expected, cases) => {
+		for (const [key, typed, unit] of cases) assert.equal(grade(key, typed, unit), expected, `${key} <- ${typed} (${unit || ''})`);
+	};
+
+	it('takes any finished form of the right value', () => {
+		check('right', [
+			['3/4', '0.75'], ['3/4', '.75'], ['3/4', '75%'], ['5 1/4', '21/4', 'hours'], ['5 1/4', '5.25'], ['1 1/4', '1 1/4', 'cups'],
+			['−105', '-105'], ['50,500', '50500'], ['123,475,869', '123475869'], ['2.40', '$2.4', '$'], ['1/30,000', '1/30000'],
+			['sqrt(85)', '√85'], ['(2sqrt(5))/5', '2√5/5'], ['(2sqrt(5))/5', '2/5 sqrt5'], ['32πsqrt(3)', '32sqrt3 pi'],
+			['7π/3', '7/3 pi'], ['3π/2', '1.5pi'], ['25/π', '25/pi'], ['3+2sqrt(2)', '2√2 + 3'], ['(2, 3)', '2,3'],
+			['3, 5, 7', '7, 3 and 5'], ['2:3', '2 to 3'], ['1:30 p.m.', '1:30 PM'], ['Tuesday', 'tuesday'], ['3.2 × 10^5', '3.2x10^5'],
+		]);
+	});
+	it('ignores the question\'s own unit, and only that one', () => {
+		check('right', [['12', '12 cm', 'cm'], ['40', '40 square cm', 'cm^2'], ['80', '80%', '%'], ['15', '15 degrees', 'degrees']]);
+		check('retry', [['12', '12 inches', 'cm']]);
+		check('wrong', [['80', '0.8', '%']]);
+	});
+	it('doesn\'t take rounded or different values', () => {
+		check('wrong', [['1/3', '0.33'], ['1/3', '0.3333333333'], ['sqrt(85)', '9.219544457'], ['36π', '36'], ['(2, 3)', '(3, 2)'], ['5 1/4', '51/4']]);
+	});
+	it('sends back unfinished and unreadable answers, right or not', () => {
+		check('retry', [
+			['391', '17*23'], ['390', '17*23'], ['40', '17+23'], ['1024', '2^10'], ['3/4', '6/8'], ['4/5', '6/8'], ['5', '10/2'],
+			['2sqrt(3)', 'sqrt12'], ['7', 'sqrt49'], ['12', '3(4)'], ['0', '5-5'], ['320000', '3.2x10^5'], ['5', '1/0'], ['12', 'twelve'],
+			['50,500', '50,50'], ['4', '<b>4</b>'], ['1:30 p.m.', '1:30'], ['4', '4'.repeat(80)],
+		]);
+		assert.equal(grade('4', '  '), 'blank');
+	});
+	it('shows keys readably', () => {
+		assert.equal(showAnswer('2sqrt(13)', 'units^2'), '2√13 units²');
+		assert.equal(showAnswer('2.40', '$'), '$2.40');
+		assert.equal(showAnswer('80', '%'), '80%');
+	});
+});
+
+describe('MATHCOUNTS Blitz', () => {
+	let QuizGate, QuizAnswers, QuizRatings, dir, oldData, users, room, battle;
+	const saved = [];
+	const onSaved = answer => saved.push(answer);
+
+	before(() => {
+		QuizGate = require('../../dist/server/quiz-gate');
+		QuizAnswers = require('../../dist/server/quiz-answers');
+		QuizRatings = require('../../dist/server/quiz-ratings');
+		dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quiz-blitz-'));
+		fs.mkdirSync(path.join(dir, '2024'));
+		const entry = (level, round, use, number, year = 2024) => {
+			const id = `${year}-${level}-${round}-${String(number).padStart(2, '0')}`.toLowerCase();
+			fs.writeFileSync(path.join(dir, '2024', `${id}.png`), Buffer.from([137, 80, 78, 71]));
+			return { id, year, level, round, use, number, answer: '3/4', unit: 'cm', image: `2024/${id}.png` };
+		};
+		const first = [];
+		for (let n = 1; n <= 30; n++) first.push(entry('State', 'Sprint', ['blitz'], n));
+		first.push(entry('State', 'Target', ['main', 'skills'], 1), entry('State', 'Team', ['raid'], 1));
+		first.push({ ...entry('State', 'Sprint', ['blitz'], 99), image: '../../etc/passwd.png' });
+		fs.writeFileSync(path.join(dir, 'problems-2024.json'), JSON.stringify(first));
+		fs.writeFileSync(path.join(dir, 'problems-2023.json'), JSON.stringify([entry('School', 'Countdown', ['blitz'], 5, 2023)]));
+		fs.writeFileSync(path.join(dir, 'problems-broken.json'), '{');
+		fs.writeFileSync(path.join(dir, 'difficulty.json'), JSON.stringify({ '2024-state-sprint-02': { difficulty: 41, from: 'results' } }));
+		oldData = Config.mathcountsdata;
+		Config.mathcountsdata = dir;
+		QuizAnswers.onSaved.push(onSaved);
+	});
+	after(() => {
+		if (oldData === undefined) delete Config.mathcountsdata;
+		else Config.mathcountsdata = oldData;
+		QuizAnswers.onSaved.splice(QuizAnswers.onSaved.indexOf(onSaved), 1);
+		fs.rmSync(dir, { recursive: true, force: true });
+	});
+	beforeEach(async () => {
+		saved.length = 0;
+		users = [makeUser('Blitzer 1'), makeUser('Blitzer 2')];
+		room = Rooms.createBattle({
+			format: 'gen9mathcountsblitz', players: users.map(user => ({ user, team: '' })), challengeType: 'challenge',
+		});
+		battle = room.battle;
+		await sleep(100);
+		assert.equal(battle.turn, 1);
+	});
+	afterEach(() => {
+		for (const player of battle.players) battle.clearQuiz(player);
+		room?.destroy();
+		for (const user of users) {
+			user.disconnectAll();
+			user.destroy();
+		}
+	});
+
+	it('loads every problems file, and uses only Sprint and Countdown', () => {
+		assert.equal(QuizGate.mathcountsBank().length, 33);
+		assert.equal(QuizGate.blitzBank().length, 31);
+		assert(QuizGate.blitzBank().every(q => ['Sprint', 'Countdown'].includes(q.round)));
+	});
+	it('gives questions their saved difficulty, or an estimate', () => {
+		const q = QuizGate.findQuestion('mathcounts-2024-state-sprint-02');
+		assert.deepEqual([q.difficulty, q.difficultyFrom], [41, 'results']);
+		const other = QuizGate.findQuestion('mathcounts-2024-state-sprint-30');
+		assert.deepEqual([other.difficulty, other.difficultyFrom], [28, 'estimate']);
+	});
+	it('counts Blitz answers toward ratings', () => {
+		const book = new QuizRatings.RatingBook();
+		const effect = book.addAnswer({
+			time: 1, userid: 'x', qid: 'mathcounts-2024-state-sprint-02', picked: '3/4', result: 'right', ms: 9000, readMs: 3000, mode: 'blitz',
+		});
+		assert(effect.after > effect.before);
+	});
+	it('turns the timer on and gives every question 45 seconds, however late the move was', () => {
+		assert(battle.timer.timerRequesters.size);
+		battle.p1.turnSecondsLeft = 5;
+		battle.choose(users[0], 'move 1');
+		assert.equal(battle.p1.quiz.total, 45);
+		assert(battle.p1.turnSecondsLeft >= 45);
+		assert(battle.p1.secondsLeft >= 45);
+	});
+	it('sends an unfinished answer back, then takes the fixed one', async () => {
+		battle.choose(users[0], 'move 1');
+		const quiz = battle.p1.quiz;
+		battle.answer(users[0], `6/8 ${quiz.question.id}`);
+		assert.equal(battle.p1.quiz, quiz);
+		assert.match(quiz.note, /^6\/8: Simplify/);
+		battle.answer(users[0], ` ${quiz.question.id}`);
+		assert.equal(battle.p1.quiz, quiz);
+		battle.answer(users[0], `0.75 cm ${quiz.question.id}`);
+		assert.equal(battle.p1.quiz, null);
+		assert.equal(battle.p1.request.choice, 'move 1');
+		assert.equal(battle.p1.quizLog[0].outcome, 'correct');
+		battle.choose(users[1], 'move 1');
+		battle.answer(users[1], '3/4');
+		await sleep(100);
+		assert(battle.turn >= 2 || battle.players.some(p => p.request.isWait === false));
+	});
+	it('gives a random move and a boost for a wrong answer, and none for a skip', async () => {
+		battle.choose(users[0], 'move 1');
+		battle.answer(users[0], '5');
+		assert.equal(battle.p1.request.isWait, 'cantUndo');
+		battle.choose(users[1], 'move 1');
+		battle.answer(users[1], 'skip');
+		await sleep(100);
+		const log = room.log.log.join('\n');
+		assert.match(log, /Blitzer 1 got the answer wrong/);
+		assert.match(log, /Blitzer 2 didn't answer in time/);
+	});
+	it('escapes what players type', () => {
+		const q = QuizGate.blitzBank()[0];
+		for (const html of [QuizGate.renderResolved(q, '<img>', 'wrong'), QuizGate.renderReview([{ q, picked: '<img>', outcome: 'wrong' }]),
+			QuizGate.renderTypedQuestion(q, 45, 'battle-x', false, '<img>: no')]) {
+			assert(!html.includes('<img>'));
+			assert(html.includes('&lt;img&gt;'));
+		}
+	});
+	it('saves answers as Blitz ones', () => {
+		battle.choose(users[0], 'move 1');
+		battle.answer(users[0], '3/4');
+		const answer = saved.find(a => a.userid === users[0].id);
+		assert.equal(answer?.mode, 'blitz');
+		assert.equal(answer.result, 'right');
+		assert.match(answer.qid, /^mathcounts-/);
+	});
+});

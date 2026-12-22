@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.0.1** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.1.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -66,6 +66,8 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Play vs. Mr. Commuting**: no one online? `/quizbot easy|normal|hard` starts a Random Battle against a server-run
   bot that plays by the same rules: it answers a problem from your own setting before each move, and its misses give
   you the boost. Any singles or doubles format works, with your own team too (see [Mr. Commuting](#mr-commuting)).
+- **MATHCOUNTS Blitz**: a fast 1v1 format with random teams, using MATHCOUNTS Sprint and Countdown problems. You type the
+  answer, with 45 seconds for each one. Play a friend or Mr. Commuting.
 - **Team Raid (beta)**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
   questions together, with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
@@ -239,6 +241,7 @@ Settings in `config/config-example.js`:
 | `famatdivision` | Optional default FAMAT division, for example `'Algebra II'`                    |
 | `famattest`     | Optional default FAMAT test, for example `'February Regional'`                 |
 | `famatdata`     | Optional path to the FAMAT data folder (defaults to `data/famat`)              |
+| `mathcountsdata` | Optional path to the MATHCOUNTS data folder (defaults to `data/mathcounts`)   |
 
 After updating a server (`git am`, `git pull`), restart it and check `/amcversion`: it reads the update from git when
 the server starts, so it names the code that's actually running, and says **Restart needed** if the checkout has moved on
@@ -264,6 +267,7 @@ files land where the server looks:
 | `famat-solutions.zip`                 | `data/famat/solutions/`                                        | FAMAT review solutions   |
 | `famat-team-data.zip`                 | `data/famat/team.idx` and `data/famat/images/famatteam-*.png`  | Team Raid                |
 | `famat-team-solutions.zip`            | `data/famat/solutions/famatteam-*.png`                         | Team Raid recap          |
+| `mathcounts-<years>.zip`              | `data/mathcounts/` (make the folder; this one goes inside it)  | MATHCOUNTS Blitz         |
 
 PowerShell, from the repo folder: `Expand-Archive $HOME\Downloads\famat-team-data.zip -DestinationPath data -Force`
 (same for the others). Then copy `data\famat` to the server and restart it. Missing data never breaks a battle: moves
@@ -291,6 +295,13 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.1.0: MATHCOUNTS Blitz
+- New format **[Gen 9] MATHCOUNTS Blitz**: 1v1 with random teams, using only MATHCOUNTS Sprint and Countdown problems, with 45
+  seconds for each. Start it from Find a battle or the new **Blitz** tab on the `/amchome` card, against a player or Mr. Commuting.
+- You type the answer. Any finished form of the exact value counts (`3/4` or `0.75`). Unfinished ones like `6/8` or `17*23` are
+  sent back to fix.
+- Blitz answers count toward your math rating, and its questions get ratings too.
 
 ### 1.4.27: An easy problem before switching
 - Outside Team Raid, switching takes an easy problem first, from the easiest fifth of your level or FAMAT setting. Right:
@@ -700,7 +711,7 @@ The next big one. Ratings have started (2.0.0); the rest isn't in the game yet, 
   Being good at Pokémon won't get you harder questions.
   *Started in 2.0.0: both ratings, a rating for every question, and questions picked near your math rating.
   See `/elo`.*
-- **Blitz MathCounts**: a new, faster mode with MATHCOUNTS problems.
+- **Blitz MathCounts**: a new, faster mode with MATHCOUNTS problems. *Added in 2.1.0.*
 - **Skills**: the questions matter more than the move you pick. How much depends on how hard the question is for your math
   rating: a harder one gives a bigger boost when you're right and a smaller penalty when you're wrong, and an easier one
   does the reverse. The exact numbers aren't final.

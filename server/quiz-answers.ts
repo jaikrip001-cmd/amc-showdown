@@ -18,8 +18,8 @@ export const LOG_PATH = 'logs/answers.jsonl';
 
 /** skip = gave up; timeout = ran out of time; unanswered = the turn or battle ended while the question was open */
 export type AnswerResult = 'right' | 'wrong' | 'skip' | 'timeout' | 'unanswered';
-/** meteor = Team Meteor, the 15-second bonus part of a question the party has already been looking at */
-export type AnswerMode = '1v1' | 'bot' | 'raid' | 'meteor';
+/** blitz = MATHCOUNTS Blitz, against a player or the bot; meteor = Team Meteor, the 15-second bonus part of a question the party has already been looking at */
+export type AnswerMode = '1v1' | 'bot' | 'raid' | 'meteor' | 'blitz';
 
 export interface SavedAnswer {
 	/** when it was over, ms since epoch */
@@ -102,7 +102,7 @@ export class AnswerChecker {
 		const answered = answer.result === 'right' || answer.result === 'wrong';
 		const readTime = answer.readMs || 0;
 		const tooFast = answered && answer.ms < readTime;
-		// Team Raid answers are typed in, so luck doesn't get anyone to 1 in 5 there
+		// Team Raid and Blitz answers are typed in, so luck doesn't get anyone to 1 in 5 there
 		if (answered && !seenBefore && (answer.mode === '1v1' || answer.mode === 'bot')) {
 			player.latest.push({ quick: answer.ms < readTime * QUICK_FACTOR, right: answer.result === 'right' });
 			if (player.latest.length > WINDOW) player.latest.shift();

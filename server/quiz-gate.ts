@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import * as TypedAnswers from './typed-answers';
 
 /**
  * Quiz Gate (AMC edition)
@@ -19,6 +20,9 @@ import * as path from 'path';
  *
  * FAMAT mode (/quizlevel famat) uses FAMAT Individual test problems instead, from data/famat/ (same layout; entries
  * also carry contest: 'famat', division, round, of). Players narrow it with /famatdivision and /famattest.
+ *
+ * MATHCOUNTS Blitz (the [Gen 9] MATHCOUNTS Blitz format) has its own problems: MATHCOUNTS Sprint and Countdown, from
+ * data/mathcounts/, which no other format uses. Answers are typed (see typed-answers) and every problem gets BLITZ_SECONDS.
  */
 
 export const QUIZ_SECONDS = 45;
@@ -33,8 +37,16 @@ export const TIME_RANGES: Record<number, [number, number]> = {
 };
 /** FAMAT Individual: 30 questions in 60 minutes, later ones harder. Same idea, spread over the test's length. */
 export const FAMAT_TIME_RANGE: [number, number] = [45, 150];
+
+export const BLITZ_FORMAT_ID = 'gen9mathcountsblitz';
+export function isBlitzFormat(formatid: string) {
+	return formatid === BLITZ_FORMAT_ID;
+}
+/** Blitz: every problem gets the time of a real Countdown round */
+export const BLITZ_SECONDS = 45;
 /** Seconds for this problem: scales with exam level and problem number, rounded to 5s. `scale` is a host multiplier. */
 export function secondsFor(q: QuizQuestion, scale = 1): number {
+	if (q.contest === 'mathcounts') return BLITZ_SECONDS;
 	const famat = q.contest === 'famat';
 	const [lo, hi] = famat ? FAMAT_TIME_RANGE : TIME_RANGES[q.level] || [QUIZ_SECONDS, QUIZ_SECONDS];
 	const t = Math.min(Math.max((q.num - 1) / ((famat ? q.of || 30 : 25) - 1), 0), 1);
@@ -73,7 +85,13 @@ export interface QuizQuestion {
 	/** link to the worked solutions on the AoPS Wiki ('' when there is none, as for FAMAT) */
 	sol: string;
 	/** 'famat' for FAMAT problems; AMC problems leave it out */
-	contest?: 'amc' | 'famat';
+	contest?: 'amc' | 'famat' | 'mathcounts';
+	/** the answer is typed instead of picked from A-E: `ans` is then the whole answer, like "3/4" (see typed-answers) */
+	typed?: boolean;
+	/** typed answers: what the answer is in, like "cm^2" or "$" ('' = nothing) */
+	unit?: string;
+	/** MATHCOUNTS: the modes this problem is for ('blitz' = Sprint and Countdown) */
+	use?: string[];
 	/** FAMAT: division ("Algebra I" ... "Calculus"), test type ("February Regional"), host, questions on the test */
 	division?: string;
 	round?: string;
@@ -86,6 +104,8 @@ export interface PendingQuiz {
 	choice: string;
 	/** an easy question for switching out, rather than one for a move */
 	forSwitch?: boolean;
+	/** typed answers: why the last one was sent back */
+	note?: string;
 	rqid: number;
 	question: QuizQuestion;
 	timeout: NodeJS.Timeout | null;
@@ -215,13 +235,14 @@ let fbank: QuizQuestion[] | null = null;
 /** the folder fbank was read from, so pointing Config.famatdata elsewhere reloads it */
 let fbankDir = '';
 
-export function dataDir(contest: 'amc' | 'famat' = 'amc'): string {
-	const configured = (globalThis as any).Config?.[contest === 'famat' ? 'famatdata' : 'quizdata'];
+const DATA_SETTING = { amc: 'quizdata', famat: 'famatdata', mathcounts: 'mathcountsdata' };
+export function dataDir(contest: 'amc' | 'famat' | 'mathcounts' = 'amc'): string {
+	const configured = (globalThis as any).Config?.[DATA_SETTING[contest]];
 	if (configured) return configured;
 	// the server may run from dist/server or straight from source; find data/<contest> relative to either
 	for (const rel of [`../../data/${contest}`, `../data/${contest}`]) {
 		const dir = path.resolve(__dirname, rel);
-		if (fs.existsSync(path.join(dir, 'problems.idx'))) return dir;
+		if (fs.existsSync(contest === 'mathcounts' ? dir : path.join(dir, 'problems.idx'))) return dir;
 	}
 	return path.resolve(__dirname, `../../data/${contest}`);
 }
@@ -238,6 +259,96 @@ export function famatBank(): QuizQuestion[] {
 		}
 	}
 	return fbank;
+}
+
+// ---- MATHCOUNTS (Blitz) ------------------------------------------------------
+
+let mbank: QuizQuestion[] | null = null;
+let mbankDir = '';
+
+/** One problem in a data/mathcounts/problems-*.json file. */
+interface MathcountsEntry {
+	id: string;
+	year: number;
+	level: string;
+	round: string;
+	use: string[];
+	number: number;
+	answer: string;
+	unit?: string;
+	/** the picture, from the data folder: "2024/2024-state-sprint-04.png" */
+	image: string;
+}
+/**
+ * A rough starting difficulty for a MATHCOUNTS problem that isn't in difficulty.json, on the same scale as the others:
+ * [first problem, last problem] of a Sprint round, which gets harder as it goes, and one number for Countdown, which doesn't.
+ */
+const MATHCOUNTS_DIFFICULTY: Record<string, { sprint: [number, number], countdown: number }> = {
+	School: { sprint: [10, 20], countdown: 11 },
+	Chapter: { sprint: [10, 22], countdown: 13 },
+	State: { sprint: [12, 28], countdown: 16 },
+	National: { sprint: [18, 35], countdown: 21 },
+};
+/** problems in a round, for where a problem comes in it */
+const MATHCOUNTS_COUNT: Record<string, number> = { Sprint: 30, Countdown: 80, Target: 8, Team: 10 };
+function mathcountsDifficulty(level: string, round: string, num: number): number | undefined {
+	const guess = MATHCOUNTS_DIFFICULTY[level];
+	if (!guess) return undefined;
+	if (round === 'Countdown') return guess.countdown;
+	if (round !== 'Sprint') return undefined;
+	const [lo, hi] = guess.sprint;
+	return Math.round(lo + (hi - lo) * Math.min(Math.max((num - 1) / 29, 0), 1));
+}
+
+/**
+ * MATHCOUNTS problems of every round. The folder can hold any number of problems-*.json files (one per year or group of
+ * years), so adding years is only unzipping them there. A file that can't be read is left out, not the whole folder.
+ */
+export function loadMathcounts(dir = dataDir('mathcounts')): QuizQuestion[] {
+	const saved = savedDifficultyEntries(dir);
+	const questions = new Map<string, QuizQuestion>();
+	for (const file of fs.readdirSync(dir).filter(f => /^problems.*\.json$/.test(f)).sort()) {
+		let entries: MathcountsEntry[];
+		try {
+			entries = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+			if (!Array.isArray(entries)) throw new Error('it should be a list of problems');
+		} catch (e: any) {
+			console.error(`Couldn't read ${path.join(dir, file)}, so its problems are left out: ${e.message}`);
+			continue;
+		}
+		for (const p of entries) {
+			if (!/^[\w-]+$/.test(p?.id) || typeof p.answer !== 'string' || !p.answer.trim()) continue;
+			if (!/^(?:[\w-]+\/)*[\w-]+\.png$/.test(p.image) || !fs.existsSync(path.join(dir, p.image))) continue;
+			// other contests' IDs start with the contest too, and answers are saved under this one for good
+			const id = `mathcounts-${p.id}`;
+			const entry = saved.get(p.id) || saved.get(id);
+			const difficulty = entry?.difficulty ?? mathcountsDifficulty(p.level, p.round, p.number);
+			questions.set(id, {
+				id, file: p.image.replace(/\.png$/, ''), contest: 'mathcounts', typed: true, level: 0,
+				exam: `${p.year} MATHCOUNTS ${p.level} ${p.round}`, year: p.year, num: p.number, of: MATHCOUNTS_COUNT[p.round],
+				round: p.round, ans: p.answer.trim(), unit: p.unit || '', use: Array.isArray(p.use) ? p.use : [], sol: '',
+				difficulty, difficultyFrom: entry?.from ?? (difficulty !== undefined ? 'estimate' : undefined),
+			});
+		}
+	}
+	return [...questions.values()];
+}
+/** Every MATHCOUNTS problem, all rounds (empty if data/mathcounts is missing). */
+export function mathcountsBank(): QuizQuestion[] {
+	const dir = dataDir('mathcounts');
+	if (!mbank || mbankDir !== dir) {
+		mbankDir = dir;
+		try {
+			mbank = loadMathcounts(dir);
+		} catch {
+			mbank = [];
+		}
+	}
+	return mbank;
+}
+/** The problems for Blitz: Sprint and Countdown only. */
+export function blitzBank(): QuizQuestion[] {
+	return mathcountsBank().filter(q => q.use?.includes('blitz') && (q.round === 'Sprint' || q.round === 'Countdown'));
 }
 
 /**
@@ -314,7 +425,7 @@ export function questionId(exam: string, num: number): string | null {
 }
 
 /**
- * Any AMC or FAMAT Individual problem by its ID, or null. Older AMC ids still work: the ones with the difficulty in
+ * Any AMC, FAMAT Individual or MATHCOUNTS problem by its ID, or null. Older AMC ids still work: the ones with the difficulty in
  * front (d14-amc10a-2020-05, Update 1.4.13) and the ones the pictures are named after (10-2020AMC10A-05).
  */
 export function findQuestion(id: string): QuizQuestion | null {
@@ -325,17 +436,17 @@ export function findQuestion(id: string): QuizQuestion | null {
 	}
 	const amcId = id.replace(/^d\d+-(?=amc)/, '');
 	return bank.find(q => q.id === amcId || q.file === id) ||
-		famatBank().find(q => q.id === id) || null;
+		famatBank().find(q => q.id === id) || mathcountsBank().find(q => q.id === id) || null;
 }
 
-/** Every AMC and FAMAT Individual problem (empty for data that is missing). */
+/** Every AMC, FAMAT Individual and MATHCOUNTS problem (empty for data that is missing). */
 export function allQuestions(): QuizQuestion[] {
 	try {
 		if (!bank) bank = loadQuestions();
 	} catch {
 		bank = [];
 	}
-	return [...bank, ...famatBank()];
+	return [...bank, ...famatBank(), ...mathcountsBank()];
 }
 
 export function loadQuestions(dir = dataDir()): QuizQuestion[] {
@@ -369,7 +480,7 @@ export function questionCount(level: Level, userid?: string): number {
  * has some variety). Ties, and questions that aren't rated yet, go by how early they come on their test.
  */
 export function easyQuestions(pool: QuizQuestion[]): QuizQuestion[] {
-	const place = (q: QuizQuestion) => q.num / (q.contest === 'famat' ? q.of || 30 : 25);
+	const place = (q: QuizQuestion) => q.num / (q.of || (q.contest === 'famat' ? 30 : 25));
 	const sorted = [...pool].sort((a, b) => {
 		const [x, y] = [a.difficulty ?? Infinity, b.difficulty ?? Infinity];
 		return x === y ? place(a) - place(b) : x < y ? -1 : 1;
@@ -413,6 +524,17 @@ export function pickQuestion(
 		pool = bank.filter(q => level === 'mix' || String(q.level) === level);
 		if (!pool.length) throw new Error(`No questions for level ${level} in ${dataDir()}`);
 	}
+	return pickFrom(pool, userid, asked, rng, easy);
+}
+/** Same for Blitz, whose problems don't depend on the player's level setting. */
+export function pickBlitzQuestion(
+	userid: string, asked: Set<string>, rng: () => number = Math.random, easy = false
+): QuizQuestion {
+	const pool = blitzBank();
+	if (!pool.length) throw new Error(`No MATHCOUNTS Sprint or Countdown questions in ${dataDir('mathcounts')}`);
+	return pickFrom(pool, userid, asked, rng, easy);
+}
+function pickFrom(pool: QuizQuestion[], userid: string, asked: Set<string>, rng: () => number, easy: boolean) {
 	if (easy) pool = easyQuestions(pool);
 	let fresh = pool.filter(q => !asked.has(q.id));
 	if (!fresh.length) {
@@ -438,7 +560,16 @@ export function pickBoostStat(rng: () => number = Math.random): BoostStat {
 	return BOOST_STATS[Math.floor(rng() * BOOST_STATS.length)];
 }
 
+/** What a typed answer is worth: right, wrong, blank, or sent back to be fixed (typed questions only). */
+export function gradeTyped(question: QuizQuestion, text: string) {
+	return TypedAnswers.gradeAnswer(question.ans, text, question.unit);
+}
+/** The right answer, for people to read: "C", "D or E", "3/4 cm". */
+export function answerText(q: QuizQuestion): string {
+	return q.typed ? TypedAnswers.showAnswer(q.ans, q.unit) : q.ans.split('').join(' or ');
+}
 export function isCorrect(question: QuizQuestion, letter: string): boolean {
+	if (question.typed) return gradeTyped(question, letter).result === 'right';
 	return !!letter && question.ans.includes(letter.toUpperCase());
 }
 
@@ -526,7 +657,7 @@ function esc(str: string) {
 }
 
 function imagePath(q: QuizQuestion): string {
-	return path.join(dataDir(q.contest === 'famat' ? 'famat' : 'amc'), 'images', `${q.file || q.id}.png`);
+	return path.join(dataDir(q.contest || 'amc'), q.contest === 'mathcounts' ? '' : 'images', `${q.file || q.id}.png`);
 }
 /** File size of a problem's picture (0 if it's missing), for the shortest reading time in quiz-answers. */
 export function imageBytes(q: QuizQuestion): number {
@@ -565,7 +696,7 @@ export function renderSolution(q: QuizQuestion): string {
 	const solHtml = sol ?
 		`<div><small><b>Solution</b></small></div><div style="margin:6px 0"><img src="${sol}" style="${IMG_STYLE}"></div>` :
 		`<div><small>No worked solution for this problem (its test's answer key has only letters).</small></div>`;
-	return `<div class="infobox"><b>📖 ${esc(q.exam)} #${q.num}</b> &mdash; answer: <b>${esc(q.ans.split('').join(' or '))}</b>` +
+	return `<div class="infobox"><b>📖 ${esc(q.exam)} #${q.num}</b> &mdash; answer: <b>${esc(answerText(q))}</b>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>${solHtml}</div>`;
 }
 
@@ -655,6 +786,47 @@ export function renderQuestion(
 		`You can also type <code>/answer C</code>.</small></div>`;
 }
 
+/** The box for typing an answer, with Submit and Skip. `big`: for the fullscreen page. */
+function typedForm(q: QuizQuestion, roomid: string, big = false) {
+	const cmd = `/msgroom ${roomid},/answer`;
+	const [box, submit, skip] = big ?
+		['font-size:20px;padding:8px;width:280px', 'font-size:18px;padding:8px 22px', 'font-size:16px;padding:8px 16px'] :
+		['width:160px', '', ''];
+	const unit = q.unit ? `<small>in <b>${esc(q.unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b></small> ` : '';
+	return `<form data-submitsend="${esc(cmd)} {quizanswer} ${q.id}" style="margin:4px 0">` +
+		`<input name="quizanswer" class="textbox" placeholder="Your answer" style="${box}" autocomplete="off" /> ${unit}` +
+		`<button class="button" type="submit" style="${submit}"><b>Submit</b></button> ` +
+		`<button class="button" name="send" value="${esc(cmd)} skip ${q.id}" style="${skip}">Skip</button></form>`;
+}
+/** Why the last typed answer was sent back. */
+function typedNote(note: string) {
+	return note ? `<div style="margin:4px 0;color:#c0392b"><b>${esc(note)}</b></div>` : '';
+}
+
+/** The problem card for a typed question (Blitz). `note`: why the answer they just typed was sent back. */
+export function renderTypedQuestion(q: QuizQuestion, seconds: number, roomid: string, forSwitch = false, note = ''): string {
+	const full = `<button class="button" name="joinRoom" value="view-amcquiz">&#128421; Fullscreen</button>`;
+	const rules = forSwitch ?
+		`Right: you switch. Wrong, skip or timeout: you stay in and use a random move. ` :
+		`Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. `;
+	return `<div class="infobox"><b>&#9889; ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}</b> ` +
+		`<small>${esc(q.exam)} #${q.num} &middot; ${seconds}s</small>` +
+		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
+		typedNote(note) + typedForm(q, roomid) +
+		`<div style="margin:4px 0">${full} ${reportButton(q.id)}</div>` +
+		`<small>${rules}Any finished form counts, like <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, ` +
+		`<code>2sqrt3</code>, <code>3pi</code>. You can also type <code>/answer 3/4</code>.</small></div>`;
+}
+
+/** Blitz: the card at the start of a battle, instead of the one for picking a level. */
+export function renderBlitzIntro(): string {
+	const count = blitzBank().length;
+	return `<div class="infobox"><b>&#9889; MATHCOUNTS Blitz</b><br />Pick a move, then type the answer to a MATHCOUNTS ` +
+		`Sprint or Countdown problem. You have <b>${BLITZ_SECONDS} seconds</b> for each one, whatever your level setting is.` +
+		(count ? '' : `<br /><span style="color:#c0392b">This server has no MATHCOUNTS problems yet, so moves go through ` +
+			`without a question.</span>`) + `</div>`;
+}
+
 export type Outcome = 'correct' | 'wrong' | 'blank' | 'expired';
 
 /** The compact line a problem card collapses into once it's resolved (no buttons, so stale clicks can't happen). */
@@ -668,18 +840,22 @@ export function renderTimer(left: number, total: number, maxWidth = 420): string
 }
 
 /** The wide "fullscreen" tab: big problem image, big answer buttons, and the time left as of this refresh. */
-export function renderFullPage(q: QuizQuestion, left: number, total: number, roomid: string): string {
+export function renderFullPage(q: QuizQuestion, left: number, total: number, roomid: string, note = ''): string {
 	const send = (a: string) => `/msgroom ${roomid},/answer ${a} ${q.id}`;
 	const answerButtons = LETTERS.map(l =>
 		`<button class="button" name="send" value="${send(l)}" style="font-size:22px;padding:10px 26px;margin:4px"><b>${l}</b></button>`).join(' ');
+	const answer = q.typed ? typedNote(note) + typedForm(q, roomid, true) :
+		`<div style="margin:8px 0">${answerButtons} &nbsp; <button class="button" name="send" value="${send('skip')}" ` +
+		`style="font-size:16px;padding:10px 18px;margin:4px">Skip</button></div>`;
+	const clock = q.typed ? `The clock is in the battle chat: this page can't redraw it without clearing what you're typing.` :
+		`The time shown here refreshes every few seconds; the exact live bar is in the battle chat.`;
 	return `<div class="pad" style="max-width:1100px;margin:0 auto">` +
 		`<h2 style="margin:0 0 6px">&#128208; ${esc(q.exam)} #${q.num}</h2>` +
-		`${renderTimer(left, total, 1000)}` +
+		(q.typed ? '' : renderTimer(left, total, 1000)) +
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` +
-		`<div style="margin:8px 0">${answerButtons} &nbsp; ` +
-		`<button class="button" name="send" value="${send('skip')}" style="font-size:16px;padding:10px 18px;margin:4px">Skip</button></div>` +
+		answer +
 		`<div style="margin:12px 0"><button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button> ` +
-		`${reportButton(q.id, roomid)} <small>The time shown here refreshes every few seconds; the exact live bar is in the battle chat.</small></div></div>`;
+		`${reportButton(q.id, roomid)} <small>${clock}</small></div></div>`;
 }
 
 export function renderFullPageEmpty(roomid: string | null): string {
@@ -689,7 +865,8 @@ export function renderFullPageEmpty(roomid: string | null): string {
 }
 
 export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome, forSwitch = false): string {
-	const ans = esc(q.ans.split('').join(' or '));
+	const ans = esc(answerText(q));
+	letter = esc(letter);
 	const head = `📐 <small>${esc(q.exam)} #${q.num}</small> &mdash; `;
 	const report = ` <span style="float:right">${reportButton(q.id)}</span>`;
 	const missed = forSwitch ? 'You stayed in and used a random move.' : 'A random move was used.';
@@ -708,7 +885,7 @@ export function renderReview(log: QuizLogEntry[], maxImages = 6): string {
 		const icon = e.outcome === 'correct' ? '✅' : e.outcome === 'wrong' ? '❌' : '⏭️';
 		const you = e.picked || 'no answer';
 		const sol = hasSolution(e.q);
-		let row = `<div style="margin-top:6px">${icon} <b>${i + 1}.</b> ${esc(e.q.exam)} #${e.q.num} &mdash; you: <b>${you}</b>, answer: <b>${esc(e.q.ans.split('').join(' or '))}</b> ` +
+		let row = `<div style="margin-top:6px">${icon} <b>${i + 1}.</b> ${esc(e.q.exam)} #${e.q.num} &mdash; you: <b>${esc(you)}</b>, answer: <b>${esc(answerText(e.q))}</b> ` +
 			(e.q.sol ? `&mdash; <a href="${esc(e.q.sol)}" target="_blank" rel="noopener">worked solutions</a>` : ``);
 		// missed problems are shown with their FAMAT worked solution (up to maxImages); the rest get a button for it
 		if (e.outcome !== 'correct' && images < maxImages) {
@@ -726,6 +903,6 @@ export function renderReview(log: QuizLogEntry[], maxImages = 6): string {
 	const famat = log.some(e => e.q.contest === 'famat');
 	return `<div class="infobox"><b>📚 Quiz review: ${right}/${log.length} correct</b>` +
 		`<div><small>Problems you missed are shown below` + (famat ? ` with their worked solutions, where the FAMAT test has them` : ``) +
-		`; AMC entries link to the AoPS solutions. Something wrong with a problem? Press its &#128681; Report.</small></div>` +
+		(log.every(e => e.q.contest === 'mathcounts') ? `` : `; AMC entries link to the AoPS solutions`) + `. Something wrong with a problem? Press its &#128681; Report.</small></div>` +
 		`${rows.join('')}</div>`;
 }

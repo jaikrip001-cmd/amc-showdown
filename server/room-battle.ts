@@ -365,6 +365,16 @@ export class RoomBattleTimer {
 		this.lastTick = Date.now();
 		this.timer = setTimeout(() => this.nextTick(), TICK_TIME * SECONDS);
 	}
+	/**
+	 * Blitz: a question gets its whole time, however long the player took to pick a move (plus 2 ticks, for
+	 * rounding), and never runs their total down so far that the next turn or switch-in is cut short.
+	 */
+	allow(player: RoomBattlePlayer, seconds: number) {
+		player.turnSecondsLeft = Math.max(player.turnSecondsLeft, seconds + 2 * TICK_TIME);
+		player.secondsLeft = Math.max(player.secondsLeft, player.turnSecondsLeft + 30);
+		if (!this.timerRequesters.size) return;
+		player.sendRoom(`|inactive|Time left: ${player.turnSecondsLeft} sec this turn | ${player.secondsLeft} sec total`);
+	}
 	nextTick() {
 		if (this.timer) clearTimeout(this.timer);
 		if (this.battle.ended || !this.timerRequesters.size) return;
@@ -542,6 +552,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	override readonly gameid = 'battle' as ID;
 	/** Team Raid controller (only in raid battles) */
 	raid: TeamRaid.RaidController | null = null;
+	/** MATHCOUNTS Blitz: its own problems, typed answers, a flat time for each */
+	blitz = false;
 	/** 1v1 quiz bot controller (only in bot battles) */
 	quizBot: QuizBot.QuizBotController | null = null;
 	override readonly room!: GameRoom;
@@ -600,6 +612,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		this.rated = options.rated === true ? 1 : options.rated || 0;
 		this.ladder = typeof format.rated === 'string' ? toID(format.rated) : options.format;
 		this.playerCap = format.playerCount;
+		this.blitz = QuizGate.isBlitzFormat(this.format);
 
 		this.stream = PM.createStream();
 
@@ -733,27 +746,33 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	startQuiz(player: RoomBattlePlayer, choice: string, rqid: number, forSwitch = false): boolean {
 		if (player.quiz?.forSwitch && !forSwitch) {
 			// An easy question can't pay for a move: the switch stays, and the client goes back to showing it.
-			player.sendRoom(`|error|This easy question is for switching, so you can't change to a move now. Use /answer [A-E] or /skip.`);
+			player.sendRoom(`|error|This easy question is for switching, so you can't change to a move now. Answer it or /skip.`);
 			player.sendRoom(`|request|${player.request.request}\n|sentchoice|${player.quiz.choice}`);
 			return true;
 		}
 		if (player.quiz) {
 			// Same question stays up (no rerolling an easy one); just remember the newer choice.
 			player.quiz.choice = choice;
-			player.sendRoom(`|error|You already have a question pending! Use /answer [A-E] or /skip.`);
+			player.sendRoom(`|error|You already have a question pending! Answer it or /skip.`);
 			return true;
 		}
 		let question, html, seconds;
 		try {
 			if (player.mathStart === null && player.id) player.mathStart = QuizRatings.ratings().player(player.id).math.rating;
-			question = QuizGate.pickQuestion(player.id, player.quizAsked, Math.random, forSwitch);
+			const pick = this.blitz ? QuizGate.pickBlitzQuestion : QuizGate.pickQuestion;
+			question = pick(player.id, player.quizAsked, Math.random, forSwitch);
 			// A positive quizseconds is a flat limit for every problem; otherwise the time scales with level and problem number.
 			const flat = Number((Config as any).quizseconds);
-			seconds = flat > 0 ? flat : QuizGate.secondsFor(question, Number((Config as any).quiztimescale) || 1);
-			html = QuizGate.renderQuestion(question, seconds, QuizGate.getLevel(player.id), QuizGate.getFamat(player.id),
-				this.roomid, forSwitch);
+			seconds = this.blitz ? QuizGate.BLITZ_SECONDS : flat > 0 ? flat : QuizGate.secondsFor(question, Number((Config as any).quiztimescale) || 1);
+			html = question.typed ? QuizGate.renderTypedQuestion(question, seconds, this.roomid, forSwitch) :
+				QuizGate.renderQuestion(question, seconds, QuizGate.getLevel(player.id), QuizGate.getFamat(player.id),
+					this.roomid, forSwitch);
 		} catch (err: any) {
 			console.error(`[quizgate] could not load a question: ${err.message}`);
+			if (this.blitz) {
+				player.sendRoom(`|error|This server has no MATHCOUNTS problems (data/mathcounts), so your ${forSwitch ? 'switch' : 'move'} goes through. Tell the host.`);
+				return false;
+			}
 			player.sendRoom(`|error|Quiz data is missing on this server (data/amc or data/famat), or no problems match your /famatdivision and /famattest, so your ${forSwitch ? 'switch' : 'move'} goes through.`);
 			if (QuizGate.getLevel(player.id) !== 'famat') player.sendRoom(`|error|Tell the host.`);
 			return false;
@@ -769,11 +788,12 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		quiz.endAt = endAt;
 		quiz.total = total;
 		player.quiz = quiz;
+		if (this.blitz) this.timer.allow(player, seconds);
 		this.closeQuizSetup(player);
 		player.sendRoom(`|uhtml|quiz${rqid}|${html}`);
 		// live countdown under the card (only this small line is re-sent each second, not the image)
 		player.sendRoom(`|uhtml|quiztime${rqid}|${QuizGate.renderTimer(total, total)}`);
-		this.refreshFullPage();
+		this.refreshFullPage(player);
 		let ticks = 0;
 		quiz.ticker = setInterval(() => {
 			if (player.quiz !== quiz || this.ended) {
@@ -783,13 +803,19 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			}
 			const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
 			player.sendRoom(`|uhtmlchange|quiztime${rqid}|${QuizGate.renderTimer(left, total)}`);
-			if (++ticks % 3 === 0) this.refreshFullPage();
+			// a redraw would clear what they're typing
+			if (++ticks % 3 === 0 && !question.typed) this.refreshFullPage();
 		}, 1000);
 		return true;
 	}
 	/** Battle start: show this player the card for picking their level, FAMAT division and test. */
 	showQuizSetup(player: RoomBattlePlayer) {
 		if (this.raid || player.isServerBot || !this.quizEnabled() || this.ended || !player.id) return;
+		if (this.blitz) {
+			player.quizSetup = 'done';
+			player.sendRoom(`|uhtml|quizsetup|${QuizGate.renderBlitzIntro()}`);
+			return;
+		}
 		player.quizSetup = 'open';
 		player.sendRoom(`|uhtml|quizsetup|${QuizGate.renderSetup(QuizGate.getLevel(player.id),
 			QuizGate.getFamat(player.id), this.roomid)}`);
@@ -823,7 +849,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (quiz.userid !== player.id) [picked, result] = ['', 'unanswered'];
 		QuizAnswers.saveAnswer({
 			userid: quiz.userid, qid: quiz.question.id, picked, result, ms: Date.now() - quiz.startAt,
-			readMs: QuizAnswers.readMs(QuizGate.imageBytes(quiz.question)), mode: this.quizBot ? 'bot' : '1v1',
+			readMs: QuizAnswers.readMs(QuizGate.imageBytes(quiz.question)), mode: this.blitz ? 'blitz' : this.quizBot ? 'bot' : '1v1',
 			...(quiz.forSwitch ? { forSwitch: true } : {}),
 		});
 	}
@@ -836,12 +862,16 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			player.sendRoom(`|uhtmlchange|quiztime${quiz.rqid}|<div></div>`);
 		}
 		player.quiz = null;
-		this.refreshFullPage();
+		this.refreshFullPage(player);
 	}
-	/** Redraw the "fullscreen" problem tab for anyone who has it open in this battle. */
-	refreshFullPage() {
+	/**
+	 * Redraw the "fullscreen" problem tab for anyone who has it open in this battle. In Blitz only for `player`, whose
+	 * question changed: a redraw would clear what the other one is typing.
+	 */
+	refreshFullPage(player?: RoomBattlePlayer) {
+		const others = this.blitz && player ? Object.keys(this.room.users).filter(id => id !== player.id) as ID[] : null;
 		try {
-			Chat.refreshPageFor('amcquiz', this.room);
+			Chat.refreshPageFor('amcquiz', this.room, false, others);
 		} catch {}
 	}
 	override answer(user: User, data: string) {
@@ -852,6 +882,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			player.sendRoom(`|error|You don't have a question pending. Pick a move or switch first!`);
 			return;
 		}
+		if (player.quiz.question.typed) return this.answerTyped(player, player.quiz, data);
 		// Typed: "/answer C". From a button: "/answer C <questionId>" or "/answer skip <questionId>".
 		const [first = '', qid = ''] = data.trim().split(/\s+/);
 		if (qid && player.quiz.question.id !== qid) {
@@ -865,7 +896,26 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		}
 		this.resolveQuiz(player, letter);
 	}
-	/** letter: 'A'-'E' for an answer, '' for blank/timeout */
+	/** Typed questions (Blitz): "/answer 1 1/4", or "/answer 1 1/4 <questionId>" from the card. */
+	answerTyped(player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz, data: string) {
+		const q = quiz.question;
+		const [, text, qid] = /^(.*?)\s*(mathcounts-[\w-]+)?$/.exec(data.trim().replace(/\s+/g, ' ')) || [null, '', ''];
+		if (qid && q.id !== qid) {
+			player.sendRoom(`|error|That question is already over. Answer the current one!`);
+			return;
+		}
+		if (text.toLowerCase() === 'skip') return this.resolveQuiz(player, '');
+		const grade = QuizGate.gradeTyped(q, text);
+		// an empty box from the card is a slip; a plain "/answer" or "/skip" is giving up
+		const note = grade.result === 'retry' ? grade.message! : grade.result === 'blank' && qid ? `Type an answer first, or press Skip.` : '';
+		if (!note) return this.resolveQuiz(player, text);
+		// not finished or not readable: say why and put the box back, without saying if it's right. The clock keeps running.
+		quiz.note = text ? `${text}: ${note}` : note;
+		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|` +
+			QuizGate.renderTypedQuestion(q, quiz.total!, this.roomid, quiz.forSwitch, quiz.note));
+		this.refreshFullPage(player);
+	}
+	/** letter: 'A'-'E' (or what they typed, for typed questions) for an answer, '' for blank/timeout */
 	resolveQuiz(player: RoomBattlePlayer, letter: string, timedOut = false) {
 		const quiz = player.quiz;
 		if (!quiz) return;

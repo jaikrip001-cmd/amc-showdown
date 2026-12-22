@@ -64,10 +64,10 @@ export function correctChance(difficulty: Difficulty, q: QuizGate.QuizQuestion |
 	let chance = BASE_CHANCE[difficulty];
 	if (q) {
 		const famat = q.contest === 'famat';
-		const total = famat ? q.of || 30 : 25;
+		const total = q.of || (famat ? 30 : 25);
 		const position = Math.min(Math.max((q.num - 1) / (total - 1), 0), 1);
 		chance += 0.1 - 0.2 * position;
-		chance += famat ? DIVISION_SHIFT[q.division || ''] || 0 : LEVEL_SHIFT[String(q.level)] || 0;
+		if (q.contest !== 'mathcounts') chance += famat ? DIVISION_SHIFT[q.division || ''] || 0 : LEVEL_SHIFT[String(q.level)] || 0;
 	}
 	return Math.min(Math.max(chance, 0.05), 0.97);
 }
@@ -364,7 +364,9 @@ export class QuizBotController {
 		}
 		let q: QuizGate.QuizQuestion | null = null;
 		try {
-			q = QuizGate.pickQuestion(this.opponentId, this.asked);
+			q = QuizGate.isBlitzFormat(this.battle.format) ?
+				QuizGate.pickBlitzQuestion(this.opponentId, this.asked) :
+				QuizGate.pickQuestion(this.opponentId, this.asked);
 		} catch {}
 		const right = Math.random() < correctChance(this.difficulty, q);
 		// the bot's request stays open while it thinks, so the player can still Cancel their own move

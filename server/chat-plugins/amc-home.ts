@@ -3,7 +3,7 @@
  *
  * - Every click redraws the same box in place (|uhtmlchange|), so picking AMC 8 or Alg I doesn't
  *   print a chat line. The active choice is highlighted and a status bar shows what's in effect.
- * - A mode toggle switches the box between 1v1 Battle settings and Team Raid settings.
+ * - A mode toggle switches the box between 1v1 Battle, MATHCOUNTS Blitz and Team Raid settings.
  * - The "?" icons show the rules on hover; a tap opens the same lines as a view of the box, with a Back button.
  *   Commands is a view too.
  *
@@ -15,7 +15,8 @@ import * as TeamRaid from '../team-raid';
 import * as QuizBot from '../quiz-bot';
 import * as AmcVersion from '../amc-version';
 
-type Mode = 'battle' | 'raid';
+type Mode = 'battle' | 'blitz' | 'raid';
+const MODE_NAMES: Record<Mode, string> = { battle: '1v1 Battle', blitz: 'Blitz', raid: 'Team Raid' };
 type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules';
 type View = 'main' | 'commands' | HelpView;
 /** roomid: the room the card was last shown in */
@@ -109,6 +110,17 @@ const BOT_RULES = [
 	`Every battle opens with a card to change the level, FAMAT division and test before your first move.`,
 	`After the battle you get a review: AoPS solution links for AMC, worked solutions for FAMAT.`,
 ];
+/** "?" on the blue bar, Blitz */
+const BLITZ_RULES = [
+	`Random teams, 1v1. Pick a move, then <b>type</b> the answer to a MATHCOUNTS Sprint or Countdown problem.`,
+	`You have ${QuizGate.BLITZ_SECONDS} seconds for every problem, and about 30 to pick a move.`,
+	`Right = your move goes through. Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random ` +
+	`move, no boost. Switching takes an easier problem, as usual.`,
+	`Any finished form counts: <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, <code>2sqrt3</code>, ` +
+	`<code>3pi</code>. Units are optional.`,
+	`An answer that isn't finished (<code>6/8</code>, <code>17*23</code>) or can't be read is sent back so you can fix it. ` +
+	`The clock keeps running.`,
+];
 /** "?" on the blue bar, Team Raid */
 const RAID_RULES = [
 	`Three players team up against a raid boss bot that attacks back.`,
@@ -194,6 +206,23 @@ function battleSettings(userid: string) {
 		`${button('/quizbot', 'Random Battle')} ${challengeButton('Pick format &amp; team')}` +
 		`</div>`;
 	return html;
+}
+
+function blitzSettings(userid: string) {
+	const count = QuizGate.blitzBank().length;
+	const status = ['MATHCOUNTS Blitz', 'Sprint + Countdown', `${QuizGate.BLITZ_SECONDS}s each`, `${count} problem${count === 1 ? '' : 's'}`];
+	const note = count ? '' : 'MATHCOUNTS problems are missing on this server (data/mathcounts).';
+	const format = QuizGate.BLITZ_FORMAT_ID;
+	const difficulty = QuizBot.getDifficulty(userid);
+	const botLevels = QuizBot.DIFFICULTIES.map(d => button(
+		`/amchome bot ${d}`, QuizBot.difficultyName(d), { active: difficulty === d, small: true }
+	));
+	return statusBar(status, note, helpIcon('rules', BLITZ_RULES)) +
+		`<div style="margin:3px 0">Fast 1v1 with random teams: type the answer to land your move.</div>` +
+		`<div style="margin-top:6px"><b>Start:</b> ${button(`/search ${format}`, 'Find an opponent')} ` +
+		`<small>or challenge a friend in <b>[Gen 9] MATHCOUNTS Blitz</b></small></div>` +
+		`<div style="margin-top:6px"><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}</b> ${helpIcon('botrules', BOT_RULES)} ` +
+		`${botLevels.join(' ')} ${button(`/quizbot ${difficulty}, ${format}`, 'Play Blitz')}</div>`;
 }
 
 function raidSettings(userid: ID) {
@@ -289,6 +318,16 @@ function commandsView(mode: Mode) {
 			`Typed versions: <code>/raid division [name]</code>, <code>/raid test [name]</code>, ` +
 			`<code>/help raid</code>.</small></div>`;
 	}
+	if (mode === 'blitz') {
+		const rows = [
+			commandRow(`<code>/answer 3/4</code>, <code>/skip</code>`, 'answer or skip the problem (the box on the card does the same).'),
+			commandRow(button('/join view-amcquiz', 'Big problem view', small), 'opens the current problem in a wide tab.'),
+			commandRow(`<code>/quizbot [easy|normal|hard], ${QuizGate.BLITZ_FORMAT_ID}</code>`, `plays Blitz against ${QuizBot.BOT_NAME}.`),
+			commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
+			commandRow(`<code>/rating [user]</code>`, 'math rating (picks your questions) and battle rating (ranked).'),
+		];
+		return `<p style="margin:4px 0"><b>Blitz commands</b></p>${rows.join('')}`;
+	}
 	const rows = [
 		commandRow(`<code>/answer A-E</code>, <code>/skip</code>`,
 			'answer or skip the problem blocking your move or switch (the buttons do the same).'),
@@ -309,6 +348,7 @@ function commandsView(mode: Mode) {
 export function renderHome(userid: string, note = '') {
 	const state = getState(userid);
 	const toggle = button('/amchome mode battle', '⚔️ 1v1 Battle', { active: state.mode === 'battle' }) + ' ' +
+		button('/amchome mode blitz', '⚡ Blitz', { active: state.mode === 'blitz' }) + ' ' +
 		button('/amchome mode raid', '🛡️ Team Raid', { active: state.mode === 'raid' });
 	// one small title line: the room intro above already has the big header and the tagline
 	const header = `<div><b>📐 Your AMC Showdown setup</b></div>`;
@@ -317,13 +357,16 @@ export function renderHome(userid: string, note = '') {
 		body = `<div style="margin:6px 0">${toggle} <span style="float:right">` +
 			`${button('/amchome view commands', 'Commands', { small: true })} ` +
 			`${button('/feedback', '💬 Feedback', { small: true })}` +
-			`</span></div>` + (state.mode === 'raid' ? raidSettings(userid as ID) : battleSettings(userid));
+			`</span></div>`;
+		if (state.mode === 'raid') body += raidSettings(userid as ID);
+		else body += state.mode === 'blitz' ? blitzSettings(userid) : battleSettings(userid);
 	} else {
 		body = `<div style="margin:6px 0">${button('/amchome view main', '← Back', { small: true })} ` +
-			`<small>${state.mode === 'raid' ? 'Team Raid' : '1v1 Battle'}</small></div>` +
+			`<small>${MODE_NAMES[state.mode]}</small></div>` +
 			(state.view === 'commands' ? commandsView(state.mode) :
 			state.view !== 'rules' ? rulesView(HELP_PAGES[state.view].title, HELP_PAGES[state.view].rules) :
-			state.mode === 'raid' ? rulesView('Team Raid rules', RAID_RULES) : rulesView('How it works', BATTLE_RULES));
+			state.mode === 'raid' ? rulesView('Team Raid rules', RAID_RULES) :
+			state.mode === 'blitz' ? rulesView('Blitz rules', BLITZ_RULES) : rulesView('How it works', BATTLE_RULES));
 	}
 	const noteLine = note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
 	// which update the server is running, so it's easy to check that a restart picked up a new one
@@ -387,14 +430,15 @@ export const commands: Chat.ChatCommands = {
 		try {
 			switch (toID(action)) {
 			case 'mode':
-				state.mode = toID(arg) === 'raid' ? 'raid' : 'battle';
+				state.mode = toID(arg) === 'raid' ? 'raid' : toID(arg) === 'blitz' ? 'blitz' : 'battle';
 				state.view = 'main';
 				break;
 			case 'view': {
 				const view: string = toID(arg);
 				if (Object.hasOwn(HELP_PAGES, view)) {
 					state.view = view as keyof typeof HELP_PAGES;
-					state.mode = HELP_PAGES[state.view].mode;
+					// Mr. Commuting's rules are on both 1v1 sides, so Back returns to the one you came from
+					if (view !== 'botrules' || state.mode === 'raid') state.mode = HELP_PAGES[state.view].mode;
 				} else {
 					state.view = view === 'rules' || view === 'commands' ? view : 'main';
 				}

@@ -66,7 +66,7 @@ def pick_files():
     picked += files_under('logs/modlog') + files_under('logs/tickets')
     oldest = time.time() - CHAT_DAYS * 86400
     picked += [p for p in files_under('logs/chat') if p.stat().st_mtime >= oldest]
-    picked += [p for bank in ('amc', 'famat') if (p := ROOT / 'data' / bank / 'difficulty.json').is_file()]
+    picked += [p for bank in ('amc', 'famat', 'mathcounts') if (p := ROOT / 'data' / bank / 'difficulty.json').is_file()]
     return [p for p in picked if p.name != 'README.md']
 
 

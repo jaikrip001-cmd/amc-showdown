@@ -15,7 +15,7 @@
  * Only plain facts are saved: the answers in logs/answers.jsonl and the ranked results in logs/ranked.jsonl. Every
  * rating is worked out from them when the server first needs one, then kept up to date as new ones come in, so
  * changing a number below also applies to everything that's already saved, and the nightly backup already covers them.
- * Only 1v1 and Mr. Commuting answers count for now: Team Raid questions are typed in and have no difficulties yet.
+ * Only 1v1, Blitz and Mr. Commuting answers count for now: Team Raid questions are typed in and have no difficulties yet.
  */
 import { FS } from '../lib';
 import * as Glicko from './glicko2';
@@ -154,7 +154,7 @@ export class RatingBook {
 	addAnswer(answer: QuizAnswers.SavedAnswer): AnswerEffect | null {
 		// every answer goes through the checker, so seen-before and guessing work just as in tools/answers.js
 		const checked = this.checker.add(answer);
-		if (answer.mode !== '1v1' && answer.mode !== 'bot') return null;
+		if (answer.mode !== '1v1' && answer.mode !== 'bot' && answer.mode !== 'blitz') return null;
 		if (checked.excluded === 'unanswered' || checked.excluded === 'seen before') return null;
 		// skipping a switch question is choosing to stay in, not missing it
 		if (answer.forSwitch && answer.result !== 'right' && answer.result !== 'wrong') return null;

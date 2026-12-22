@@ -64,6 +64,27 @@ minus damage taken from it, always brings the signature (bring-6-pick-4/3 format
 **Dunce Cap** (held item, `data/items.ts`, alias Dunce Hat; add it in the client by importing `@ Dunce Cap`): when its holder's player answers wrong, `>quizresult` lowers the holder's
 active Pokémon one stage in the random stat instead of boosting the foe ("X's Dunce Cap activated! Its Sp. Atk fell!").
 
+## MATHCOUNTS Blitz
+**[Gen 9] MATHCOUNTS Blitz** is a 1v1 format of its own: random teams, and every move takes a MATHCOUNTS Sprint or Countdown
+problem. No other format uses those two rounds. The rules for right, wrong, skip and switching are the usual ones.
+- **Start:** pick the format in Find a battle, or use the **Blitz** tab of the `/amchome` card. `/quizbot hard,
+  gen9mathcountsblitz` plays it against Mr. Commuting.
+- **Time:** 45 seconds for every problem (`BLITZ_SECONDS` in `server/quiz-gate.ts`), whatever `quizseconds` says. The battle
+  timer is always on, with about 30 seconds to pick a move, and a problem always gets its full 45. Running out of time to pick means a
+  random move, not a loss.
+- **Typed answers** (`server/typed-answers.ts`): any finished form of the exact value is right, whatever form the problem asks
+  for: `3/4`, `0.75` and `75%`, or `5 1/4`, `21/4` and `5.25`. Also `2sqrt3`, `32pi`, `(2, 3)`, `1,440`. The problem's own unit
+  is optional. Rounded values (`0.33` for 1/3) are wrong.
+- **Sent back, not marked wrong:** answers that aren't finished (`6/8`, `17*23`, `2^10`, `sqrt12`) or can't be read. The card says
+  why without saying if it's right, and the clock keeps running. This also stops the answer box from doing the arithmetic.
+- **Ratings:** Blitz answers move the math rating and the question's rating, and questions are matched to the math rating, like
+  AMC and FAMAT ones.
+
+Data: unzip each `mathcounts-*.zip` into `data/mathcounts/`. The server reads every `problems*.json` there (a list of `{id, year,
+level, round, use, number, answer, unit, image}`; `image` is the picture's path from that folder), so a new year is only one
+more zip and a restart. `difficulty.json` is optional and takes the ids in those files; without it a problem gets an estimate from its level, round
+and number. Target and Team problems in the zips are loaded but not used yet. `exports.mathcountsdata` sets another folder.
+
 ## Team Raid (3 players vs. a raid boss, FAMAT Team questions)
 Two formats: **[Gen 9] AMC Random Team Raid** (random teams) and **[Gen 9] AMC Team Raid** (your own teams:
 Doubles Ubers rules with at most 2 restricted legendaries; bring 3 to 6 Pokémon and pick 3 at Team Preview). Players p1-p3 are the party; p4 is always a server-run boss with a random
@@ -174,6 +195,7 @@ to the ID, never inside it. AMC and FAMAT work the same way.
 | 1988 AJHSME #12 | `amc8-1988-12` (the AMC 8's old name) |
 | FAMAT Individual | `famat-<division>-<test>-<number>`, e.g. `famat-algebrai-t163-01` |
 | FAMAT Team | `famatteam-<division>-<test>-<number>` |
+| MATHCOUNTS | `mathcounts-<year>-<level>-<round>-<number>`, e.g. `mathcounts-2024-state-sprint-18` |
 
 **IDs**
 - Save the ID, never a picture name or a position in `problems.idx`, for anything about a question (reports, stats,
@@ -210,7 +232,7 @@ out from them.
 | `qid`, `part` | The question's permanent ID, and the part for Team questions |
 | `picked`, `result` | The answer, and `right`, `wrong`, `skip`, `timeout` or `unanswered` (the turn or battle ended first) |
 | `ms`, `readMs` | How long the question was up, and the shortest time it takes to read it |
-| `mode` | `1v1`, `bot`, `raid` or `meteor` (Team Meteor) |
+| `mode` | `1v1`, `bot`, `blitz`, `raid` or `meteor` (Team Meteor) |
 | `forSwitch` | `true` for an easy question for switching out (missing otherwise) |
 
 Two checks decide which answers say something about a question. They are worked out from the saved lines, never saved
@@ -219,7 +241,7 @@ themselves, so changing a limit in `server/quiz-answers.ts` also applies to old 
   (more to read makes a bigger file): about 3s for one line, 5s for two full lines.
 - **Guessing:** of a player's last 40 first-try A-E answers, the quick ones (under twice the reading time) are looked at
   once there are 12. If 25% or fewer are right, all of that player's answers are left out until 40% are right again or
-  they slow down. Team Raid answers are typed in, so they aren't part of this check.
+  they slow down. Team Raid and Blitz answers are typed in, so they aren't part of this check.
 
 Seeing a question a second time doesn't count either.
 
@@ -232,9 +254,9 @@ volatility. Each answer or ranked battle is its own rating period, so ratings mo
 
 | Rating | Who | Moved by |
 |---|---|---|
-| Math rating | each player, 1500 to start | 1v1 and Mr. Commuting answers: right is a win, and wrong, skip, timeout or too fast is a loss, against the question's rating. A right answer faster than the question's expected time adds up to 6 points. Switch questions count too, except a skip or timeout there, which is choosing to stay in. |
+| Math rating | each player, 1500 to start | 1v1, Blitz and Mr. Commuting answers: right is a win, and wrong, skip, timeout or too fast is a loss, against the question's rating. A right answer faster than the question's expected time adds up to 6 points. Switch questions count too, except a skip or timeout there, which is choosing to stay in. |
 | Battle rating | each player, 1500 to start | ranked (rated) battles: wins and losses only. Kept apart, so Pokemon skill doesn't get anyone harder questions. |
-| Question rating | each AMC and FAMAT Individual question | right or wrong answers only, never speed: a strong player missing it pushes it up, a weaker player getting it pulls it down |
+| Question rating | each AMC, FAMAT Individual and Blitz question | right or wrong answers only, never speed: a strong player missing it pushes it up, a weaker player getting it pulls it down |
 
 - **Starting question ratings** come from `difficulty.json`: difficulty 30 = 1500, and each point is 25 rating points
   (10 = 1000, 50 = 2000). An entry can say where it came from, `{"difficulty": 24, "from": "results"}`, and that sets
@@ -262,10 +284,10 @@ lists them all.
 | In the backup | Not in it |
 |---|---|
 | `config/` (settings, ranks, rooms, bans, ladders) | Files that come with the repo |
-| `databases/*.db`, copied safely while the server runs | The question data (`data/amc`, `data/famat`): keep the zips |
+| `databases/*.db`, copied safely while the server runs | The question data (`data/amc`, `data/famat`, `data/mathcounts`): keep the zips |
 | `logs/*.jsonl` (saved answers, reports), `logs/modlog`, `logs/tickets` | Battle logs and the server's other logs |
 | `logs/chat` from the last 60 days, if `exports.logchat = true` | The Google sign-in |
-| `difficulty.json` from `data/amc` and `data/famat`, and the systemd service file | |
+| `difficulty.json` from `data/amc`, `data/famat` and `data/mathcounts`, and the systemd service file | |
 
 Drive keeps the last backup of each of the newest 30 days that have one. Older ones are deleted for good, but only after
 the new one has arrived, so chat is gone from Drive after 90 days. Nothing is ever deleted on the server. Backups hold
@@ -332,6 +354,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 
 ## What the mod changes
 - `server/quiz-gate.ts` (new): problem bank, levels, picking, answer parsing, random-legal-move builder, rendering
+- `server/typed-answers.ts` (new): checks typed answers (Blitz)
 - `server/quiz-answers.ts` (new): saved answers, and the too-fast and guessing checks
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
 - `sim/battle-stream.ts`: `>quizresult` command (public battle-log message + the boost; replay-safe)
