@@ -21,6 +21,7 @@ import type { RoomSettings } from './rooms';
 import type { BestOfGame } from './room-battle-bestof';
 import type { GameTimerSettings } from '../sim/dex-formats';
 import type { LadderRating } from './ladders';
+import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
 import * as TeamRaid from './team-raid';
 import * as QuizBot from './quiz-bot';
@@ -744,9 +745,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		}
 		const quiz: QuizGate.PendingQuiz = {
 			choice, rqid, question,
-			timeout: setTimeout(() => this.resolveQuiz(player, ''), seconds * 1000),
+			timeout: setTimeout(() => this.resolveQuiz(player, '', true), seconds * 1000),
 		};
-		const endAt = Date.now() + seconds * 1000;
+		quiz.startAt = Date.now();
+		quiz.userid = player.id;
+		const endAt = quiz.startAt + seconds * 1000;
 		const total = seconds;
 		quiz.endAt = endAt;
 		quiz.total = total;
@@ -794,7 +797,19 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		const quiz = player.quiz;
 		if (!quiz) return;
 		this.clearQuiz(player);
+		this.saveQuizAnswer(player, quiz, '', 'unanswered');
 		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, '', 'expired')}`);
+	}
+	saveQuizAnswer(
+		player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz, picked: string, result: QuizAnswers.AnswerResult
+	) {
+		if (!quiz.startAt || !quiz.userid) return;
+		// someone who took over this seat with the question already up didn't have its whole time
+		if (quiz.userid !== player.id) [picked, result] = ['', 'unanswered'];
+		QuizAnswers.saveAnswer({
+			userid: quiz.userid, qid: quiz.question.id, picked, result, ms: Date.now() - quiz.startAt,
+			readMs: QuizAnswers.readMs(QuizGate.imageBytes(quiz.question)), mode: this.quizBot ? 'bot' : '1v1',
+		});
 	}
 	clearQuiz(player: RoomBattlePlayer) {
 		const quiz = player.quiz;
@@ -835,17 +850,22 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		this.resolveQuiz(player, letter);
 	}
 	/** letter: 'A'-'E' for an answer, '' for blank/timeout */
-	resolveQuiz(player: RoomBattlePlayer, letter: string) {
+	resolveQuiz(player: RoomBattlePlayer, letter: string, timedOut = false) {
 		const quiz = player.quiz;
 		if (!quiz) return;
 		this.clearQuiz(player);
 		const request = player.request;
-		if (this.ended || this.frozen || quiz.rqid !== request.rqid || request.isWait !== false) return;
-		if (this.players.every(p => !!p.request.isWait)) return; // too late
+		if (this.ended || this.frozen || quiz.rqid !== request.rqid || request.isWait !== false ||
+			this.players.every(p => !!p.request.isWait)) { // too late
+			this.saveQuizAnswer(player, quiz, '', 'unanswered');
+			return;
+		}
 
 		let finalChoice = quiz.choice;
 		const outcome = letter && QuizGate.isCorrect(quiz.question, letter) ? 'correct' : letter ? 'wrong' : 'blank';
 		player.quizLog.push({ q: quiz.question, picked: letter, outcome });
+		const result = outcome === 'correct' ? 'right' : outcome === 'wrong' ? 'wrong' : timedOut ? 'timeout' : 'skip';
+		this.saveQuizAnswer(player, quiz, letter, result);
 		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, letter, outcome)}`);
 		if (outcome !== 'correct') {
 			finalChoice = QuizGate.randomMoveChoice(request.request) || quiz.choice;
@@ -914,7 +934,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (this.raid) return this.raid.timeout(player);
 		if (!this.quizEnabled()) return false;
 		if (player.quiz) {
-			this.resolveQuiz(player, '');
+			this.resolveQuiz(player, '', true);
 			return true;
 		}
 		if (!QuizGate.isMoveRequest(player.request.request)) return false;

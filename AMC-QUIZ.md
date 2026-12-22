@@ -184,6 +184,32 @@ to the ID, never inside it. AMC and FAMAT work the same way.
 `node build && node tools/question-ids.js > question-ids.csv` lists every question with its ID and difficulty, easiest
 first, and reports AMC questions that couldn't get an ID and exams with missing questions.
 
+## Saved answers
+Every problem a player is shown in a battle adds one line to `logs/answers.jsonl` when it's over, for 1v1, Mr. Commuting
+and Team Raid (`server/quiz-answers.ts`). Answers from before Update 1.4.15 weren't saved. Nothing uses them yet: they are
+for question difficulty, expected times and player ratings later on.
+
+| Field | Meaning |
+|---|---|
+| `time`, `userid` | When, and which player (guests aren't saved, since guest names are reused) |
+| `qid`, `part` | The question's permanent ID, and the part for Team questions |
+| `picked`, `result` | The answer, and `right`, `wrong`, `skip`, `timeout` or `unanswered` (the turn or battle ended first) |
+| `ms`, `readMs` | How long the question was up, and the shortest time it takes to read it |
+| `mode` | `1v1`, `bot`, `raid` or `meteor` (Team Meteor) |
+
+Two checks decide which answers say something about a question. They are worked out from the saved lines, never saved
+themselves, so changing a limit in `server/quiz-answers.ts` also applies to old answers.
+- **Too fast:** right or wrong in less than `readMs`. That is 3 to 8 seconds, by the file size of the question's picture
+  (more to read makes a bigger file): about 3s for one line, 5s for two full lines.
+- **Guessing:** of a player's last 40 first-try A-E answers, the quick ones (under twice the reading time) are looked at
+  once there are 12. If 25% or fewer are right, all of that player's answers are left out until 40% are right again or
+  they slow down. Team Raid answers are typed in, so they aren't part of this check.
+
+Seeing a question a second time doesn't count either.
+
+`node build && node tools/answers.js > answers.csv` lists every answer with the reason it is left out, if any, and
+prints a summary of each player.
+
 ## FAMAT mode
 `/quizlevel famat` swaps the AMC problems for FAMAT (Florida Mu Alpha Theta) **Individual** test problems: 30-question,
 A-E (E = NOTA) tests from the January/February/March Regionals, the Invitationals, State and Nationals.
@@ -213,6 +239,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 
 ## What the mod changes
 - `server/quiz-gate.ts` (new): problem bank, levels, picking, answer parsing, random-legal-move builder, rendering
+- `server/quiz-answers.ts` (new): saved answers, and the too-fast and guessing checks
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
 - `sim/battle-stream.ts`: `>quizresult` command (public battle-log message + the boost; replay-safe)
 - `server/chat-commands/core.ts`: `/answer`, `/skip`, `/quizlevel`, `/quizreview`

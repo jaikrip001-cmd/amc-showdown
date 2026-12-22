@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
 
@@ -364,8 +365,11 @@ export function isCorrectAnswer(key: string, typed: string): boolean {
 function esc(str: string) {
 	return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+function imagePath(q: TeamQuestion): string {
+	return path.join(dataDir(), 'images', `${q.id}.png`);
+}
 export function imageDataUri(q: TeamQuestion): string {
-	const buf = fs.readFileSync(path.join(dataDir(), 'images', `${q.id}.png`));
+	const buf = fs.readFileSync(imagePath(q));
 	return `data:image/png;base64,${buf.toString('base64')}`;
 }
 const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
@@ -584,6 +588,8 @@ export function renderReview(log: RaidLogEntry[], maxImages = 4): string {
 // ---- per-battle controller -------------------------------------------------------------
 
 interface PartQuestion {
+	/** who it was shown to */
+	userid: string;
 	q: TeamQuestion;
 	label: Label;
 	choice: string;
@@ -618,6 +624,9 @@ interface Round {
 	ticker: NodeJS.Timeout | null;
 	meteor: {
 		answers: Map<string, string>,
+		/** slot -> when they answered (ms since epoch) */
+		answeredAt: Map<string, number>,
+		startAt: number,
 		timeout: NodeJS.Timeout | null,
 		ticker: NodeJS.Timeout | null,
 		endAt: number,
@@ -814,7 +823,7 @@ export class RaidController {
 				if (!p) continue;
 				const left = Math.max(0, Math.ceil((pq.endAt - t) / 1000));
 				if (left <= 0) {
-					this.resolvePart(p, '');
+					this.resolvePart(p, '', true);
 					continue;
 				}
 				p.sendRoom(`|uhtmlchange|raidq${round.num}t|${QuizGate.renderTimer(left, PART_SECONDS)}`);
@@ -867,7 +876,7 @@ export class RaidController {
 		}
 		const now = Date.now();
 		round.open.set(player.slot, {
-			q: assigned.q, label: assigned.label, choice, rqid,
+			q: assigned.q, label: assigned.label, choice, rqid, userid: player.id,
 			timeout: null, ticker: null, startAt: now, endAt: now + PART_SECONDS * 1000, total: PART_SECONDS,
 		});
 		const id = `raidq${round.num}`;
@@ -987,6 +996,7 @@ export class RaidController {
 
 	closeOpen(player: RoomBattlePlayer, round: Round, pq: PartQuestion, outcome: 'expired') {
 		round.open.delete(player.slot);
+		this.saveAnswer(pq.userid, pq.q, pq.label, '', 'unanswered', Date.now() - pq.startAt);
 		const id = `raidq${round.num}`;
 		player.sendRoom(`|uhtmlchange|${id}t|<div></div>`);
 		player.sendRoom(`|uhtmlchange|${id}|${renderPartResolved(pq.q, pq.label, '', outcome)}`);
@@ -997,8 +1007,20 @@ export class RaidController {
 		t.ticker = null;
 	}
 
+	/** Save how a part went (or Team Meteor, which has no reading time: the party already knows the question). */
+	saveAnswer(
+		userid: string, q: TeamQuestion, label: Label, picked: string, result: QuizAnswers.AnswerResult,
+		ms: number, meteor = false
+	) {
+		const bytes = meteor ? 0 : fs.statSync(imagePath(q), { throwIfNoEntry: false })?.size || 0;
+		QuizAnswers.saveAnswer({
+			userid, qid: q.id, part: label, picked: picked.slice(0, 60), result, ms,
+			readMs: meteor ? undefined : QuizAnswers.readMs(bytes), mode: meteor ? 'meteor' : 'raid',
+		});
+	}
+
 	/** typed: the answer text, '' for skip/timeout */
-	resolvePart(player: RoomBattlePlayer, typed: string) {
+	resolvePart(player: RoomBattlePlayer, typed: string, timedOut = false) {
 		const round = this.round;
 		const pq = round?.open.get(player.slot);
 		if (!round || !pq) return;
@@ -1011,6 +1033,12 @@ export class RaidController {
 		const elapsed = Math.min((Date.now() - pq.startAt) / 1000, PART_SECONDS);
 		round.speed.set(player.slot, outcome === 'correct' ? speedMult(elapsed) : outcome === 'blank' ? TIMEOUT_MULT : 0);
 		this.log(player).push({ q: pq.q, label: pq.label, picked: typed, outcome });
+		const result = outcome === 'correct' ? 'right' : outcome === 'wrong' ? 'wrong' : timedOut ? 'timeout' : 'skip';
+		if (player.id === pq.userid) {
+			this.saveAnswer(pq.userid, pq.q, pq.label, typed, result, Date.now() - pq.startAt);
+		} else { // someone else took over this seat with the question already up
+			this.saveAnswer(pq.userid, pq.q, pq.label, '', 'unanswered', Date.now() - pq.startAt);
+		}
 		player.sendRoom(`|uhtmlchange|${id}|${renderPartResolved(pq.q, pq.label, typed, outcome, !pq.choice)}`);
 		if (!pq.choice) {
 			// answered before picking a move: the move is locked in when they pick it
@@ -1060,6 +1088,8 @@ export class RaidController {
 		const seconds = METEOR_SECONDS;
 		const meteor: NonNullable<Round['meteor']> = {
 			answers: new Map(),
+			answeredAt: new Map(),
+			startAt: Date.now(),
 			timeout: setTimeout(() => this.finishRound(round, meteor), seconds * 1000),
 			ticker: null,
 			endAt: Date.now() + seconds * 1000,
@@ -1089,6 +1119,7 @@ export class RaidController {
 			return;
 		}
 		meteor.answers.set(player.slot, typed);
+		meteor.answeredAt.set(player.slot, Date.now());
 		const id = `raidm${round.num}`;
 		player.sendRoom(`|uhtmlchange|${id}|<div class="infobox">&#9732;&#65039; Answer locked in: <b>${typed ? typed.replace(/</g, '&lt;') : '(skip)'}</b>. Waiting for your teammates...</div>`);
 		this.refreshFullPage();
@@ -1115,6 +1146,9 @@ export class RaidController {
 				const ok = !!typed && isCorrectAnswer(key, typed);
 				if (ok) right++;
 				this.log(p).push({ q: round.q, label, picked: typed || '', outcome: ok ? 'correct' : typed ? 'wrong' : 'blank' });
+				const result = ok ? 'right' : typed ? 'wrong' : typed === '' ? 'skip' : 'timeout';
+				const ms = (meteor.answeredAt.get(p.slot) || Date.now()) - meteor.startAt;
+				this.saveAnswer(p.id, round.q, label, typed || '', result, ms, true);
 				p.sendRoom(`|uhtmlchange|${id}t|<div></div>`);
 				p.sendRoom(`|uhtmlchange|${id}|${renderMeteorResolved(round.q, typed, ok)}`);
 			}
@@ -1144,7 +1178,7 @@ export class RaidController {
 	timeout(player: RoomBattlePlayer): boolean {
 		const round = this.round;
 		if (round && !round.done && round.open.has(player.slot)) {
-			this.resolvePart(player, '');
+			this.resolvePart(player, '', true);
 			return true;
 		}
 		if (!QuizGate.isMoveRequest(player.request.request) || player.request.isWait !== false) return false;
@@ -1220,8 +1254,9 @@ export class RaidController {
 		if (round) {
 			if (round.timeout) clearTimeout(round.timeout);
 			this.stopTicker(round);
-			for (const [slot] of round.open) {
+			for (const [slot, pq] of round.open) {
 				const p = this.battle[slot as 'p1'];
+				this.saveAnswer(pq.userid, pq.q, pq.label, '', 'unanswered', Date.now() - pq.startAt);
 				p?.sendRoom(`|uhtmlchange|raidq${round.num}t|<div></div>`);
 			}
 			round.open.clear();

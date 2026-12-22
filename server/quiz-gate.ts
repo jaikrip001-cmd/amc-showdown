@@ -81,6 +81,9 @@ export interface PendingQuiz {
 	timeout: NodeJS.Timeout | null;
 	/** once-a-second countdown updater */
 	ticker?: NodeJS.Timeout | null;
+	/** when the question was shown (ms since epoch), and to whom */
+	startAt?: number;
+	userid?: string;
 	/** when the question expires (ms since epoch) and its total allowed seconds, for the fullscreen page */
 	endAt?: number;
 	total?: number;
@@ -427,8 +430,15 @@ function esc(str: string) {
 	return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function imagePath(q: QuizQuestion): string {
+	return path.join(dataDir(q.contest === 'famat' ? 'famat' : 'amc'), 'images', `${q.file || q.id}.png`);
+}
+/** File size of a problem's picture (0 if it's missing), for the shortest reading time in quiz-answers. */
+export function imageBytes(q: QuizQuestion): number {
+	return fs.statSync(imagePath(q), { throwIfNoEntry: false })?.size || 0;
+}
 export function imageDataUri(q: QuizQuestion): string {
-	const buf = fs.readFileSync(path.join(dataDir(q.contest === 'famat' ? 'famat' : 'amc'), 'images', `${q.file || q.id}.png`));
+	const buf = fs.readFileSync(imagePath(q));
 	return `data:image/png;base64,${buf.toString('base64')}`;
 }
 
