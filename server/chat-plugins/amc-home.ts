@@ -4,7 +4,7 @@
  * - Every click redraws the same box in place (|uhtmlchange|), so picking AMC 8 or Alg I doesn't
  *   print a chat line. The active choice is highlighted and a status bar shows what's in effect.
  * - A mode toggle switches the box between 1v1 Battle settings and Team Raid settings.
- * - The "?" icons show the rules on hover; a tap opens them as a view of the same box, with a Back button.
+ * - The "?" icons show the rules on hover; a tap opens the same lines as a view of the box, with a Back button.
  *   Commands is a view too.
  *
  * Players get the box when they join one of Config.amchomerooms (default: lobby), and can bring it
@@ -16,7 +16,7 @@ import * as QuizBot from '../quiz-bot';
 import * as AmcVersion from '../amc-version';
 
 type Mode = 'battle' | 'raid';
-type View = 'main' | 'rules' | 'commands';
+type View = 'main' | 'rules' | 'botrules' | 'commands';
 interface HomeState { mode: Mode; view: View }
 
 const UHTML_ID = 'amchome';
@@ -117,12 +117,12 @@ const RAID_RULES = [
 
 /**
  * Small "?" button: hovering shows the rules as a native tooltip (the client keeps title on chat HTML). Phones have no
- * hover, so a tap opens the Rules view, which has the same lines.
+ * hover, so a tap opens a view with the same lines, and only those.
  */
-function helpIcon(rules: string[]) {
+function helpIcon(view: 'rules' | 'botrules', rules: string[]) {
 	// the lines are HTML already: drop the tags, keep the entities
 	const title = rules.map(rule => `&bull; ${rule.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}`).join('&#10;');
-	return `<button class="button" name="send" value="/amchome view rules" aria-label="Rules" title="${title}" ` +
+	return `<button class="button" name="send" value="/amchome view ${view}" aria-label="Rules" title="${title}" ` +
 		`style="font-size:8pt;font-weight:bold;line-height:1;padding:2px 5px;border-radius:9px;cursor:help">?</button>`;
 }
 
@@ -163,7 +163,7 @@ function battleSettings(userid: string) {
 	const botLevels = QuizBot.DIFFICULTIES.map(d => button(
 		`/amchome bot ${d}`, QuizBot.difficultyName(d), { active: difficulty === d, small: true }
 	));
-	html += `<div style="margin-top:6px"><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}</b> ${helpIcon(BOT_RULES)} ${botLevels.join(' ')} ` +
+	html += `<div style="margin-top:6px"><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}</b> ${helpIcon('botrules', BOT_RULES)} ${botLevels.join(' ')} ` +
 		`${button('/quizbot', 'Random Battle')} ${challengeButton('Pick format &amp; team')}` +
 		`</div>`;
 	return html;
@@ -225,9 +225,7 @@ function raidSettings(userid: ID) {
 	return html;
 }
 
-function rulesView(mode: Mode) {
-	const [title, rules] = mode === 'raid' ?
-		['Team Raid rules', RAID_RULES] : ['How it works', [...BATTLE_RULES, ...BOT_RULES]];
+function rulesView(title: string, rules: string[]) {
 	return `<p style="margin:4px 0"><b>${title}</b></p>` + rules.map(rule => `&bull; ${rule}`).join('<br />');
 }
 
@@ -279,7 +277,7 @@ export function renderHome(userid: string, note = '') {
 	const toggle = button('/amchome mode battle', '⚔️ 1v1 Battle', { active: state.mode === 'battle' }) + ' ' +
 		button('/amchome mode raid', '🛡️ Team Raid', { active: state.mode === 'raid' });
 	// one small title line: the room intro above already has the big header and the tagline
-	const help = state.view === 'main' ? ` ${helpIcon(state.mode === 'raid' ? RAID_RULES : BATTLE_RULES)}` : '';
+	const help = state.view === 'main' ? ` ${helpIcon('rules', state.mode === 'raid' ? RAID_RULES : BATTLE_RULES)}` : '';
 	const header = `<div><b>📐 Your AMC Showdown setup</b>${help}</div>`;
 	let body: string;
 	if (state.view === 'main') {
@@ -290,7 +288,9 @@ export function renderHome(userid: string, note = '') {
 	} else {
 		body = `<div style="margin:6px 0">${button('/amchome view main', '← Back', { small: true })} ` +
 			`<small>${state.mode === 'raid' ? 'Team Raid' : '1v1 Battle'}</small></div>` +
-			(state.view === 'rules' ? rulesView(state.mode) : commandsView(state.mode));
+			(state.view === 'botrules' ? rulesView(`Solo vs. ${QuizBot.BOT_NAME}`, BOT_RULES) :
+			state.view === 'commands' ? commandsView(state.mode) :
+			state.mode === 'raid' ? rulesView('Team Raid rules', RAID_RULES) : rulesView('How it works', BATTLE_RULES));
 	}
 	const noteLine = note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
 	// which update the server is running, so it's easy to check that a restart picked up a new one
@@ -348,8 +348,10 @@ export const commands: Chat.ChatCommands = {
 				state.view = 'main';
 				break;
 			case 'view': {
-				const view = toID(arg);
-				state.view = view === 'rules' ? 'rules' : view === 'commands' ? 'commands' : 'main';
+				const view: string = toID(arg);
+				state.view = view === 'rules' || view === 'botrules' || view === 'commands' ? view : 'main';
+				// Mr. Commuting is only on the 1v1 side
+				if (view === 'botrules') state.mode = 'battle';
 				break;
 			}
 			case 'level': {
