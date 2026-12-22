@@ -32,7 +32,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Real contest problems**: about 3,100 from AMC 8 (1985-2026), AMC 10 (2000-2025, with gaps) and AMC 12 (2008-2025),
   shown as images so the math and diagrams look exactly as published.
 - **Your AMC Showdown card**: `/amchome` (or `/amc`) opens one card with a 1v1 Battle / Team Raid toggle, every
-  setting as a click-to-pick menu, and Rules and Commands views. Clicks redraw the same card instead of posting chat
+  setting as a click-to-pick menu, `?` tooltips with the rules, and a Commands view. Clicks redraw the same card instead of posting chat
   lines, and everyone who joins the lobby gets it automatically.
 - **Click to answer**: each problem card has A-E buttons, a Skip button and a click-to-pick difficulty menu (typing
   `/answer C` still works). Once answered, the card collapses into a one-line result.

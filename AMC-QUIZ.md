@@ -15,7 +15,7 @@ can't pick again and get a fresh problem. After a right answer, Cancel works as 
 
 ## Commands
 - `/amchome` (or `/amc`) shows your AMC Showdown card: a 1v1 Battle / Team Raid toggle, the level, FAMAT division and
-  test (or raid division, competition and year) as click-to-pick menus, and Rules and Commands views. Clicks redraw the same card instead
+  test (or raid division, competition and year) as click-to-pick menus, `?` tooltips with the rules, and a Commands view. Clicks redraw the same card instead
   of posting chat lines, and a status bar shows what's in effect. Everyone who joins the lobby gets it automatically.
   The FAMAT division and test, and the raid question set (division, competition, year), are click-to-pick menus: open one,
   click a choice, and it applies at once (no Go/Apply button). In Team Raid mode the set is the host's choice for the whole party: hosting a lobby, it applies to the lobby

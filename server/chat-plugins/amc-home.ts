@@ -4,7 +4,8 @@
  * - Every click redraws the same box in place (|uhtmlchange|), so picking AMC 8 or Alg I doesn't
  *   print a chat line. The active choice is highlighted and a status bar shows what's in effect.
  * - A mode toggle switches the box between 1v1 Battle settings and Team Raid settings.
- * - Rules and Commands are separate views of the same box, with a Back button.
+ * - The "?" icons show the rules on hover; a tap opens them as a view of the same box, with a Back button.
+ *   Commands is a view too.
  *
  * Players get the box when they join one of Config.amchomerooms (default: lobby), and can bring it
  * back any time with /amchome (the room intro has a button for it).
@@ -87,13 +88,41 @@ function statusBar(parts: string[], note = '') {
 		(note ? `<br /><small style="color:#c0392b">${esc(note)}</small>` : ``) + `</div>`;
 }
 
+// The rules, one HTML line each: the "?" tooltips and the Rules view both use them.
+/** "?" next to the card's title, 1v1 Battle */
+const BATTLE_RULES = [
+	`Pick a move, then answer the problem that appears. Right = your move goes through.`,
+	`Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random move, no boost. ` +
+	`After a miss the random move is locked in: no Cancel and re-pick.`,
+	`Harder problems get more time.`,
+];
+/** "?" next to Solo vs. Mr. Commuting */
+const BOT_RULES = [
+	`No one around? <b>Solo vs. ${QuizBot.BOT_NAME}</b>: he answers problems from your setting before each move, ` +
+	`with the same rules (his misses give you a boost). Easy gets about half right, Hard most of them. ` +
+	`<b>Pick format &amp; team</b> opens the usual challenge window: any format, with your own team.`,
+	`Every battle opens with a card to change the level, FAMAT division and test before your first move.`,
+	`After the battle you get a review: AoPS solution links for AMC, worked solutions for FAMAT.`,
+];
+/** "?" next to the card's title, Team Raid */
+const RAID_RULES = [
+	`Three players team up against a raid boss bot that attacks back.`,
+	`Each round is one FAMAT Team question. Each player answers their own part (A, B or C), ` +
+	`free response like <code>3/4</code>. Right = your move lands.`,
+	`If the question has a part D, everyone gets 15 seconds for <b>Team Meteor</b>: ` +
+	`1/2/3 right = 1.25x/1.5x/3x damage to the boss that turn.`,
+	`Any player can change the division or competition from the battle card; it applies from the next round.`,
+	`After the raid you get a review with worked solutions for every question you missed.`,
+];
+
 /**
- * Small "?" button: hovering shows the lines as a native tooltip (the client keeps title on chat HTML). Phones have no
- * hover, so a tap opens the Rules view, which says the same.
+ * Small "?" button: hovering shows the rules as a native tooltip (the client keeps title on chat HTML). Phones have no
+ * hover, so a tap opens the Rules view, which has the same lines.
  */
-function helpIcon(lines: string[]) {
-	return `<button class="button" name="send" value="/amchome view rules" aria-label="Help" ` +
-		`title="${lines.map(esc).join('&#10;')}" ` +
+function helpIcon(rules: string[]) {
+	// the lines are HTML already: drop the tags, keep the entities
+	const title = rules.map(rule => `&bull; ${rule.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}`).join('&#10;');
+	return `<button class="button" name="send" value="/amchome view rules" aria-label="Rules" title="${title}" ` +
 		`style="font-size:8pt;font-weight:bold;line-height:1;padding:2px 5px;border-radius:9px;cursor:help">?</button>`;
 }
 
@@ -134,11 +163,7 @@ function battleSettings(userid: string) {
 	const botLevels = QuizBot.DIFFICULTIES.map(d => button(
 		`/amchome bot ${d}`, QuizBot.difficultyName(d), { active: difficulty === d, small: true }
 	));
-	const botHelp = helpIcon([
-		`${QuizBot.BOT_NAME} answers problems from your setting too: Easy gets about half right, Hard most of them.`,
-		`Pick format & team opens the usual challenge window: any format, with your own team.`,
-	]);
-	html += `<div style="margin-top:6px"><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}</b> ${botHelp} ${botLevels.join(' ')} ` +
+	html += `<div style="margin-top:6px"><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}</b> ${helpIcon(BOT_RULES)} ${botLevels.join(' ')} ` +
 		`${button('/quizbot', 'Random Battle')} ${challengeButton('Pick format &amp; team')}` +
 		`</div>`;
 	return html;
@@ -201,26 +226,9 @@ function raidSettings(userid: ID) {
 }
 
 function rulesView(mode: Mode) {
-	if (mode === 'raid') {
-		return `<p style="margin:4px 0"><b>Team Raid rules</b></p>` +
-			`&bull; Three players team up against a raid boss bot that attacks back.<br />` +
-			`&bull; Each round is one FAMAT Team question. Each player answers their own part (A, B or C), ` +
-			`free response like <code>3/4</code>. Right = your move lands.<br />` +
-			`&bull; If the question has a part D, everyone gets 15 seconds for <b>Team Meteor</b>: ` +
-			`1/2/3 right = 1.25x/1.5x/3x damage to the boss that turn.<br />` +
-			`&bull; Any player can change the division or competition from the battle card; it applies from the next round.<br />` +
-			`&bull; After the raid you get a review with worked solutions for every question you missed.`;
-	}
-	return `<p style="margin:4px 0"><b>How it works</b></p>` +
-		`&bull; Pick a move, then answer the problem that appears. Right = your move goes through.<br />` +
-		`&bull; Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random move, no boost. ` +
-		`After a miss the random move is locked in: no Cancel and re-pick.<br />` +
-		`&bull; Harder problems get more time.<br />` +
-		`&bull; No one around? <b>Solo vs. ${QuizBot.BOT_NAME}</b>: he answers problems from your setting before each move, ` +
-		`with the same rules (his misses give you a boost). Easy gets about half right, Hard most of them. ` +
-		`<b>Pick format &amp; team</b> opens the usual challenge window: any format, with your own team.<br />` +
-		`&bull; Every battle opens with a card to change the level, FAMAT division and test before your first move.<br />` +
-		`&bull; After the battle you get a review: AoPS solution links for AMC, worked solutions for FAMAT.`;
+	const [title, rules] = mode === 'raid' ?
+		['Team Raid rules', RAID_RULES] : ['How it works', [...BATTLE_RULES, ...BOT_RULES]];
+	return `<p style="margin:4px 0"><b>${title}</b></p>` + rules.map(rule => `&bull; ${rule}`).join('<br />');
 }
 
 function commandRow(buttons: string, text: string) {
@@ -271,11 +279,12 @@ export function renderHome(userid: string, note = '') {
 	const toggle = button('/amchome mode battle', '⚔️ 1v1 Battle', { active: state.mode === 'battle' }) + ' ' +
 		button('/amchome mode raid', '🛡️ Team Raid', { active: state.mode === 'raid' });
 	// one small title line: the room intro above already has the big header and the tagline
-	const header = `<div><b>📐 Your AMC Showdown setup</b></div>`;
+	const help = state.view === 'main' ? ` ${helpIcon(state.mode === 'raid' ? RAID_RULES : BATTLE_RULES)}` : '';
+	const header = `<div><b>📐 Your AMC Showdown setup</b>${help}</div>`;
 	let body: string;
 	if (state.view === 'main') {
 		body = `<div style="margin:6px 0">${toggle} <span style="float:right">` +
-			`${button('/amchome view rules', 'Rules', { small: true })} ${button('/amchome view commands', 'Commands', { small: true })} ` +
+			`${button('/amchome view commands', 'Commands', { small: true })} ` +
 			`${button('/feedback', '💬 Feedback', { small: true })}` +
 			`</span></div>` + (state.mode === 'raid' ? raidSettings(userid as ID) : battleSettings(userid));
 	} else {
