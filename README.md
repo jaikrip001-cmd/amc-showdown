@@ -8,7 +8,25 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 1.4.25** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 1.4.26** (Team Raid is still in beta; see [Updates](#updates))
+
+## Contents
+- [Play it](#play-it)
+- [How a turn works](#how-a-turn-works)
+- [Features](#features)
+- [Mr. Commuting](#mr-commuting)
+- [Dunce Cap](#dunce-cap)
+- [Team Raid](#team-raid)
+- [Timer](#timer)
+- [Feedback](#feedback)
+- [Quick start](#quick-start)
+- [About the problem data](#about-the-problem-data)
+- [How the PDF cropper works](#how-the-pdf-cropper-works)
+- [Updates](#updates)
+- [Future Updates](#future-updates)
+  - [2.0.0: The big Elo update](#200-the-big-elo-update)
+- [Known gaps](#known-gaps)
+- [What the mod changes](#what-the-mod-changes)
 
 ## Play it
 
@@ -272,6 +290,9 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 1.4.26: Easier to read README
+- A table of contents near the top, and updates older than 1.4.0 are folded away under **Older updates**.
+
 ### 1.4.25: README catch-up
 - The update list covers everything since 1.4.12, and the 2.0.0 plans explain Skills and ratings.
 - New: [what the numbers mean](#what-the-numbers-mean) in x.y.z.
@@ -444,6 +465,9 @@ Newest first.
   longer read as C = 0.
 - Get the new `famat-data-*.zip` (all 7), `famat-team-data.zip`, and the two `*-solutions-1.4.0.zip` add-ons. The
   earlier solution zips still apply.
+
+<details>
+<summary>Older updates (1.1.1 – 1.3.14)</summary>
 
 ### 1.3.14: Fullscreen for Team questions
 - Raid questions and Team Meteor now have a **Fullscreen** button, like the AMC and FAMAT Individual problem cards. It
@@ -657,6 +681,8 @@ Newest first.
   solution links.
 - About 3,100 problems from AMC 8, 10 and 12, cropped from the source PDFs.
 
+</details>
+
 ## Future Updates
 
 ### 2.0.0: The big Elo update
@@ -688,8 +714,8 @@ Updates that may come, organized from most to least likely
    in 1.2.1--beta).
 4. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
    FAMAT team.
-5. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or providing an override
-   on the random while the first move but giving a larger stat boost to opponent on incorrect, TBD I guess.
+5. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or locking
+   in the first move after a random roll but giving a larger stat boost to opponent on incorrect, TBD I guess.
 6. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
    currently not a priority.
 7. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
