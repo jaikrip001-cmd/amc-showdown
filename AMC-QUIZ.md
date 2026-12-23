@@ -137,6 +137,16 @@ Starting one:
   After a raid, **Raid again** starts the next one with the same party once everyone clicks it.
 - With friends: challenge one of them in either raid format, then invite the third with `/raid invite name` or the
   **Add Player** box in the battle (the boss fills p4).
+- **Teammate bots**: `/raid solo` (or **Raid with Jim Bot & Crackers** on the `/amchome` card) starts a raid with both bots.
+  The host adds one with **Add** on the lobby card or `/raid addbot Jim Bot|Crackers`, and takes it out with
+  `/raid removebot`. `/raid with name, Jim Bot` works too, and so does `/raid addbot` in a raid battle waiting for players.
+  - Teams: a random one of the bot's own (`server/raid-bot-teams.ts`) every raid, in both formats.
+  - Right answers: the chance is the Glicko-2 expected score of the people's mean math rating (1500 for a new player)
+    against the question's rating, 100 points easier for a lettered part, always between 5% and 95%
+    (`server/raid-bots.ts`). Bots' answers aren't saved in the answers log and don't change anyone's rating.
+  - They think for 15% to 85% of the clock, longer on questions that are hard for them. Once every person is done they
+    finish within 1.5 seconds, and keep the speed bonus of the time they had planned.
+  - Moves: `sim/raid-teammate-ai.ts`. If the last person forfeits, the raid ends.
 - Lobby: `/raid new [division]` in a chat room. Others click **Join**, or you invite them with the
   lobby's **Invite** box or `/raid invite name`, which PMs them a Join button. The battle starts at 3.
 - **Random or chosen teams**: the Teams buttons on the `/amchome` card and the host's lobby card, or `/raid teams
@@ -387,6 +397,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
   `server/room-battle.ts`
 - `server/team-raid.ts` (new), `server/chat-plugins/team-raid.ts` (new), the two Team Raid formats in
   `config/formats.ts`, `>raidmult` in `sim/battle-stream.ts`, and raid hooks in `server/room-battle.ts`
+- `server/raid-bots.ts`, `server/raid-bot-teams.ts`, `sim/raid-teammate-ai.ts` (new): the teammate bots, and `>raidteammate` in `sim/battle-stream.ts`
 - `tools/amc-importer/`: scripts that crop the PDFs into problem images and parse the answer keys
 - `tools/famat-importer/`: the same for FAMAT Individual tests (text PDFs, and scans through Tesseract OCR)
 - `tools/backup.py` (new): nightly backup to Google Drive. See [Backups](#backups)

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
+import * as RaidBots from './raid-bots';
 import { showAnswer } from './typed-answers';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
 
@@ -22,6 +23,7 @@ import type { RoomBattle, RoomBattlePlayer } from './room-battle';
  *    their own Team question (graded on its final answer), and there is no Team Meteor that round.
  *  - MATHCOUNTS Team questions (the "MATHCOUNTS" division) have no parts, so they are always used whole. Their answers are
  *    typed as in Blitz (see typed-answers), and they get 120 seconds, with the speed limits stretched to match.
+ * Teammate bots (Jim Bot and Crackers, see raid-bots) can take p2 and p3. They answer their part by chance.
  * The moves are held by the server until the round ends, then sent to the simulator together.
  *
  * Problem data (built by tools/famat-importer, see AMC-QUIZ.md), in data/famat/:
@@ -699,6 +701,21 @@ interface PartQuestion {
 	onPage?: boolean;
 }
 
+/** A teammate bot's answer, decided when it gets its question. */
+interface BotPlan {
+	right: boolean;
+	/** how long it takes; this counts for its damage even if it's hurried along */
+	seconds: number;
+	timer: NodeJS.Timeout;
+	hurried?: boolean;
+}
+/** a held choice that means "let the teammate AI pick when the turn is sent" */
+const BOT_CHOICE = 'raidteammate';
+/** once every person in the party is done, the bots still thinking finish within this */
+const BOT_HURRY_MS = 1500;
+/** how long a bot takes for Team Meteor, ms: at least, and up to this much more */
+const BOT_METEOR_MS = [3000, 6000];
+
 interface Round {
 	num: number;
 	/** 'parts': the players split one question's parts A-C; 'whole': each player gets their own question */
@@ -720,6 +737,8 @@ interface Round {
 	endAt: number;
 	timeout: NodeJS.Timeout | null;
 	ticker: NodeJS.Timeout | null;
+	/** teammate bots' slot -> how their part will go, and when they'll be done */
+	bots: Map<string, BotPlan>;
 	meteor: {
 		answers: Map<string, string>,
 		/** slot -> when they answered (ms since epoch) */
@@ -768,6 +787,8 @@ export class RaidController {
 	logs = new Map<string, RaidLogEntry[]>();
 	round: Round | null = null;
 	roundCount = 0;
+	/** the boss, packed: some teammate bots' Pokemon take the form it's weakest to */
+	bossTeam = '';
 	/** players who have the "Invite from active" list open, while the raid waits for its third player */
 	inviteOpen = new Set<ID>();
 	constructor(battle: RoomBattle, division = '', test = '', year = 0, host = '' as ID) {
@@ -795,8 +816,11 @@ export class RaidController {
 		this.showFilterCard(true);
 		// nobody has started on the round in progress: deal it again from the new set
 		const round = this.round;
-		if (round && !round.done && !round.results.size && !round.held.size && ![...round.open.values()].some(o => o.choice)) {
+		// (a teammate bot that's still thinking hasn't really started)
+		if (round && !round.done && !round.results.size && !round.held.size &&
+			![...round.open].some(([slot, o]) => o.choice && !round.bots.has(slot))) {
 			if (round.timeout) clearTimeout(round.timeout);
+			this.stopBots(round);
 			this.stopTicker(round);
 			round.done = true;
 			for (const p of this.party()) {
@@ -879,6 +903,92 @@ export class RaidController {
 		void this.battle.stream.write(`>raidboss ${player.slot}`);
 	}
 
+	/** The people in the party (not teammate bots, and not a seat whose player left). */
+	humans() {
+		return this.party().filter(p => !p.raidBot && p.id);
+	}
+	/** Teammate bots aren't users, so they get no messages: this is what one of them says in the battle. */
+	greet(player: RoomBattlePlayer, teamName: string) {
+		const bot = RaidBots.RAID_BOTS[player.raidBot!];
+		this.battle.room.add(`|c| ${bot.name}|${bot.greet(teamName)}`);
+	}
+	/** A teammate bot got a request: a team or a switch-in right away; a move waits for its part of the round. */
+	botRequest(player: RoomBattlePlayer) {
+		if (player.request.isWait !== false || QuizGate.isMoveRequest(player.request.request)) return;
+		this.sendBotChoice(player);
+	}
+	/** The AI runs inside the battle (sim/raid-teammate-ai.ts), like the boss's. */
+	sendBotChoice(player: RoomBattlePlayer) {
+		player.request.isWait = true;
+		player.request.choice = BOT_CHOICE;
+		void this.battle.stream.write(`>${BOT_CHOICE} ${player.slot}`);
+	}
+	/** Start the teammate bots on their parts, as soon as they have one. */
+	startBots(round: Round) {
+		if (round.done || round.meteor) return;
+		for (const p of this.participants()) {
+			const assigned = round.assign.get(p.slot);
+			if (!p.raidBot || !assigned || round.bots.has(p.slot) || round.held.has(p.slot)) continue;
+			const { q, label } = assigned;
+			const total = secondsFor(q);
+			const chance = this.botChance(q, label);
+			const seconds = RaidBots.thinkSeconds(total, chance);
+			const now = Date.now();
+			round.open.set(p.slot, {
+				q, label, choice: BOT_CHOICE, rqid: p.request.rqid, userid: '',
+				timeout: null, ticker: null, startAt: now, endAt: now + total * 1000, total,
+			});
+			round.bots.set(p.slot, {
+				right: Math.random() < chance, seconds, timer: setTimeout(() => this.resolveBot(p, round), seconds * 1000),
+			});
+			// thinking doesn't use up a turn timer
+			this.battle.timer.allow(p, total);
+		}
+	}
+	/** From the mean math rating of the people in the raid, and the question's difficulty. */
+	botChance(q: TeamQuestion, label: Label) {
+		const part = label === 'A' || label === 'B' || label === 'C';
+		return RaidBots.correctChance(RaidBots.meanRating(this.humans().map(p => p.id)), q.difficulty, part);
+	}
+	resolveBot(player: RoomBattlePlayer, round: Round) {
+		const plan = round.bots.get(player.slot);
+		const pq = round.open.get(player.slot);
+		if (!plan || !pq || this.round !== round || round.done || this.battle.ended) return;
+		clearTimeout(plan.timer);
+		round.open.delete(player.slot);
+		round.results.set(player.slot, plan.right ? 'correct' : 'wrong');
+		round.speed.set(player.slot, plan.right ? speedMult(plan.seconds, pq.total) : 0);
+		let choice = BOT_CHOICE;
+		if (!plan.right) {
+			choice = QuizGate.randomMoveChoice(player.request.request) || choice;
+			void this.battle.stream.write(`>quizresult ${player.slot} wrong none`);
+		}
+		this.hold(player, choice);
+	}
+	/** Nobody waits for a bot: when every person is done with their part, the bots wrap up. */
+	hurryBots(round: Round) {
+		if (this.participants().some(p => !p.raidBot)) return;
+		if ([...round.open.keys()].some(slot => !round.bots.has(slot))) return;
+		for (const p of this.party()) {
+			const plan = round.bots.get(p.slot);
+			if (!plan || plan.hurried || !round.open.has(p.slot)) continue;
+			plan.hurried = true;
+			const left = round.open.get(p.slot)!.startAt + plan.seconds * 1000 - Date.now();
+			if (left <= BOT_HURRY_MS) continue;
+			clearTimeout(plan.timer);
+			plan.timer = setTimeout(() => this.resolveBot(p, round), BOT_HURRY_MS);
+		}
+	}
+	stopBots(round: Round) {
+		for (const plan of round.bots.values()) clearTimeout(plan.timer);
+	}
+	/** Everyone left but the bots: the raid is over, instead of the bots playing on by themselves. */
+	checkAbandoned() {
+		if (this.battle.ended || !this.party().some(p => p.raidBot) || this.humans().length) return;
+		const boss = this.boss();
+		if (boss) void this.battle.stream.write(`>forcewin ${boss.slot}`);
+	}
+
 	/** Players who must lock in a move this round: party members holding an open move request. */
 	participants() {
 		return this.party().filter(p => p.request.isWait === false && QuizGate.isMoveRequest(p.request.request));
@@ -909,7 +1019,7 @@ export class RaidController {
 		const round: Round = this.round = {
 			num, kind, q, assign, open: new Map(), held: new Map(), results: new Map(), speed: new Map(),
 			startAt: now, endAt: now + secondsFor(q) * 1000, timeout: null, ticker: null, meteor: null, done: false,
-			skipped: new Set(),
+			skipped: new Set(), bots: new Map(),
 		};
 		// each player's part shows, with their own clock, once they pick their move
 		round.timeout = setTimeout(() => this.deadline(round), PICK_SECONDS * 1000);
@@ -928,6 +1038,7 @@ export class RaidController {
 				if (left % 3 === 0) this.refreshFullPage();
 			}
 		}, 1000);
+		this.startBots(round);
 		this.showStatus(round);
 		return round;
 	}
@@ -936,7 +1047,9 @@ export class RaidController {
 	maybeStartRound() {
 		if (this.battle.ended) return;
 		if (this.round && !this.round.done) return this.addLatePlayers(this.round);
-		if (this.participants().length) this.startRound();
+		if (!this.participants().length || this.startRound()) return;
+		// no question data: moves go straight through
+		for (const p of this.participants()) if (p.raidBot) this.sendBotChoice(p);
 	}
 
 	/**
@@ -957,6 +1070,7 @@ export class RaidController {
 			round.assign.set(p.slot, { q: round.q, label });
 			added = true;
 		}
+		this.startBots(round);
 		if (added) this.showStatus(round, true);
 	}
 
@@ -1116,6 +1230,7 @@ export class RaidController {
 		userid: string, q: TeamQuestion, label: Label, picked: string, result: QuizAnswers.AnswerResult,
 		ms: number, meteor = false
 	) {
+		if (!userid) return; // a teammate bot
 		const bytes = meteor ? 0 : fs.statSync(imagePath(q), { throwIfNoEntry: false })?.size || 0;
 		QuizAnswers.saveAnswer({
 			userid, qid: q.id, part: label, picked: picked.slice(0, 60), result, ms,
@@ -1172,6 +1287,7 @@ export class RaidController {
 	checkRound() {
 		const round = this.round;
 		if (!round || round.done || round.meteor) return;
+		if (round.bots.size) this.hurryBots(round);
 		if (round.open.size || this.participants().length) return;
 		const hasD = round.kind === 'parts' && meteorLabel(round.q) !== null;
 		if (hasD && !(Config as any).raidnometeor) {
@@ -1206,12 +1322,25 @@ export class RaidController {
 			p.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(seconds, seconds)}`);
 		}
 		this.refreshFullPage();
+		for (const p of this.party()) {
+			if (!p.raidBot) continue;
+			setTimeout(() => this.botMeteor(p, round), BOT_METEOR_MS[0] + BOT_METEOR_MS[1] * Math.random());
+		}
 		meteor.ticker = setInterval(() => {
 			if (round.meteor !== meteor || round.done || this.battle.ended) return this.stopTicker(meteor);
 			const left = Math.max(0, Math.ceil((meteor.endAt - Date.now()) / 1000));
 			for (const p of this.party()) p.sendRoom(`|uhtmlchange|${id}t|${QuizGate.renderTimer(left, seconds)}`);
 			if (left % 3 === 0) this.refreshFullPage();
 		}, 1000);
+	}
+
+	/** A teammate bot's Team Meteor answer: the right one, or '?' for a miss. */
+	botMeteor(player: RoomBattlePlayer, round: Round) {
+		if (this.round !== round || round.done || !round.meteor || this.battle.ended) return;
+		if (round.meteor.answers.has(player.slot)) return;
+		const label = meteorLabel(round.q) ?? 'D';
+		const right = Math.random() < this.botChance(round.q, label);
+		this.answerMeteor(player, right ? answerKey(round.q, label).split('|')[0] : '?');
 	}
 
 	answerMeteor(player: RoomBattlePlayer, typed: string) {
@@ -1226,7 +1355,11 @@ export class RaidController {
 		const id = `raidm${round.num}`;
 		player.sendRoom(`|uhtmlchange|${id}|<div class="infobox">&#9732;&#65039; Answer locked in: <b>${typed ? typed.replace(/</g, '&lt;') : '(skip)'}</b>. Waiting for your teammates...</div>`);
 		this.refreshFullPage();
-		if (this.party().every(p => meteor.answers.has(p.slot))) this.finishRound(round, meteor);
+		if (this.party().every(p => meteor.answers.has(p.slot))) return this.finishRound(round, meteor);
+		// only bots left to answer: they don't keep anyone waiting
+		if (!player.raidBot && this.humans().every(p => meteor.answers.has(p.slot))) {
+			for (const p of this.party()) if (p.raidBot) this.botMeteor(p, round);
+		}
 	}
 
 	finishRound(round: Round, meteor: Round['meteor']) {
@@ -1235,6 +1368,7 @@ export class RaidController {
 		if (round.timeout) clearTimeout(round.timeout);
 		round.timeout = null;
 		this.stopTicker(round);
+		this.stopBots(round);
 		this.showStatus(round, true);
 		let mult = 1;
 		let right = 0;
@@ -1247,6 +1381,7 @@ export class RaidController {
 				const typed = meteor.answers.get(p.slot);
 				const ok = !!typed && isRight(round.q, label, typed);
 				if (ok) right++;
+				if (p.raidBot) continue;
 				this.log(p).push({ q: round.q, label, picked: typed || '', outcome: ok ? 'correct' : typed ? 'wrong' : 'blank' });
 				const result = ok ? 'right' : typed ? 'wrong' : typed === '' ? 'skip' : 'timeout';
 				const ms = (meteor.answeredAt.get(p.slot) || Date.now()) - meteor.startAt;
@@ -1271,7 +1406,8 @@ export class RaidController {
 		void this.battle.stream.write(`>raidmult ${mult} ${meteor ? right : '-'}${speed ? ` ${speed}` : ''}`);
 		for (const [slot, choice] of round.held) {
 			const player = this.battle[slot as 'p1'];
-			if (player?.request.isWait === true) void this.battle.stream.write(`>${slot} ${choice}`);
+			if (player?.request.isWait !== true) continue;
+			void this.battle.stream.write(choice === BOT_CHOICE ? `>${BOT_CHOICE} ${slot}` : `>${slot} ${choice}`);
 		}
 		this.battle.room.update();
 	}
@@ -1378,6 +1514,7 @@ export class RaidController {
 		if (round) {
 			if (round.timeout) clearTimeout(round.timeout);
 			this.stopTicker(round);
+			this.stopBots(round);
 			for (const [slot, pq] of round.open) {
 				const p = this.battle[slot as 'p1'];
 				this.saveAnswer(pq.userid, pq.q, pq.label, '', 'unanswered', Date.now() - pq.startAt);
@@ -1426,13 +1563,14 @@ export class RaidController {
 		const lobby: RaidLobby = {
 			host, roomid: this.battle.roomid, division: this.division, test: this.test, year: this.year,
 			members: [host, ...want.filter(id => id !== host)],
+			bots: this.party().map(p => p.raidBot).filter(id => id !== null),
 		};
 		if (this.ownTeams()) {
 			// an own-teams raid stays one: everyone keeps the team they brought
 			lobby.teams = 'chosen';
 			lobby.picked = new Map(party.filter(p => p.raidTeam).map(p => [p.id as ID, { team: p.raidTeam }]));
 		}
-		if (want.length < 3) {
+		if (partySize(lobby) < 3) {
 			// someone left: open a lobby with whoever's here, so the host can invite a third
 			const home = Rooms.get('lobby');
 			if (!home) return `Someone left the raid, and there's no lobby room to find a third player in.`;
@@ -1472,6 +1610,8 @@ export interface RaidLobby {
 	/** year (0 = any) */
 	year?: number;
 	members: ID[];
+	/** teammate bots taking a seat */
+	bots?: RaidBots.RaidBotId[];
 	/** invited, not joined yet (shown on the card) */
 	invited?: ID[];
 	/** members who have the "Invite from active" list open: their copy of the card shows it */
@@ -1492,6 +1632,11 @@ export interface PickedTeam {
 export const lobbies = new Map<ID, RaidLobby>();
 /** Set by the /amchome card, which shows whether you're in a lobby: called for each player whose lobby changed. */
 export const lobbyEvents: { onChange: ((userid: ID) => void) | null } = { onChange: null };
+
+/** Seats taken: people and teammate bots. */
+export function partySize(lobby: RaidLobby) {
+	return lobby.members.length + (lobby.bots?.length || 0);
+}
 
 export function findLobby(userid: ID) {
 	for (const lobby of lobbies.values()) if (lobby.members.includes(userid)) return lobby;
@@ -1545,7 +1690,7 @@ export function setLobbyTeams(lobby: RaidLobby, mode: TeamMode) {
 }
 /** Three players in, and with chosen teams, everyone has picked. */
 export function lobbyReady(lobby: RaidLobby) {
-	return lobby.members.length >= 3 &&
+	return partySize(lobby) >= 3 &&
 		(lobby.teams !== 'chosen' || lobby.members.every(id => lobby.picked?.has(id)));
 }
 /** Start the raid if the lobby is ready, and redraw its card either way. Returns what went wrong, if anything. */
@@ -1663,11 +1808,22 @@ export function renderTeamToggle(current: TeamMode | undefined, cmd: string) {
 	}).join(' ');
 }
 
+/** Add and Remove buttons for the teammate bots. `prefix` sends them to a battle room, where bots can only be added. */
+export function renderBotButtons(joined: readonly RaidBots.RaidBotId[], prefix = '', addOnly = false) {
+	return RaidBots.BOT_IDS.filter(id => !addOnly || !joined.includes(id)).map(id => {
+		const { name, icon } = RaidBots.RAID_BOTS[id];
+		const here = joined.includes(id);
+		return `<button class="button" name="send" value="${esc(`${prefix}/raid ${here ? 'removebot' : 'addbot'} ${name}`)}">` +
+			`${icon} ${here ? 'Remove' : 'Add'} ${name}</button>`;
+	}).join(' ');
+}
+
 export function renderLobby(lobby: RaidLobby, closed = '', viewer: ID = '') {
 	const names = lobby.members.map(id => Users.get(id)?.name || id).map(n => n.replace(/</g, '&lt;'));
 	const chosen = lobby.teams === 'chosen';
 	const players = !chosen ? `<b>${names.join(', ')}</b>` : names.map((name, i) => `<b>${name}</b> <small>` +
 		`${lobby.picked?.has(lobby.members[i]) ? '(&#10003; team ready)' : '(picking a team)'}</small>`).join(', ');
+	const bots = (lobby.bots || []).map(id => `, <b>${RaidBots.RAID_BOTS[id].name}</b> <small>(bot)</small>`).join('');
 	const viewerIn = lobby.members.includes(viewer);
 	const div = esc(filterName(lobby.division, lobby.test, lobby.year));
 	if (closed) {
@@ -1681,12 +1837,18 @@ export function renderLobby(lobby: RaidLobby, closed = '', viewer: ID = '') {
 	} else if (chosen) {
 		teamsRow += ` <small>(bring your own: ${OWN_TEAM_RULES})</small>`;
 	}
+	let botsRow = '';
+	if (viewerIn && viewer === lobby.host) {
+		botsRow = `<div style="margin:4px 0">Teammate bots: ${renderBotButtons(lobby.bots || [])} ` +
+			`<small>(as good at math as your party's average rating)</small></div>`;
+	}
 	return `<div class="infobox"><b>&#9876;&#65039; Team Raid</b> <small>${esc(setName(lobby.division, lobby.test, lobby.year))} questions</small><br />` +
-		`3 players vs. a raid boss. Players (${lobby.members.length}/3): ${players}` +
+		`3 players vs. a raid boss. Players (${partySize(lobby)}/3): ${players}${bots}` +
 		`${lobby.invited?.length ? ` <small>(invited: ${lobby.invited.map(id => esc(Users.get(id)?.name || id)).join(', ')})</small>` : ``}<br />` +
 		`${renderFilterMenus(lobby.division, lobby.test, lobby.year)}<small>(only ${names[0] || lobby.host} can change these; ` +
 		`click a menu, then an option)</small><br />` +
 		`<div style="margin:4px 0">Teams: ${teamsRow}</div>` +
+		botsRow +
 		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button> ` +
 		`<button class="button" name="send" value="/raid leave">Leave</button>` +
 		(!viewerIn ? '' : renderActiveMenu({
@@ -1786,10 +1948,11 @@ export function renderAgain(roomid: string, ready: number, total: number, waitin
 /** The PM a lobby invite sends: who's in, and a Join button. */
 export function renderInvite(lobby: RaidLobby, from: string) {
 	const names = lobby.members.map(id => esc(Users.get(id)?.name || id));
+	const bots = (lobby.bots || []).map(id => `${RaidBots.RAID_BOTS[id].name} (bot)`);
 	return `<div class="infobox"><b>&#9876;&#65039; ${esc(from)} invited you to a Team Raid</b> ` +
 		`<small>${esc(setName(lobby.division, lobby.test, lobby.year))} questions, ` +
 		`${lobby.teams === 'chosen' ? `your own team (${OWN_TEAM_RULES})` : `random teams`}</small><br />` +
-		`Players (${lobby.members.length}/3): ${names.join(', ')}<br />` +
+		`Players (${partySize(lobby)}/3): ${[...names, ...bots].join(', ')}<br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}"><b>Join</b></button> ` +
 		`<button class="button" name="send" value="/raid decline ${lobby.host}">Can't now</button></div>`;
 }
@@ -1885,12 +2048,14 @@ export function startRaid(lobby: RaidLobby) {
 	for (const id of lobby.members) closeTeamPicker(lobby, id);
 	const open = lobbies.get(lobby.host) === lobby;
 	lobbies.delete(lobby.host);
+	const boss = makeBoss();
 	const room = Rooms.createBattle({
 		format: chosen ? FORMAT_ID : RANDOM_FORMAT_ID,
 		players: users.map(user => ({
 			user: user!, ...(chosen ? lobby.picked!.get(user!.id)! : { team: makePartyTeam() }),
 		})),
-		raidBoss: { name: BOSS_NAME, team: makeBoss() },
+		raidBots: (lobby.bots || []).map(id => RaidBots.makeBotEntry(id, boss)),
+		raidBoss: { name: BOSS_NAME, team: boss },
 		raidDivision: lobby.division,
 		raidTest: lobby.test,
 		raidYear: lobby.year || 0,

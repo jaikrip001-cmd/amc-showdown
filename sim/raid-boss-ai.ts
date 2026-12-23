@@ -63,9 +63,16 @@ function immune(battle: Battle, move: { type: string, flags: { [k: string]: any 
 	return false;
 }
 
-/** Rough damage from boss to target (no randomness, no crits). */
-function estimateDamage(battle: Battle, boss: Pokemon, target: Pokemon, moveid: string, willTera: string | false) {
-	const move = battle.dex.moves.get(moveid);
+/**
+ * Rough damage from boss to target (no randomness, no crits). `override`: what a move with a changing type or power is
+ * right now (the raid's teammate bots work these out, see sim/raid-teammate-ai.ts).
+ */
+export function estimateDamage(
+	battle: Battle, boss: Pokemon, target: Pokemon, moveid: string, willTera: string | false,
+	override?: { basePower?: number, type?: string, category?: 'Physical' | 'Special' }
+) {
+	let move = battle.dex.moves.get(moveid);
+	if (override) move = { ...move, ...override } as typeof move;
 	if (move.category === 'Status') return 0;
 	if (immune(battle, move, target)) return 0;
 	if (move.ohko) return 0; // the raid bans these on the party side anyway; don't gamble with them

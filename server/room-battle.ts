@@ -25,6 +25,7 @@ import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
 import * as QuizRatings from './quiz-ratings';
 import * as QuizSkills from './quiz-skills';
+import * as RaidBots from './raid-bots';
 import * as TeamRaid from './team-raid';
 import * as QuizBot from './quiz-bot';
 
@@ -136,9 +137,11 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	isRaidBoss = false;
 	/** 1v1 quiz bot: this slot is the bot (Mr. Commuting), played by the server */
 	isQuizBot = false;
-	/** played by the server (raid boss or quiz bot), not a user */
+	/** Team Raid: this seat in the party is a teammate bot (Jim Bot or Crackers), played by the server */
+	raidBot: RaidBots.RaidBotId | null = null;
+	/** played by the server (raid boss, teammate bot or quiz bot), not a user */
 	get isServerBot() {
-		return this.isRaidBoss || this.isQuizBot;
+		return this.isRaidBoss || this.isQuizBot || !!this.raidBot;
 	}
 	constructor(user: User | string | null, game: RoomBattle, num: PlayerIndex) {
 		super(user, game, num);
@@ -539,6 +542,8 @@ export interface RoomBattleOptions {
 	isBestOfSubBattle?: boolean;
 	/** Team Raid: the bot that fills the last slot */
 	raidBoss?: { name: string, team: string };
+	/** Team Raid: teammate bots, for the seats after the players */
+	raidBots?: RaidBots.RaidBotEntry[];
 	/** Team Raid: FAMAT division for the questions ('' = any) */
 	raidDivision?: string;
 	/** Team Raid: the FAMAT competition ('' = any); defaults to the first player's /raid test */
@@ -662,6 +667,15 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				this.raid = new TeamRaid.RaidController(this, options.raidDivision ?? (host ? TeamRaid.getDivision(host.id) : ''),
 					options.raidTest ?? (host ? TeamRaid.getTest(host.id) : ''),
 					options.raidYear ?? (host ? TeamRaid.getYear(host.id) : 0), host?.id || '' as ID);
+				this.raid.bossTeam = bossOpts.team;
+				continue;
+			}
+			const teammate = p ? null : options.raidBots?.[i - options.players.length];
+			if (teammate && TeamRaid.isRaidFormat(this.format)) {
+				const { name, avatar } = RaidBots.RAID_BOTS[teammate.id];
+				const bot = this.addPlayer(name, { team: teammate.team, avatar } as RoomBattlePlayerOptions);
+				if (!bot) throw new Error(`failed to create ${name} in ${room.roomid}`);
+				this.setRaidBot(bot, teammate.id);
 				continue;
 			}
 			if (options.quizBot && i === this.playerCap - 1 && !p) {
@@ -691,11 +705,51 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				const name = options.inputLog.slice(nameIndex1 + 8, nameIndex2);
 				player.name = name;
 				player.hasTeam = true;
+				// a raid restored after a restart: its teammate bots play on
+				const teammate = this.raid && !player.isRaidBoss && RaidBots.BOT_IDS.find(id => RaidBots.RAID_BOTS[id].name === name);
+				if (teammate) this.setRaidBot(player, teammate);
 			}
 		}
 		this.timer = new RoomBattleTimer(this);
 		if (Config.forcetimer || this.format.includes('blitz')) this.timer.start();
 		this.start();
+		for (const [i, { teamName }] of (options.raidBots || []).entries()) {
+			this.raid?.greet(this.players[options.players.length + i], teamName);
+		}
+	}
+
+	setRaidBot(player: RoomBattlePlayer, id: RaidBots.RaidBotId) {
+		player.raidBot = id;
+		player.active = true;
+		player.knownActive = true;
+		player.hasTeam = true;
+	}
+	/** Team Raid waiting for players: a teammate bot takes an open seat. Returns what's wrong, if anything. */
+	addRaidBot(id: RaidBots.RaidBotId): string | null {
+		const { name, avatar } = RaidBots.RAID_BOTS[id];
+		if (!this.raid || this.started) return `This raid has already started.`;
+		if (this.players.some(player => player.raidBot === id)) return `${name} is already in this raid.`;
+		const seat = this.players.find(player => !player.id && !player.invite && !player.isServerBot);
+		if (!seat) return `Every slot in this raid is already filled or invited.`;
+		const entry = RaidBots.makeBotEntry(id, this.raid.bossTeam);
+		this.setRaidBot(seat, id);
+		seat.name = name;
+		void this.stream.write(`>player ${seat.slot} ${JSON.stringify({ name, avatar, team: entry.team })}`);
+		this.room.add(`|player|${seat.slot}|${name}|${avatar}|`);
+		this.raid.greet(seat, entry.teamName);
+		if (this.players.every(player => player.id || player.isServerBot)) this.startFilled();
+		else this.sendInviteForm(true);
+		this.room.update();
+		return null;
+	}
+	/** All seats of a battle that was waiting for players are taken: start it. */
+	startFilled() {
+		// onCreateBattleRoom crashes if some users are unavailable at start of battle
+		// what do we do??? no clue but I guess just exclude them from the array for now
+		const users = this.players.map(player => player.getUser()).filter(Boolean);
+		Rooms.global.onCreateBattleRoom(users, this.room, { rated: this.rated });
+		this.started = true;
+		this.room.add(`|uhtmlchange|invites|`);
 	}
 
 	checkActive() {
@@ -1134,12 +1188,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		this.setPlayerUser(this[slot], user, playerOpts);
 		if (validSlots.length - 1 <= 0) {
 			// all players have joined, start the battle
-			// onCreateBattleRoom crashes if some users are unavailable at start of battle
-			// what do we do??? no clue but I guess just exclude them from the array for now
-			const users = this.players.map(player => player.getUser()).filter(Boolean);
-			Rooms.global.onCreateBattleRoom(users, this.room, { rated: this.rated });
-			this.started = true;
-			this.room.add(`|uhtmlchange|invites|`);
+			this.startFilled();
 		} else if (!this.started && this.invitesFull()) {
 			this.sendInviteForm(true);
 		}
@@ -1253,6 +1302,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				if (player && !player.quizSetup) this.showQuizSetup(player);
 				if (!request.update) this.timer.nextRequest(player);
 				if (player?.isRaidBoss) this.raid?.bossRequest(player);
+				if (player?.raidBot) this.raid?.botRequest(player);
 				if (player?.isQuizBot) this.quizBot?.onRequest(player);
 				break;
 			}
@@ -1502,6 +1552,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			this.setPlayerUser(player, null);
 		}
 		void this.stream.write(`>forcelose ${player.slot}`);
+		this.raid?.checkAbandoned();
 		return true;
 	}
 
@@ -1675,7 +1726,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			Rooms.global.onCreateBattleRoom(users as User[], this.room, { rated: this.rated });
 			this.started = true;
 		} else if (delayStart === 'multi' && this.raid) {
-			this.room.add(`|uhtml|invites|<div class="broadcast broadcast-blue"><strong>This Team Raid needs a third player</strong><br />Invite someone with the box below or <code>/raid invite [name]</code>. The boss is already here.</div>`);
+			this.room.add(`|uhtml|invites|<div class="broadcast broadcast-blue"><strong>This Team Raid needs a third player</strong><br />Invite someone with the box below or <code>/raid invite [name]</code>, or add a bot with <code>/raid addbot Jim Bot</code> or <code>Crackers</code>. The boss is already here.</div>`);
 		} else if (delayStart === 'multi') {
 			this.room.add(`|uhtml|invites|<div class="broadcast broadcast-blue"><strong>This is a 4-player challenge battle</strong><br />The players will need to add more players before the battle can start.</div>`);
 		}
@@ -1717,6 +1768,9 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				toggleCmd: `${cmd} active`, refreshCmd: `${cmd} active , refresh`,
 				inviteCmd: id => `${cmd} invite ${id}`,
 			}));
+			const bots = this.players.map(player => player.raidBot).filter(id => id !== null);
+			playerForms.push(`<div style="margin:4px 0">Or a teammate bot: ` +
+				`${TeamRaid.renderBotButtons(bots, `/msgroom ${this.roomid},`, true)}</div>`);
 		}
 		connection.sendTo(
 			this.room,

@@ -1,8 +1,10 @@
 /**
  * Team Raid lobby commands: /raid new [division], /raid join [host], /raid leave, /raid cancel, /raid divisions.
  * Three players gather in a chat room; when the third joins, the raid battle (3 players vs. a boss bot) starts.
+ * Teammate bots (/raid addbot, /raid solo) can take the seats of missing players.
  * See server/team-raid.ts for how the battle itself works.
  */
+import * as RaidBots from '../raid-bots';
 import * as TeamRaid from '../team-raid';
 
 /** The division/competition/year in effect where the user is: their raid battle, their lobby, or their own setting. */
@@ -72,18 +74,39 @@ function openLobby(user: User, room: Room) {
 	if (lobby.teams === 'chosen') TeamRaid.openTeamPicker(lobby, user.id);
 	return lobby;
 }
+/** The host adds a teammate bot to their lobby, which starts the raid if that fills it. Returns what's wrong, if anything. */
+function addBotToLobby(lobby: TeamRaid.RaidLobby, id: RaidBots.RaidBotId): string | null {
+	const { name } = RaidBots.RAID_BOTS[id];
+	if (lobby.bots?.includes(id)) return `${name} is already in your raid.`;
+	if (TeamRaid.partySize(lobby) >= 3) return `Your raid is full.`;
+	(lobby.bots ||= []).push(id);
+	const error = TeamRaid.startIfReady(lobby);
+	if (!error) return null;
+	lobby.bots = lobby.bots.filter(bot => bot !== id);
+	TeamRaid.updateLobbyCard(lobby);
+	return `Couldn't start the raid: ${error}`;
+}
 /** PM each name a Join button for the lobby. Returns what to tell the inviter, one line per name. */
 function inviteToLobby(lobby: TeamRaid.RaidLobby, user: User, names: string[]) {
 	const out: string[] = [];
 	for (const name of names) {
 		const targetUser = Users.get(name);
-		if (!targetUser?.connected) {
+		const bot = targetUser?.connected ? null : RaidBots.parseBot(name);
+		if (bot) {
+			if (user.id !== lobby.host) {
+				out.push(`Only the raid host can add ${RaidBots.RAID_BOTS[bot].name}.`);
+				continue;
+			}
+			out.push(addBotToLobby(lobby, bot) || `${RaidBots.RAID_BOTS[bot].name} joined your raid.`);
+			// the last seat: the raid has started
+			if (TeamRaid.lobbies.get(lobby.host) !== lobby) return out;
+		} else if (!targetUser?.connected) {
 			out.push(`${name} is not online.`);
 		} else if (targetUser.id === user.id) {
 			out.push(`You're already in your raid.`);
 		} else if (lobby.members.includes(targetUser.id)) {
 			out.push(`${targetUser.name} is already in your raid.`);
-		} else if (lobby.members.length >= 3) {
+		} else if (TeamRaid.partySize(lobby) >= 3) {
 			out.push(`Your raid is full.`);
 		} else if (targetUser.settings.blockChallenges && !user.can('bypassblocks', targetUser)) {
 			Chat.maybeNotifyBlocked('challenge', targetUser, user);
@@ -114,7 +137,7 @@ export const commands: Chat.ChatCommands = {
 			if (room.battle) throw new Chat.ErrorMessage(`Start a raid from a chat room (like the lobby), not a battle.`);
 			this.checkChat();
 			// "/raid new alice, bob": open it and invite them in one go
-			if (target.includes(',') || (target.trim() && Users.get(target.trim()) && !TeamRaid.parseDivisionSafe(target))) {
+			if (target.includes(',') || RaidBots.parseBot(target) || (target.trim() && Users.get(target.trim()) && !TeamRaid.parseDivisionSafe(target))) {
 				return this.parse(`/raid with ${target}`);
 			}
 			if (TeamRaid.findLobby(user.id)) throw new Chat.ErrorMessage(`You're already in a raid lobby. Use /raid leave first.`);
@@ -165,23 +188,23 @@ export const commands: Chat.ChatCommands = {
 			if (TeamRaid.findLobby(user.id)) {
 				throw new Chat.ErrorMessage(`You're already in another raid lobby. Use /raid leave first.`);
 			}
-			if (lobby.members.length >= 3) throw new Chat.ErrorMessage(`This raid is full.`);
+			if (TeamRaid.partySize(lobby) >= 3) throw new Chat.ErrorMessage(`This raid is full.`);
 			lobby.members.push(user.id);
 			lobby.invited = lobby.invited?.filter(id => id !== user.id);
 			// clicked Join in a PM: bring them to the lobby so they see the card
 			const lobbyHome = Rooms.get(lobby.roomid);
-			if (lobbyHome && !user.inRooms.has(lobbyHome.roomid) && lobby.members.length < 3) {
+			if (lobbyHome && !user.inRooms.has(lobbyHome.roomid) && TeamRaid.partySize(lobby) < 3) {
 				void user.tryJoinRoom(lobbyHome.roomid, this.connection);
 			}
 			const hostUser = Users.get(lobby.host);
-			if (hostUser && lobby.members.length < 3) {
-				hostUser.popup(`${user.name} joined your Team Raid (${lobby.members.length}/3).`);
+			if (hostUser && TeamRaid.partySize(lobby) < 3) {
+				hostUser.popup(`${user.name} joined your Team Raid (${TeamRaid.partySize(lobby)}/3).`);
 			}
 			if (lobby.teams === 'chosen') {
 				TeamRaid.updateLobbyCard(lobby);
 				return TeamRaid.openTeamPicker(lobby, user.id);
 			}
-			if (lobby.members.length < 3) return TeamRaid.updateLobbyCard(lobby);
+			if (TeamRaid.partySize(lobby) < 3) return TeamRaid.updateLobbyCard(lobby);
 			const error = TeamRaid.startRaid(lobby);
 			if (error) {
 				lobby.members.pop();
@@ -249,6 +272,11 @@ export const commands: Chat.ChatCommands = {
 			if (battle?.raid) {
 				if (battle.started) throw new Chat.ErrorMessage(`This raid has already started.`);
 				for (const name of names) {
+					const bot = Users.get(name)?.connected ? null : RaidBots.parseBot(name);
+					if (bot) {
+						this.parse(`/raid addbot ${bot}`);
+						continue;
+					}
 					const open = battle.players.find(player => !player.isRaidBoss && !player.id && !player.invite);
 					if (!open) throw new Chat.ErrorMessage(`Every slot in this raid is already filled or invited.`);
 					this.parse(`/invitebattle ${name}, p${open.num}`);
@@ -263,6 +291,42 @@ export const commands: Chat.ChatCommands = {
 				lobby = openLobby(user, home);
 			}
 			for (const line of inviteToLobby(lobby, user, names)) this.sendReply(line);
+		},
+		/** A teammate bot takes a seat: in the lobby you host (a new one if you have none), or in a raid waiting for players. */
+		bot: 'addbot',
+		addbot(target, room, user) {
+			const id = RaidBots.parseBot(target);
+			if (!id) throw new Chat.ErrorMessage(`Usage: /raid addbot Jim Bot, or /raid addbot Crackers`);
+			const battle = room?.battle;
+			if (battle?.raid && !battle.ended) {
+				if (!battle.playerTable[user.id]) throw new Chat.ErrorMessage(`Only players in this raid can add a bot.`);
+				const error = battle.addRaidBot(id);
+				if (error) throw new Chat.ErrorMessage(error);
+				return;
+			}
+			let lobby = TeamRaid.findLobby(user.id);
+			if (lobby && lobby.host !== user.id) throw new Chat.ErrorMessage(`Only the raid host can add a bot.`);
+			if (!lobby) {
+				const home = lobbyRoom(room);
+				if (!home) throw new Chat.ErrorMessage(`Use this in a chat room.`);
+				lobby = openLobby(user, home);
+			}
+			const error = addBotToLobby(lobby, id);
+			if (error) throw new Chat.ErrorMessage(error);
+		},
+		removebot(target, room, user) {
+			const id = RaidBots.parseBot(target);
+			if (!id) throw new Chat.ErrorMessage(`Usage: /raid removebot Jim Bot, or /raid removebot Crackers`);
+			const lobby = TeamRaid.lobbies.get(user.id);
+			if (!lobby) throw new Chat.ErrorMessage(`You're not hosting a raid lobby.`);
+			if (!lobby.bots?.includes(id)) throw new Chat.ErrorMessage(`${RaidBots.RAID_BOTS[id].name} isn't in your raid.`);
+			lobby.bots = lobby.bots.filter(bot => bot !== id);
+			TeamRaid.updateLobbyCard(lobby);
+		},
+		/** Raid with both bots, right away. */
+		solo(target, room, user) {
+			this.checkChat();
+			this.parse(`/raid with ${RaidBots.BOT_IDS.map(id => RaidBots.RAID_BOTS[id].name).join(', ')}`);
 		},
 		/** The "Invite from active" dropdown on the lobby card and in a raid battle waiting for players: open or close it. */
 		active(target, room, user, connection) {
@@ -478,6 +542,9 @@ export const commands: Chat.ChatCommands = {
 		`The battle starts the moment both join. (/raid new [name], [name] does the same.)`,
 		`/raid invite [name], [name] - Invite people to your raid (opens a lobby if you aren't in one). In a Team Raid ` +
 		`battle that's waiting for players, it fills the open slots instead.`,
+		`/raid solo - Raid with the teammate bots Jim Bot and Crackers, right away. /raid addbot [Jim Bot|Crackers] adds one to ` +
+		`the raid you host (or one waiting for players), and /raid removebot takes it out. Each raid they bring one of ` +
+		`their own teams at random, and get questions right as often as someone with your party's average math rating would.`,
 		`/raid active - Open or close the "Invite from active" list on your raid's card: who's online, and whether ` +
 		`they're free, in a battle, in a raid, in a raid lobby, busy or away.`,
 		`/raid again - After a raid, click Raid again: when the whole party has, a new raid starts with the same players.`,

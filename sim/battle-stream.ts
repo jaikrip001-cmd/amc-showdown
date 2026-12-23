@@ -14,6 +14,7 @@ import { Teams } from './teams';
 import { toID as idOf } from './dex-data';
 import { Battle, extractChannelMessages } from './battle';
 import { raidBossChoice } from './raid-boss-ai';
+import { raidTeammateChoice } from './raid-teammate-ai';
 import type { ChoiceRequest } from './side';
 import type { Pokemon } from './pokemon';
 import type { Species } from './dex-species';
@@ -214,6 +215,19 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 				raid.choose(sideid, 'default');
 			}
 			// commitChoices logs the choice like any player's, so replays don't need the AI
+			break;
+		}
+		case 'raidteammate': {
+			// Team Raid: a teammate bot (server/raid-bots.ts) picks its move, switch-in or team from the live battle
+			const raid = this.battle!;
+			const sideid = message.trim() as SideID;
+			const side = raid.sides.find(s => s.id === sideid);
+			if (!side?.activeRequest || side.isChoiceDone()) break;
+			const choice = raidTeammateChoice(raid, side) || 'default';
+			if (!raid.choose(sideid, choice)) {
+				side.clearChoice();
+				raid.choose(sideid, 'default');
+			}
 			break;
 		}
 		case 'quizbot': {

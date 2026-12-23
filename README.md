@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.3.4** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.4.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -184,6 +184,11 @@ up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Tea
   "DC/AB"), or part D when the key only has the parts. 1 right gives the party 1.25x
   damage that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed bonus. No part D, no Team Meteor.
 - **Answers are free response**: `11`, `-3/4`, `2sqrt3`, `2√3`, `3pi` and equivalent forms like `0.75` all work.
+- **Teammate bots**: **Jim Bot** (robot Pokémon that shred the boss's stats) and **Crackers** (food and garden Pokémon) take
+  seats for missing players, one or both. Each raid they bring a random one of their own teams (11 for Jim Bot, 14 for
+  Crackers), in both formats. They answer their own part of each question, and how often they're right follows the
+  average math rating of the people in the raid (a new player counts as 1500) and how hard the question is. They never
+  keep you waiting: once every person is done, so are they within 1.5 seconds.
 - **Recap**: when the raid ends you get every question, the answers, and the worked solution under each one you missed.
 
 Starting one:
@@ -192,6 +197,7 @@ Starting one:
 |------------------------|------------------------------------------------------------------------------------------------|
 | Find a battle          | Pick a raid format and click **Battle!** It starts once 3 players are searching it.             |
 | With friends           | `/raid with name, name`: both get a PM with a **Join** button, and the raid starts when they've both clicked |
+| With teammate bots     | **Raid with Jim Bot & Crackers** on the `/amchome` card, or `/raid solo`. For one bot, click **Add** on your lobby card or `/raid addbot Jim Bot` |
 | Again                  | After a raid, everyone clicks **Raid again** for a new one with the same party                  |
 | Lobby                  | `/raid new [division]` in a chat room; others click **Join**, or you `/raid invite name` them   |
 | Random or chosen teams | The **Teams** buttons on the `/amchome` card or your lobby card (or `/raid teams chosen`). Chosen: each player picks one of their own teams in the window that opens, and the raid starts once all 3 have |
@@ -327,6 +333,17 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.4.0: Teammate bots Jim Bot and Crackers
+- **Team Raid without 3 people**: teammate bots can take the empty seats. **Jim Bot** brings robot Pokémon that shred the
+  boss's stats, and **Crackers** brings food and garden Pokémon. You pick which ones join.
+- **Raid with Jim Bot & Crackers** on the Team Raid tab of the `/amchome` card (or `/raid solo`) starts right away. With one
+  friend, the host adds a single bot with the buttons on the lobby card, or `/raid addbot` and `/raid removebot`.
+- Each raid, a bot brings a random one of its own teams (11 for Jim Bot, 14 for Crackers), in both raid formats.
+- How often they're right follows the average math rating of the people in the raid, and how hard the question is. A new
+  player counts as 1500. When everyone is average, the bots get about 60% of the parts right.
+- They pick moves that help the party: lowering the boss's defenses, Decorate and Helping Hand on the strongest teammate,
+  healing, and switching in their sweeper.
 
 ### 2.3.4: Version link closes its box
 - Clicking the version at the bottom of the `/amchome` card opens the details as before, and clicking it again now closes them.
@@ -844,6 +861,9 @@ A few other things you might notice:
 | `server/quiz-answers.ts` | New: saved answers, and the too-fast and guessing checks |
 | `tools/backup.py` | New: nightly backup to Google Drive |
 | `sim/raid-boss-ai.ts` | New: how the raid boss picks its moves |
+| `server/raid-bots.ts` | New: the teammate bots Jim Bot and Crackers, how often they're right and how long they think |
+| `server/raid-bot-teams.ts` | New: the teams they pick from |
+| `sim/raid-teammate-ai.ts` | New: how the teammate bots pick their moves |
 | `config/formats.ts` | The two Team Raid formats and their rules, MATHCOUNTS Blitz and the two Skills formats |
 
 Showdown's original README is kept as [README-showdown.md](README-showdown.md).

@@ -11,6 +11,7 @@
  * back any time with /amchome (the room intro has a button for it).
  */
 import * as QuizGate from '../quiz-gate';
+import { RAID_BOTS } from '../raid-bots';
 import * as TeamRaid from '../team-raid';
 import * as QuizBot from '../quiz-bot';
 import * as QuizSkills from '../quiz-skills';
@@ -158,6 +159,9 @@ const RAID_RULES = [
 	`1/2/3 right = 1.25x/1.5x/3x damage to the boss that turn.`,
 	`Or pick <b>MATHCOUNTS Team</b> as the question set: everyone answers the same whole question, with ` +
 	`${TeamRaid.MATHCOUNTS_SECONDS} seconds. Within 40 = 2x damage, within 80 = 1x, after that 0.5x.`,
+	`Short of players? The teammate bots <b>Jim Bot</b> (${RAID_BOTS.jimbot.about}) and <b>Crackers</b> ` +
+	`(${RAID_BOTS.crackers.about}) fill in: add them on your raid's card, or take both at once. Each brings one of its own ` +
+	`teams at random, and gets questions right as often as someone with your party's average math rating.`,
 	`Any player can change the division or competition from the battle card; it applies from the next round.`,
 	`After the raid you get a review with worked solutions for every question you missed.`,
 ];
@@ -318,8 +322,8 @@ function raidSettings(userid: ID) {
 	}
 	html += section(set + warning(note));
 	// with a raid open, this row leads back to it, or closes it so you can start over
-	const start = !lobby ? button('/raid new', 'Start Raid') :
-		`your raid is open (${lobby.members.length}/3 players) ${button('/raid card', 'Show raid card')} ` +
+	const start = !lobby ? `${button('/raid new', 'Start Raid')} ${button('/raid solo', 'Raid with Jim Bot & Crackers')}` :
+		`your raid is open (${TeamRaid.partySize(lobby)}/3 players) ${button('/raid card', 'Show raid card')} ` +
 		`${button('/raid cancel', 'Close raid')}`;
 	if (!guest) html += section(`<b>Start:</b> ${start}`);
 	return html;
@@ -347,6 +351,8 @@ function commandsView(mode: Mode) {
 			commandRow(`<code>/raid teams random</code>, <code>/raid teams chosen</code>`, 'same as the Teams buttons.'),
 			commandRow(inputForm('/raid invite', 'username', 'Username', 'Invite'),
 				'sends them a PM with a Join button (also works in a raid battle waiting for players).'),
+			commandRow(button('/raid solo', 'Raid with the bots', small),
+				'starts a raid with Jim Bot and Crackers. <code>/raid addbot Crackers</code> adds just one to your lobby.'),
 			commandRow(inputForm('/raid join', 'host', 'Host', 'Join'), 'joins someone\'s lobby.'),
 			commandRow(`${button('/raid leave', 'Leave lobby', small)} ${button('/raid cancel', 'Close my lobby', small)}`, ''),
 			commandRow(`${button('/raid divisions', 'List divisions', small)} ${button('/raid tests', 'List competitions', small)}`,
