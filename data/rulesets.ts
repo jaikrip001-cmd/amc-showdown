@@ -3261,4 +3261,27 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 			if (!speciesMods.length) throw new Error('This format has no rules that modify base stats.');
 		},
 	},
+	skillsmod: {
+		effectType: 'Rule',
+		name: 'Skills Mod',
+		desc: "AMC Skills: how hard each math question is for the player decides how much damage their move does",
+		// skillsDamage is set by the >quizskill command (sim/battle-stream.ts) and only counts on the turn it was set for
+		onBegin() {
+			(this as any).skillsDamage = {};
+		},
+		onBeforeTurn() {
+			// said once the turn starts, so nobody can wait for it before picking their own move
+			for (const side of this.sides) {
+				const skill = (this as any).skillsDamage?.[side.id];
+				if (!skill?.tier || skill.turn !== this.turn || skill.said || skill.result !== 'right') continue;
+				skill.said = true;
+				const question = `${skill.tier === 'Easy' ? 'an' : 'a'} ${skill.tier.toLowerCase()} question`;
+				this.add('-message', `${side.name} got ${question} right: ${skill.damage}x damage this turn!`);
+			}
+		},
+		onModifyDamage(damage, source, target) {
+			const skill = source && target && source.side !== target.side && (this as any).skillsDamage?.[source.side.id];
+			if (skill && skill.turn === this.turn && skill.damage !== 1) return this.chainModify(skill.damage);
+		},
+	},
 };

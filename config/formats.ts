@@ -334,6 +334,19 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 		],
 	},
 	{
+		name: "[Gen 9] AMC Skills",
+		desc: `The question matters more than the move: the harder it is for your math rating, the more damage a right answer does and the less a miss costs. OU rules, your own team.`,
+		mod: 'gen9',
+		ruleset: ['[Gen 9] OU', 'Skills Mod'],
+	},
+	{
+		name: "[Gen 9] AMC Random Skills",
+		desc: `Skills with random teams: the harder a question is for your math rating, the more damage a right answer does and the less a miss costs.`,
+		mod: 'gen9',
+		team: 'random',
+		ruleset: ['[Gen 9] Random Battle', 'Skills Mod'],
+	},
+	{
 		name: "[Gen 9] Random Battle (Blitz)",
 		mod: 'gen9',
 		team: 'random',

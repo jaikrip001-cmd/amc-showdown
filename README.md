@@ -8,12 +8,13 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.2.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.3.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
 - [How a turn works](#how-a-turn-works)
 - [Features](#features)
+- [Skills](#skills)
 - [Mr. Commuting](#mr-commuting)
 - [Dunce Cap](#dunce-cap)
 - [Team Raid](#team-raid)
@@ -69,6 +70,8 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **MATHCOUNTS Target**: `/quizlevel target` uses MATHCOUNTS Target problems (2000 to 2025) in any battle. You type the answer.
 - **MATHCOUNTS Blitz**: a fast 1v1 format with random teams, using MATHCOUNTS Sprint and Countdown problems. You type the
   answer, with 45 seconds for each one. Play a friend or Mr. Commuting.
+- **Skills**: a 1v1 format where the question matters more than the move. The harder it is for your math rating, the more
+  damage a right answer does and the less a miss costs (see [Skills](#skills)).
 - **Team Raid (beta)**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
   questions together (or MATHCOUNTS Team questions), with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
@@ -83,6 +86,29 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   `/feedback` (or **💬 Feedback** on the `/amchome` card) sends a bug report or an idea. Admins read it all on
   `/feedbacklist` (see [Feedback](#feedback)).
 - **Fails safe**: if the problem data is missing, the server logs an error and lets moves through.
+
+## Skills
+
+A 1v1 format where the question matters more than the move. Every question is Easy, Medium, Hard or Very hard **for you**: how
+likely you are to get it right, from your math rating and the question's own rating. The card shows which one it is, and
+what it's worth, before you answer.
+
+| For you (chance you're right) | Right | Wrong: your random move | Wrong: your opponent's Pokémon |
+|---|---|---|---|
+| Easy (75% or more)     | 1.25x damage | 0.5x damage  | heals 25% of its HP and gets +2 in a random stat |
+| Medium (50% to 75%)    | 1.5x damage  | 0.5x damage  | heals 12.5% |
+| Hard (25% to 50%)      | 2x damage    | 0.75x damage | nothing |
+| Very hard (under 25%)  | 2.5x damage  | 1x damage    | nothing |
+
+- Skip or timeout: the same random move, and nothing for your opponent.
+- Switching takes an easy question, as in every 1v1 battle. Miss or skip it and you stay in with a random move at 0.5x damage.
+- Questions come from your usual setting (AMC, FAMAT or MATHCOUNTS Target), and your answers count toward your math rating.
+- Moves that always do the same damage, like Seismic Toss, aren't multiplied, and status moves work as usual.
+- **Start:** the **Skills** tab of the `/amchome` card, or Find a battle: **[Gen 9] AMC Random Skills** (random teams) or
+  **[Gen 9] AMC Skills** (your own team, OU rules). Mr. Commuting plays both. Any other format works in a challenge with
+  the rule added: `/challenge name, gen9doublesou@@@Skills Mod`.
+
+All the numbers are at the top of `server/quiz-skills.ts`; change them there and rebuild.
 
 ## Mr. Commuting
 
@@ -301,6 +327,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.3.0: Skills
+- New formats **[Gen 9] AMC Random Skills** and **[Gen 9] AMC Skills**, and a **Skills** tab on the `/amchome` card: the harder a
+  question is for your math rating, the more damage a right answer does (1.25x to 2.5x) and the less a miss costs.
+- Missing an easier one gives you a weaker random move and heals your opponent. See [Skills](#skills) for the numbers.
+- Every other format plays as before.
 
 ### 2.2.0: MATHCOUNTS Target and Team
 - **Target** is a question set for normal battles, next to AMC and FAMAT: `/quizlevel target`, or **MATHCOUNTS Target** on any
@@ -733,7 +765,7 @@ The next big one. Ratings have started (2.0.0); the rest isn't in the game yet, 
 - **Blitz MathCounts**: a new, faster mode with MATHCOUNTS problems. *Added in 2.1.0.*
 - **Skills**: the questions matter more than the move you pick. How much depends on how hard the question is for your math
   rating: a harder one gives a bigger boost when you're right and a smaller penalty when you're wrong, and an easier one
-  does the reverse. The exact numbers aren't final.
+  does the reverse. *Added in 2.3.0, see [Skills](#skills).*
 - **Player stats**: see how you've been doing.
 - **Missed questions**: look back at the questions you got wrong, even after the battle is over.
 - **Study mode**: practice only the questions you got wrong, by game mode.
@@ -780,8 +812,10 @@ A few other things you might notice:
 | `server/room-battle.ts` | The gate in `choose()`, `/answer`, per-player history, timeout, countdown ticker, review, turn-timer hook |
 | `server/chat-plugins/amc-quiz.ts` | New: the Fullscreen problem tab (`/join view-amcquiz`) |
 | `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (mode toggle, click-to-pick menus, `?` rules tooltips and a Commands view) |
-| `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe) |
+| `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe). `>quizskill`: the same for Skills |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
+| `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |
+| `data/rulesets.ts` | `Skills Mod`: the damage multipliers in battle |
 | `server/glicko2.ts` | New: Glicko-2, one game at a time |
 | `server/quiz-ratings.ts` | New: math, battle and question ratings, worked out from the saved answers and ranked results; rating-matched picking |
 | `tools/famat-importer/` | New: crops FAMAT Individual and Team tests (text PDFs, and scans through Tesseract OCR), their worked solutions, and reads their keys |
@@ -790,6 +824,6 @@ A few other things you might notice:
 | `server/quiz-answers.ts` | New: saved answers, and the too-fast and guessing checks |
 | `tools/backup.py` | New: nightly backup to Google Drive |
 | `sim/raid-boss-ai.ts` | New: how the raid boss picks its moves |
-| `config/formats.ts` | The two Team Raid formats and their rules |
+| `config/formats.ts` | The two Team Raid formats and their rules, MATHCOUNTS Blitz and the two Skills formats |
 
 Showdown's original README is kept as [README-showdown.md](README-showdown.md).

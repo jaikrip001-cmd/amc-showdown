@@ -24,6 +24,7 @@ import type { LadderRating } from './ladders';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
 import * as QuizRatings from './quiz-ratings';
+import * as QuizSkills from './quiz-skills';
 import * as TeamRaid from './team-raid';
 import * as QuizBot from './quiz-bot';
 
@@ -554,6 +555,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	raid: TeamRaid.RaidController | null = null;
 	/** MATHCOUNTS Blitz: its own problems, typed answers, a flat time for each */
 	blitz = false;
+	/** Skills: how hard each question is for the player decides how much damage their move does */
+	skills = false;
 	/** 1v1 quiz bot controller (only in bot battles) */
 	quizBot: QuizBot.QuizBotController | null = null;
 	override readonly room!: GameRoom;
@@ -613,6 +616,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		this.ladder = typeof format.rated === 'string' ? toID(format.rated) : options.format;
 		this.playerCap = format.playerCount;
 		this.blitz = QuizGate.isBlitzFormat(this.format);
+		this.skills = QuizSkills.isSkillsFormat(this.format);
 
 		this.stream = PM.createStream();
 
@@ -757,6 +761,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return true;
 		}
 		let question, html, seconds;
+		let skill: QuizSkills.SkillTier | undefined;
 		try {
 			if (player.mathStart === null && player.id) player.mathStart = QuizRatings.ratings().player(player.id).math.rating;
 			const pick = this.blitz ? QuizGate.pickBlitzQuestion : QuizGate.pickQuestion;
@@ -764,9 +769,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			// A positive quizseconds is a flat limit for every problem; otherwise the time scales with level and problem number.
 			const flat = Number((Config as any).quizseconds);
 			seconds = this.blitz ? QuizGate.BLITZ_SECONDS : flat > 0 ? flat : QuizGate.secondsFor(question, Number((Config as any).quiztimescale) || 1);
-			html = question.typed ? this.renderTyped(player, question, seconds, forSwitch) :
+			if (this.skills && !forSwitch) skill = QuizSkills.tierFor(QuizSkills.chanceFor(player.id, question));
+			const rules = this.skills ? QuizSkills.questionRules(skill, forSwitch) : '';
+			html = question.typed ? this.renderTyped(player, question, seconds, forSwitch, '', rules) :
 				QuizGate.renderQuestion(question, seconds, QuizGate.getLevel(player.id), QuizGate.getFamat(player.id),
-					this.roomid, forSwitch);
+					this.roomid, forSwitch, rules);
 		} catch (err: any) {
 			console.error(`[quizgate] could not load a question: ${err.message}`);
 			if (this.blitz) {
@@ -778,7 +785,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return false;
 		}
 		const quiz: QuizGate.PendingQuiz = {
-			choice, rqid, question, forSwitch,
+			choice, rqid, question, forSwitch, skill,
 			timeout: setTimeout(() => this.resolveQuiz(player, '', true), seconds * 1000),
 		};
 		quiz.startAt = Date.now();
@@ -809,9 +816,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		return true;
 	}
 	/** The card for a typed question; outside Blitz it has the menu for changing level. */
-	renderTyped(player: RoomBattlePlayer, q: QuizGate.QuizQuestion, seconds: number, forSwitch = false, note = '') {
+	renderTyped(
+		player: RoomBattlePlayer, q: QuizGate.QuizQuestion, seconds: number, forSwitch = false, note = '', rules = ''
+	) {
 		return QuizGate.renderTypedQuestion(q, seconds, this.roomid, forSwitch, note,
-			this.blitz ? undefined : QuizGate.getLevel(player.id));
+			this.blitz ? undefined : QuizGate.getLevel(player.id), rules);
 	}
 	/** Battle start: show this player the card for picking their level, FAMAT division and test. */
 	showQuizSetup(player: RoomBattlePlayer) {
@@ -821,6 +830,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			player.sendRoom(`|uhtml|quizsetup|${QuizGate.renderBlitzIntro()}`);
 			return;
 		}
+		if (this.skills) player.sendRoom(`|uhtml|skillsintro|${QuizSkills.renderIntro()}`);
 		player.quizSetup = 'open';
 		player.sendRoom(`|uhtml|quizsetup|${QuizGate.renderSetup(QuizGate.getLevel(player.id),
 			QuizGate.getFamat(player.id), this.roomid)}`);
@@ -917,7 +927,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		// not finished or not readable: say why and put the box back, without saying if it's right. The clock keeps running.
 		quiz.note = text ? `${text}: ${note}` : note;
 		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|` +
-			this.renderTyped(player, q, quiz.total!, quiz.forSwitch, quiz.note));
+			this.renderTyped(player, q, quiz.total!, quiz.forSwitch, quiz.note,
+				this.skills ? QuizSkills.questionRules(quiz.skill, quiz.forSwitch) : ''));
 		this.refreshFullPage(player);
 	}
 	/** letter: 'A'-'E' (or what they typed, for typed questions) for an answer, '' for blank/timeout */
@@ -937,21 +948,31 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		player.quizLog.push({ q: quiz.question, picked: letter, outcome });
 		const result = outcome === 'correct' ? 'right' : outcome === 'wrong' ? 'wrong' : timedOut ? 'timeout' : 'skip';
 		this.saveQuizAnswer(player, quiz, letter, result);
-		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, letter, outcome, quiz.forSwitch)}`);
+		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, letter, outcome, quiz.forSwitch, quiz.skill)}`);
 		if (outcome !== 'correct') {
 			finalChoice = QuizGate.randomMoveChoice(request.request) || quiz.choice;
-			if (letter) {
+			if (this.skills) {
+				this.sendSkill(player, letter ? 'wrong' : 'blank', quiz.skill);
+			} else if (letter) {
 				const stat = quiz.forSwitch ? 'none' : QuizGate.pickBoostStat(); // a missed switch gives no boost
 				void this.stream.write(`>quizresult ${player.slot} wrong ${stat}`);
 			} else {
 				void this.stream.write(`>quizresult ${player.slot} blank`);
 			}
+		} else if (this.skills) {
+			this.sendSkill(player, 'right', quiz.skill);
 		}
 		request.isWait = true;
 		request.choice = finalChoice;
 		void this.stream.write(`>${player.slot} ${finalChoice}`);
 		// A skipped or missed question is final: no Cancel, so it can't be retried with a fresh question.
 		if (outcome !== 'correct') this.lockQuizChoice(player);
+	}
+	/** Skills: tell the battle what an answer does this turn. No tier = a question for switching, or no question at all. */
+	sendSkill(player: RoomBattlePlayer, result: QuizSkills.SkillEffect['result'], tier?: QuizSkills.SkillTier) {
+		const effect = tier ? QuizSkills.skillEffect(tier, result, QuizGate.pickBoostStat()) :
+			{ result, tier: '', damage: result === 'right' ? 1 : QuizSkills.SWITCH_MISS_DAMAGE };
+		void this.stream.write(`>quizskill ${player.slot} ${JSON.stringify(effect)}`);
 	}
 	/** Is this player's move locked in by a skipped, missed or timed-out question? */
 	quizLocked(player: RoomBattlePlayer) {
@@ -1035,7 +1056,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (!QuizGate.isMoveRequest(player.request.request)) return false;
 		const choice = QuizGate.randomMoveChoice(player.request.request);
 		if (!choice) return false;
-		void this.stream.write(`>quizresult ${player.slot} blank`);
+		if (this.skills) this.sendSkill(player, 'blank');
+		else void this.stream.write(`>quizresult ${player.slot} blank`);
 		player.request.isWait = true;
 		player.request.choice = choice;
 		void this.stream.write(`>${player.slot} ${choice}`);

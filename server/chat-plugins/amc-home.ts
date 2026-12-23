@@ -3,7 +3,7 @@
  *
  * - Every click redraws the same box in place (|uhtmlchange|), so picking AMC 8 or Alg I doesn't
  *   print a chat line. The active choice is highlighted and a status bar shows what's in effect.
- * - A mode toggle switches the box between 1v1 Battle, MATHCOUNTS Blitz and Team Raid settings.
+ * - A mode toggle switches the box between 1v1 Battle, Skills, MATHCOUNTS Blitz and Team Raid settings.
  * - The "?" icons show the rules on hover; a tap opens the same lines as a view of the box, with a Back button.
  *   Commands is a view too.
  *
@@ -13,10 +13,11 @@
 import * as QuizGate from '../quiz-gate';
 import * as TeamRaid from '../team-raid';
 import * as QuizBot from '../quiz-bot';
+import * as QuizSkills from '../quiz-skills';
 import * as AmcVersion from '../amc-version';
 
-type Mode = 'battle' | 'blitz' | 'raid';
-const MODE_NAMES: Record<Mode, string> = { battle: '1v1 Battle', blitz: 'Blitz', raid: 'Team Raid' };
+type Mode = 'battle' | 'skills' | 'blitz' | 'raid';
+const MODE_NAMES: Record<Mode, string> = { battle: '1v1 Battle', skills: 'Skills', blitz: 'Blitz', raid: 'Team Raid' };
 type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules';
 type View = 'main' | 'commands' | HelpView;
 /** roomid: the room the card was last shown in */
@@ -113,6 +114,14 @@ const BOT_RULES = [
 	`Every battle opens with a card to change the level, FAMAT division and test before your first move.`,
 	`After the battle you get a review: AoPS solution links for AMC, worked solutions for FAMAT and MATHCOUNTS.`,
 ];
+/** "?" on the blue bar, Skills */
+const SKILLS_RULES = [
+	`The question matters more than the move. Each one is Easy, Medium, Hard or Very hard <b>for you</b>, from your math rating.`,
+	...QuizSkills.SKILL_TIERS.map(tier =>
+		`<b>${tier.name}</b>: right = ${tier.right}x damage. Wrong = ${QuizSkills.missText(tier)}.`),
+	`Skip or timeout = the same random move, and nothing for your opponent.`,
+	`Switching takes an easy question. Miss it and you stay in with a random move at ${QuizSkills.SWITCH_MISS_DAMAGE}x damage.`,
+];
 /** "?" on the blue bar, Blitz */
 const BLITZ_RULES = [
 	`Random teams, 1v1. Pick a move, then <b>type</b> the answer to a MATHCOUNTS Sprint or Countdown problem.`,
@@ -170,7 +179,8 @@ function helpIcon(view: HelpView, rules: string[]) {
 		`style="font-size:8pt;font-weight:bold;line-height:1;padding:2px 5px;border-radius:9px;cursor:help">?</button>`;
 }
 
-function battleSettings(userid: string) {
+/** 1v1 Battle and Skills: the same problems, but Skills has its own formats and rules. */
+function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 	const level = QuizGate.getLevel(userid);
 	const famat = QuizGate.getFamat(userid);
 	let count = 0;
@@ -179,14 +189,16 @@ function battleSettings(userid: string) {
 	} catch {}
 	const problems = `${count} problem${count === 1 ? '' : 's'}`;
 	const status = level === 'famat' ?
-		['1v1 Battle', 'FAMAT', shortDivision(famat.division), shortTest(famat.test), problems] :
-		['1v1 Battle', levelLabel(level), problems];
+		[MODE_NAMES[mode], 'FAMAT', shortDivision(famat.division), shortTest(famat.test), problems] :
+		[MODE_NAMES[mode], levelLabel(level), problems];
 	const note = count ? '' :
 		`No problems match this yet. Try another ${level === 'famat' ? 'test or division' : 'level'}.`;
 	const levels = QuizGate.LEVELS.map(l => button(
 		`/amchome level ${l}`, l === 'mix' ? 'Mix' : levelLabel(l), { active: level === l }
 	));
-	let html = statusBar(status, note, helpIcon('rules', BATTLE_RULES)) +
+	const skills = mode === 'skills';
+	let html = statusBar(status, note, helpIcon('rules', skills ? SKILLS_RULES : BATTLE_RULES)) +
+		(skills ? `<div style="margin:3px 0">The harder a question is for you, the more damage a right answer does.</div>` : ``) +
 		`<div style="margin:3px 0"><b>Problems:</b> ${levels.join(' ')}</div>`;
 	if (level === 'famat') {
 		let divisions: string[] = QuizGate.FAMAT_DIVISIONS;
@@ -201,14 +213,18 @@ function battleSettings(userid: string) {
 			QuizGate.picker('Test', testOptions(tests, 'Any test', famat.test), t, v => `/amchome famat ${d}|${v}`) +
 			`</div>`;
 	}
-	html += `<div style="margin-top:6px"><b>Start:</b> pick any format in <b>Find a battle</b> and click <b>Battle!</b> ` +
+	html += skills ?
+		`<div style="margin-top:6px"><b>Start:</b> ${button(`/search ${QuizSkills.SKILLS_FORMAT_ID}`, 'Find an opponent')} ` +
+		`<small>or challenge a friend in <b>[Gen 9] AMC Random Skills</b> or <b>[Gen 9] AMC Skills</b> (your own team)</small></div>` :
+		`<div style="margin-top:6px"><b>Start:</b> pick any format in <b>Find a battle</b> and click <b>Battle!</b> ` +
 		`<small>(Random Battle is quickest)</small></div>`;
 	const difficulty = QuizBot.getDifficulty(userid);
 	const botLevels = QuizBot.DIFFICULTIES.map(d => button(
 		`/amchome bot ${d}`, QuizBot.difficultyName(d), { active: difficulty === d, small: true }
 	));
 	html += `<div style="margin-top:6px"><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}</b> ${helpIcon('botrules', BOT_RULES)} ${botLevels.join(' ')} ` +
-		`${button('/quizbot', 'Random Battle')} ${challengeButton('Pick format &amp; team')}` +
+		(skills ? `${button(`/quizbot ${difficulty}, ${QuizSkills.SKILLS_FORMAT_ID}`, 'Play Skills')} ${challengeButton('Pick team', 'gen9amcskills')}` :
+		`${button('/quizbot', 'Random Battle')} ${challengeButton('Pick format &amp; team')}`) +
 		`</div>`;
 	return html;
 }
@@ -347,12 +363,16 @@ function commandsView(mode: Mode) {
 		commandRow(`<code>/quizbot [easy|normal|hard]</code>`,
 			`starts a Random Battle against ${QuizBot.BOT_NAME} (<code>/quizbot hard, gen8randombattle</code> for another format).`),
 	];
-	return `<p style="margin:4px 0"><b>1v1 Battle commands</b></p>${rows.join('')}`;
+	if (mode === 'skills') {
+		rows.push(commandRow(`<code>/quizbot hard, ${QuizSkills.SKILLS_FORMAT_ID}</code>`, `plays Skills against ${QuizBot.BOT_NAME}.`));
+	}
+	return `<p style="margin:4px 0"><b>${MODE_NAMES[mode]} commands</b></p>${rows.join('')}`;
 }
 
 export function renderHome(userid: string, note = '') {
 	const state = getState(userid);
 	const toggle = button('/amchome mode battle', '⚔️ 1v1 Battle', { active: state.mode === 'battle' }) + ' ' +
+		button('/amchome mode skills', '🧠 Skills', { active: state.mode === 'skills' }) + ' ' +
 		button('/amchome mode blitz', '⚡ Blitz', { active: state.mode === 'blitz' }) + ' ' +
 		button('/amchome mode raid', '🛡️ Team Raid', { active: state.mode === 'raid' });
 	// one small title line: the room intro above already has the big header and the tagline
@@ -364,13 +384,14 @@ export function renderHome(userid: string, note = '') {
 			`${button('/feedback', '💬 Feedback', { small: true })}` +
 			`</span></div>`;
 		if (state.mode === 'raid') body += raidSettings(userid as ID);
-		else body += state.mode === 'blitz' ? blitzSettings(userid) : battleSettings(userid);
+		else body += state.mode === 'blitz' ? blitzSettings(userid) : battleSettings(userid, state.mode);
 	} else {
 		body = `<div style="margin:6px 0">${button('/amchome view main', '← Back', { small: true })} ` +
 			`<small>${MODE_NAMES[state.mode]}</small></div>` +
 			(state.view === 'commands' ? commandsView(state.mode) :
 			state.view !== 'rules' ? rulesView(HELP_PAGES[state.view].title, HELP_PAGES[state.view].rules) :
 			state.mode === 'raid' ? rulesView('Team Raid rules', RAID_RULES) :
+			state.mode === 'skills' ? rulesView('Skills rules', SKILLS_RULES) :
 			state.mode === 'blitz' ? rulesView('Blitz rules', BLITZ_RULES) : rulesView('How it works', BATTLE_RULES));
 	}
 	const noteLine = note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
@@ -435,7 +456,7 @@ export const commands: Chat.ChatCommands = {
 		try {
 			switch (toID(action)) {
 			case 'mode':
-				state.mode = toID(arg) === 'raid' ? 'raid' : toID(arg) === 'blitz' ? 'blitz' : 'battle';
+				state.mode = Object.hasOwn(MODE_NAMES, toID(arg)) ? toID(arg) as string as Mode : 'battle';
 				state.view = 'main';
 				break;
 			case 'view': {
@@ -633,7 +654,7 @@ export const commands: Chat.ChatCommands = {
 		`challenge window picks it). The bot brings a legal team of its own and uses your /quizbot difficulty.`,
 	],
 	amchomehelp: [
-		`/amchome - Show the AMC Showdown card: pick 1v1 Battle or Team Raid problems, and see the rules and commands.`,
+		`/amchome - Show the AMC Showdown card: pick 1v1 Battle, Skills, Blitz or Team Raid settings, and see the rules and commands.`,
 	],
 };
 

@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as TypedAnswers from './typed-answers';
+import type { SkillTier } from './quiz-skills';
 
 /**
  * Quiz Gate (AMC edition)
@@ -119,6 +120,8 @@ export interface PendingQuiz {
 	choice: string;
 	/** an easy question for switching out, rather than one for a move */
 	forSwitch?: boolean;
+	/** Skills formats: how hard the question is for the player (none for a question for switching) */
+	skill?: SkillTier;
 	/** typed answers: why the last one was sent back */
 	note?: string;
 	rqid: number;
@@ -806,15 +809,19 @@ export function renderSetupDone(level: Level, famat: FamatFilter): string {
 		`Change it from the problem card.</small></div>`;
 }
 
+function topRules(rulesHtml: string) {
+	return rulesHtml && `<div style="margin:4px 0">${rulesHtml}</div>`;
+}
 /** On a problem card: the menu for where the next problems come from. */
 function nextLevelMenu(level: Level, roomid: string) {
 	return dropdown('Next problems from', 'quizlevel', '/quizlevel',
 		LEVELS.map(l => [l, levelLabel(l)] as [string, string]), level, roomid);
 }
 
+/** `rulesHtml`: rules shown above the picture instead of the usual line below it (Skills: what the question is worth). */
 export function renderQuestion(
 	q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10', famat?: FamatFilter, roomid = '',
-	forSwitch = false
+	forSwitch = false, rulesHtml = ''
 ): string {
 	const answerButtons = LETTERS.map(l =>
 		`<button class="button" name="send" value="/answer ${l} ${q.id}" style="min-width:36px"><b>${l}</b></button>`).join(' ');
@@ -823,11 +830,11 @@ export function renderQuestion(
 	const levelMenu = nextLevelMenu(level, roomid);
 	const famatRows = level === 'famat' && famat ? renderFamatMenus(famat, roomid) : '';
 	const mode = level === 'famat' && famat ? `FAMAT: ${esc(famatFilterName(famat))}` : level === 'mix' ? 'mixed levels' : 'AMC ' + level;
-	const rules = forSwitch ?
+	const rules = rulesHtml ? '' : forSwitch ?
 		`Right: you switch. Wrong, skip or timeout: you stay in and use a random move. ` :
 		`Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. `;
 	return `<div class="infobox"><b>📐 ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}</b> <small>${esc(q.exam)} #${q.num} &middot; ` +
-		`${mode} &middot; ${seconds}s</small>` +
+		`${mode} &middot; ${seconds}s</small>${topRules(rulesHtml)}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		`<div style="margin:4px 0">${answerButtons} &nbsp; ${skip} &nbsp; ${full} ${reportButton(q.id)}</div>` +
 		`<div style="margin:4px 0">${levelMenu}</div>${famatRows}` +
@@ -855,18 +862,19 @@ function typedNote(note: string) {
 /**
  * The problem card for a typed question (Blitz and Target). `note`: why the answer they just typed was sent back.
  * `level`: the player's level, for the menu to change it; left out in Blitz, where levels don't apply.
+ * `rulesHtml`: see renderQuestion.
  */
 export function renderTypedQuestion(
-	q: QuizQuestion, seconds: number, roomid: string, forSwitch = false, note = '', level?: Level
+	q: QuizQuestion, seconds: number, roomid: string, forSwitch = false, note = '', level?: Level, rulesHtml = ''
 ): string {
 	const full = `<button class="button" name="joinRoom" value="view-amcquiz">&#128421; Fullscreen</button>`;
-	const rules = forSwitch ?
+	const rules = rulesHtml ? '' : forSwitch ?
 		`Right: you switch. Wrong, skip or timeout: you stay in and use a random move. ` :
 		`Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. `;
 	const levelMenu = level ? `<div style="margin:4px 0">${nextLevelMenu(level, roomid)}</div>` : '';
 	const calculator = isTarget(q) ? 'Calculators are allowed, as in the real Target round. ' : '';
 	return `<div class="infobox"><b>${isTarget(q) ? '&#127919;' : '&#9889;'} ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}</b> ` +
-		`<small>${esc(q.exam)} #${q.num} &middot; ${seconds}s</small>` +
+		`<small>${esc(q.exam)} #${q.num} &middot; ${seconds}s</small>${topRules(rulesHtml)}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		typedNote(note) + typedForm(q, roomid) +
 		`<div style="margin:4px 0">${full} ${reportButton(q.id)}</div>${levelMenu}` +
@@ -920,13 +928,15 @@ export function renderFullPageEmpty(roomid: string | null): string {
 		(roomid ? `<button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button>` : ``) + `</div>`;
 }
 
-export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome, forSwitch = false): string {
+export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome, forSwitch = false, skill?: SkillTier): string {
 	const ans = esc(answerText(q));
 	letter = esc(letter);
 	const head = `📐 <small>${esc(q.exam)} #${q.num}</small> &mdash; `;
 	const report = ` <span style="float:right">${reportButton(q.id)}</span>`;
-	const missed = forSwitch ? 'You stayed in and used a random move.' : 'A random move was used.';
-	if (outcome === 'correct') return `<div class="infobox">${report}${head}✅ <b>Correct!</b> (${letter}) ${forSwitch ? 'You switch.' : 'Your move goes through.'}</div>`;
+	const missed = forSwitch ? 'You stayed in and used a random move.' :
+		skill ? `A random move was used at ${skill.missDamage}x damage.` : 'A random move was used.';
+	const landed = forSwitch ? 'You switch.' : skill ? `Your move does ${skill.right}x damage.` : 'Your move goes through.';
+	if (outcome === 'correct') return `<div class="infobox">${report}${head}✅ <b>Correct!</b> (${letter}) ${landed}</div>`;
 	if (outcome === 'wrong') return `<div class="infobox">${report}${head}❌ <b>Not quite.</b> You said ${letter}; the answer was <b>${ans}</b>. ${missed}</div>`;
 	if (outcome === 'blank') return `<div class="infobox">${report}${head}⏭️ <b>No answer.</b> It was <b>${ans}</b>. ${missed}</div>`;
 	return `<div class="infobox">${report}${head}⌛ <b>Expired.</b> The answer was <b>${ans}</b>.</div>`;

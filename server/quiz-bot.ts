@@ -16,6 +16,7 @@
 import { Utils } from '../lib';
 import { Teams } from '../sim/teams';
 import * as QuizGate from './quiz-gate';
+import * as QuizSkills from './quiz-skills';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
 
 export const BOT_NAME = 'Mr. Commuting';
@@ -368,7 +369,10 @@ export class QuizBotController {
 				QuizGate.pickBlitzQuestion(this.opponentId, this.asked) :
 				QuizGate.pickQuestion(this.opponentId, this.asked);
 		} catch {}
-		const right = Math.random() < correctChance(this.difficulty, q);
+		const chance = correctChance(this.difficulty, q);
+		const right = Math.random() < chance;
+		// Skills: he has no math rating, so how hard a question is for him is his own chance of getting it
+		const tier = this.battle.skills ? QuizSkills.tierFor(chance) : undefined;
 		// the bot's request stays open while it thinks, so the player can still Cancel their own move
 		this.thinking = setTimeout(() => {
 			this.thinking = null;
@@ -377,11 +381,13 @@ export class QuizBotController {
 			if (right) {
 				this.right++;
 				void this.battle.stream.write(`>quizresult ${player.slot} right ${q ? questionLabel(q) : ''}`.trimEnd());
+				if (tier) this.battle.sendSkill(player, 'right', tier);
 				this.commit(player, request.rqid, null);
 				return;
 			}
 			const random = QuizGate.randomMoveChoice(request.request);
-			void this.battle.stream.write(`>quizresult ${player.slot} wrong ${QuizGate.pickBoostStat()}`);
+			if (tier) this.battle.sendSkill(player, 'wrong', tier);
+			else void this.battle.stream.write(`>quizresult ${player.slot} wrong ${QuizGate.pickBoostStat()}`);
 			this.commit(player, request.rqid, random);
 		}, thinkMs(this.difficulty, q));
 	}

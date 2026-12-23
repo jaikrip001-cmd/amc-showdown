@@ -93,6 +93,16 @@ picture of the worked solution, shown in the review for problems you missed), so
 more zip and a restart. `difficulty.json` is optional and takes the ids in those files; without it a problem gets an estimate from its level, round
 and number. The same files hold the Target and Team problems. `exports.mathcountsdata` sets another folder.
 
+## Skills
+**[Gen 9] AMC Random Skills** and **[Gen 9] AMC Skills** (own team, OU rules) are normal quiz battles with the `Skills Mod` rule, which
+works in any two-player format. The table of what each question is worth is in the [README](README.md#skills).
+- **Numbers:** `SKILL_TIERS` and `SWITCH_MISS_DAMAGE` in `server/quiz-skills.ts`, nowhere else. The rules on the cards come from them too.
+- **Tier:** Glicko-2's expected score for the player's math rating against the question's rating, taken when the question comes up.
+  For Mr. Commuting, who has no math rating, it is his own chance of getting the question right.
+- **In battle:** the server sends `>quizskill p1 {"result":"right","tier":"Hard","damage":2}`, which is in the input log, so replays keep
+  the numbers they were played with. A right answer is only announced once the turn starts. A Dunce Cap holder takes the stat
+  drop instead of the opponent getting the boost; the opponent still heals.
+
 ## Team Raid (3 players vs. a raid boss, FAMAT Team questions)
 Two formats: **[Gen 9] AMC Random Team Raid** (random teams) and **[Gen 9] AMC Team Raid** (your own teams:
 Doubles Ubers rules with at most 2 restricted legendaries; bring 3 to 6 Pokémon and pick 3 at Team Preview). Players p1-p3 are the party; p4 is always a server-run boss with a random
@@ -370,6 +380,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `server/quiz-answers.ts` (new): saved answers, and the too-fast and guessing checks
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
 - `sim/battle-stream.ts`: `>quizresult` command (public battle-log message + the boost; replay-safe)
+- `server/quiz-skills.ts` (new), `Skills Mod` in `data/rulesets.ts` and `>quizskill` in `sim/battle-stream.ts`: Skills
 - `server/chat-commands/core.ts`: `/answer`, `/skip`, `/quizlevel`, `/quizreview`
 - `server/chat-plugins/amc-home.ts` (new): the `/amchome` card
 - `server/quiz-bot.ts` (new): Mr. Commuting (`/quizbot`, `/challenge Mr. Commuting`), `>quizbot` in `sim/battle-stream.ts`, and bot hooks in
