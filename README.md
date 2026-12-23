@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.3.1** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.3.2** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -83,7 +83,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   restart to load newer code.
 - **Report a broken problem**: every problem card, result line, review row and Fullscreen tab has a **🚩 Report**
   button: one click for "answer choices missing", "answer key looks wrong", "cut off" and so on, or type a note.
-  `/feedback` (or **💬 Feedback** on the `/amchome` card) sends a bug report or an idea. Admins read it all on
+  `/feedback` (or **Feedback** at the bottom of the `/amchome` card) sends a bug report or an idea. Admins read it all on
   `/feedbacklist` (see [Feedback](#feedback)).
 - **Fails safe**: if the problem data is missing, the server logs an error and lets moves through.
 
@@ -240,7 +240,7 @@ Players can tell you when something is wrong without leaving the game:
   parts and Team Meteor too) opens a small box with one-click reasons: *Answer choices missing*, *Answer key looks
   wrong*, *Cut off or hard to read*, *Wrong picture / not a full problem*, or a line to type what's wrong. The battle
   carries on while they do it.
-- **💬 Feedback** on the `/amchome` card, or `/feedback`, opens a short form for a bug, an idea or anything else
+- **Feedback** at the bottom of the `/amchome` card, or `/feedback`, opens a short form for a bug, an idea or anything else
   (`/feedback idea, let us pick the year` works typed too).
 
 Admins (`~`) get each new item as a private message from the server (and in the staff room, if there is one), and
@@ -327,6 +327,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.3.2: Cleaner setup card
+- Thin lines now separate the steps on the `/amchome` card: the mode, the problems, starting a battle, and Mr. Commuting.
+- The blue **Current** bar is gone, since the highlighted buttons already show your picks. The problem count is next to
+  **Problems**, and the `?` with the rules is after the mode buttons.
+- **Commands**, **Feedback** and the version are small text links at the bottom of the card.
 
 ### 2.3.1: Tidier setup card
 - **Commands** and **💬 Feedback** moved to the top right corner of the `/amchome` card, on the title line. They no longer
