@@ -21,7 +21,13 @@ const MODE_NAMES: Record<Mode, string> = { battle: '1v1 Battle', skills: 'Skills
 type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules';
 type View = 'main' | 'commands' | HelpView;
 /** roomid: the room the card was last shown in */
-interface HomeState { mode: Mode; view: View; roomid?: RoomID }
+interface HomeState {
+	mode: Mode;
+	view: View;
+	roomid?: RoomID;
+	/** the version box is open under the card, so the card's version link closes it */
+	versionOpen?: boolean;
+}
 
 const UHTML_ID = 'amchome';
 const states = new Map<string, HomeState>();
@@ -406,7 +412,8 @@ export function renderHome(userid: string, note = '') {
 			state.mode === 'blitz' ? rulesView('Blitz rules', BLITZ_RULES) : rulesView('How it works', BATTLE_RULES));
 	}
 	// the version is which update the server is running, so it's easy to check that a restart picked up a new one
-	const links = [footerLink('/amcversion', AmcVersion.shortLabel())];
+	// clicking it opens the details, and clicking it again closes them
+	const links = [footerLink(state.versionOpen ? '/amcversion hide' : '/amcversion', AmcVersion.shortLabel())];
 	if (state.view === 'main') {
 		links.unshift(footerLink('/amchome view commands', 'Commands'), footerLink('/feedback', 'Feedback'));
 	}
@@ -601,6 +608,19 @@ export const commands: Chat.ChatCommands = {
 	serverversion: 'amcversion',
 	amcversion(target, room, user) {
 		if (!this.runBroadcast()) return;
+		// after the box opens or closes, the card's version link has to do the opposite
+		const setOpen = (open: boolean) => {
+			const state = getState(user.id);
+			if (!room || state.roomid !== room.roomid || !!state.versionOpen === open) return;
+			state.versionOpen = open;
+			this.sendReply(`|uhtmlchange|${UHTML_ID}|${renderHome(user.id)}`);
+		};
+		if (!this.broadcasting && toID(target) === 'hide') {
+			// the client removes a box that's changed to nothing
+			this.sendReply(`|uhtmlchange|amcversion|`);
+			setOpen(false);
+			return;
+		}
 		const info = AmcVersion.running;
 		const now = Date.now();
 		const lines: string[] = [];
@@ -621,16 +641,18 @@ export const commands: Chat.ChatCommands = {
 		} else if (info && disk) {
 			lines.push(`<small>Up to date with the code on disk.</small>`);
 		}
-		// !amcversion posts it to the room once; otherwise one private box that each click or /amcversion redraws,
-		// so clicking the card's version line again doesn't stack up copies
+		// !amcversion posts it to the room once; otherwise one private box that each /amcversion redraws,
+		// so copies don't stack up
 		if (this.broadcasting) return this.sendReplyBox(lines.join('<br />'));
 		const checked = `<small style="opacity:0.6">Checked ${esc(Chat.toTimestamp(new Date(now)).split(' ')[1])} ` +
 			`server time.</small>`;
 		this.sendReply(`|uhtml|amcversion|<div class="infobox">${lines.join('<br />')}<br />${checked}</div>`);
+		setOpen(true);
 	},
 	amcversionhelp: [
 		`/amcversion - Show which AMC Showdown update the server is running, when it started, and whether a restart ` +
 		`is needed to load newer code. !amcversion shows it to the room. Also /serverversion.`,
+		`/amcversion hide - Close it again (the version link on the /amchome card does this too).`,
 	],
 	amcbot: 'quizbot',
 	mrcommuting: 'quizbot',
@@ -683,7 +705,10 @@ export const handlers: Chat.Handlers = {
 		// wait until the room's backlog and intro have been sent, so the card shows under them
 		setImmediate(() => {
 			if (!connection.inRooms.has(room.roomid)) return;
-			getState(user.id).roomid = room.roomid;
+			const state = getState(user.id);
+			state.roomid = room.roomid;
+			// a fresh page has no version box on it
+			state.versionOpen = false;
 			connection.sendTo(room, `|uhtml|${UHTML_ID}|${renderHome(user.id)}`);
 		});
 	},

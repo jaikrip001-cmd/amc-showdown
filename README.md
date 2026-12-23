@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.3.3** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.3.4** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -80,7 +80,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   supplies all the sprites.
 - **See which update is running**: the bottom of the `/amchome` card shows the server's update and commit, like
   `Update 1.4.3 · abc1234`. Click it (or type `/amcversion`) for when the server started and whether it still needs a
-  restart to load newer code.
+  restart to load newer code. Click it again to close the box.
 - **Report a broken problem**: every problem card, result line, review row and Fullscreen tab has a **🚩 Report**
   button: one click for "answer choices missing", "answer key looks wrong", "cut off" and so on, or type a note.
   `/feedback` (or **Feedback** at the bottom of the `/amchome` card) sends a bug report or an idea. Admins read it all on
@@ -327,6 +327,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.3.4: Version link closes its box
+- Clicking the version at the bottom of the `/amchome` card opens the details as before, and clicking it again now closes them.
+  `/amcversion hide` does the same.
 
 ### 2.3.3: MATHCOUNTS Team button
 - The **Team Raid** tab of the `/amchome` card has **FAMAT Team** and **MATHCOUNTS Team** buttons. MATHCOUNTS Team used to be
