@@ -291,10 +291,12 @@ describe('Team Raid', () => {
 	describe('battle', () => {
 		const party = 'Weavile||lifeorb||swordsdance,knockoff,iceshard,iciclecrash|Jolly|,252,,,4,252|||||';
 		const boss = 'Snorlax||leftovers||bodyslam,earthquake,curse,rest|Adamant|252,252,4,,,|||||100';
-		let users, room, battle, oldData;
+		let users, room, battle, oldData, oldMathcounts;
 
 		beforeEach(() => {
 			oldData = Config.famatdata;
+			oldMathcounts = Config.mathcountsdata;
+			Config.mathcountsdata = fs.mkdtempSync(path.join(os.tmpdir(), 'raid-mathcounts-'));
 			const parts = { A: '11', B: '1/30', C: '55', D: '11/5' };
 			Config.famatdata = makeBank([
 				{ id: 'famat-test-1', division: 'Algebra I', exam: 'Test Invitational Algebra I Team', round: 'February Regional', year: 2015, num: 1, of: 15, parts },
@@ -320,6 +322,9 @@ describe('Team Raid', () => {
 				user.destroy();
 			}
 			Config.famatdata = oldData;
+			fs.rmSync(Config.mathcountsdata, { recursive: true, force: true });
+			if (oldMathcounts === undefined) delete Config.mathcountsdata;
+			else Config.mathcountsdata = oldMathcounts;
 			TeamRaid.reloadBank();
 		});
 

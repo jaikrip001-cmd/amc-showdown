@@ -70,6 +70,7 @@ function shortTest(test: string, any = 'Any test') {
 	return m ? `${m[1]} ${m[2] === 'Regional' ? 'Reg' : 'Inv'}` : test;
 }
 function levelLabel(level: QuizGate.Level) {
+	if (level === 'target') return 'MATHCOUNTS Target';
 	return level === 'mix' ? 'AMC Mix' : level === 'famat' ? 'FAMAT' : `AMC ${level}`;
 }
 
@@ -81,8 +82,8 @@ function testOptions(tests: string[], any: string, current = ''): [string, strin
 	if (current && !all.includes(current)) all.push(current);
 	return [['any', any], ...all.map(t => [t, shortTest(t)] as [string, string])];
 }
-function divisionOptions(divisions: string[]): [string, string][] {
-	return [['any', 'All divisions'], ...divisions.map(d => [d, d] as [string, string])];
+function divisionOptions(divisions: string[], all = 'All divisions'): [string, string][] {
+	return [['any', all], ...divisions.map(d => [d, d] as [string, string])];
 }
 
 /** The blue bar with what's in effect, and the "?" with the rules at its right end. */
@@ -101,6 +102,8 @@ const BATTLE_RULES = [
 	`Switching needs an easy problem from your setting. Right = you switch. Anything else = you stay in and use a random ` +
 	`move, no boost. Replacing a fainted Pok&eacute;mon and moves like U-turn are free.`,
 	`Harder problems get more time.`,
+	`<b>MATHCOUNTS Target</b>: you type the answer, with 90 to 150 seconds. Any finished form counts, like <code>3/4</code> ` +
+	`or <code>0.75</code>, and one that can't be read is sent back so you can fix it. Calculators are allowed.`,
 ];
 /** "?" next to Solo vs. Mr. Commuting */
 const BOT_RULES = [
@@ -108,7 +111,7 @@ const BOT_RULES = [
 	`with the same rules (his misses give you a boost). Easy gets about half right, Hard most of them. ` +
 	`<b>Pick format &amp; team</b> opens the usual challenge window: any format, with your own team.`,
 	`Every battle opens with a card to change the level, FAMAT division and test before your first move.`,
-	`After the battle you get a review: AoPS solution links for AMC, worked solutions for FAMAT.`,
+	`After the battle you get a review: AoPS solution links for AMC, worked solutions for FAMAT and MATHCOUNTS.`,
 ];
 /** "?" on the blue bar, Blitz */
 const BLITZ_RULES = [
@@ -128,13 +131,15 @@ const RAID_RULES = [
 	`free response like <code>3/4</code>. Right = your move lands.`,
 	`If the question has a part D, everyone gets 15 seconds for <b>Team Meteor</b>: ` +
 	`1/2/3 right = 1.25x/1.5x/3x damage to the boss that turn.`,
+	`Or pick <b>MATHCOUNTS</b> as the division: everyone answers the same whole question, with ` +
+	`${TeamRaid.MATHCOUNTS_SECONDS} seconds. Within 40 = 2x damage, within 80 = 1x, after that 0.5x.`,
 	`Any player can change the division or competition from the battle card; it applies from the next round.`,
 	`After the raid you get a review with worked solutions for every question you missed.`,
 ];
 /** "?" next to Question set for the whole party, Team Raid */
 const SET_RULES = [
 	`When you host (Start Raid, or challenge friends), all 3 players get questions from this set and only you can change it.`,
-	`Pick a division, competition and year for one exact test, like Algebra I 2015 Jan Reg.`,
+	`Pick a division, competition and year for one exact test, like Algebra I 2015 Jan Reg or MATHCOUNTS 2024 State.`,
 	`If your raid lobby is already open, a change applies to it right away.`,
 ];
 /** "?" next to Teams, Team Raid */
@@ -248,13 +253,13 @@ function raidSettings(userid: ID) {
 			note = 'No Team questions match this exact set yet, so rounds fall back to the same competition, then the division.';
 		}
 	} catch {
-		note = 'FAMAT Team data is missing on this server (data/famat/team.idx).';
+		note = 'Team question data is missing on this server (data/famat/team.idx or data/mathcounts).';
 	}
 	const teams = guest ? guest.teams || 'random' : TeamRaid.getTeamMode(userid);
-	const status = ['Team Raid', teams === 'chosen' ? 'Chosen teams' : 'Random teams', shortDivision(division),
+	const status = ['Team Raid', teams === 'chosen' ? 'Chosen teams' : 'Random teams', division ? shortDivision(division) : 'All FAMAT',
 		shortTest(test, 'Any competition'), year ? `${year}` : 'Any year', `${count} question${count === 1 ? '' : 's'}`];
 	let html = statusBar(status, note, helpIcon('rules', RAID_RULES)) +
-		`<div style="margin:3px 0">3 players vs. a raid boss on FAMAT Team questions.</div>`;
+		`<div style="margin:3px 0">3 players vs. a raid boss on ${division === TeamRaid.MATHCOUNTS ? 'MATHCOUNTS' : 'FAMAT'} Team questions.</div>`;
 	if (!guest) {
 		html += `<div style="margin:6px 0"><b>Teams:</b> ${TeamRaid.renderTeamToggle(teams, '/amchome raidteams')} ` +
 			`${helpIcon('teamrules', TEAM_RULES)}</div>`;
@@ -271,7 +276,7 @@ function raidSettings(userid: ID) {
 		const yearOptions: [string, string][] = [['any', 'Any year'], ...years.map(n => [`${n}`, `${n}`] as [string, string])];
 		const set = (dv: string, tv: string, yv: string) => `/amchome raidset ${dv}|${tv}|${yv}`;
 		const menus = [
-			QuizGate.picker('Division', divisionOptions(divisions), d, v => set(v, t, y)),
+			QuizGate.picker('Division', divisionOptions(divisions, 'All FAMAT divisions'), d, v => set(v, t, y)),
 			QuizGate.picker('Competition', testOptions(tests, 'Any competition', test), t, v => set(d, v, y)),
 			QuizGate.picker('Year', yearOptions, y, v => set(d, t, v)),
 		];
@@ -329,10 +334,10 @@ function commandsView(mode: Mode) {
 		return `<p style="margin:4px 0"><b>Blitz commands</b></p>${rows.join('')}`;
 	}
 	const rows = [
-		commandRow(`<code>/answer A-E</code>, <code>/skip</code>`,
+		commandRow(`<code>/answer A-E</code> (or <code>/answer 3/4</code> for Target), <code>/skip</code>`,
 			'answer or skip the problem blocking your move or switch (the buttons do the same).'),
 		commandRow(button('/join view-amcquiz', 'Big problem view', small), 'opens the current problem in a wide tab.'),
-		commandRow(`<code>/quizlevel 8|10|12|mix|famat</code>`, 'same as the Problems buttons.'),
+		commandRow(`<code>/quizlevel 8|10|12|mix|famat|target</code>`, 'same as the Problems buttons.'),
 		commandRow(`<code>/famatdivision [name]</code>, <code>/famattest [name]</code>`,
 			'same as the FAMAT buttons; short forms like "alg 2" or "feb reg" work.'),
 		commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
@@ -462,7 +467,7 @@ export const commands: Chat.ChatCommands = {
 			}
 			case 'level': {
 				const level = QuizGate.parseLevel(arg);
-				if (!level) throw new Chat.ErrorMessage(`Usage: /amchome level 8, 10, 12, mix or famat`);
+				if (!level) throw new Chat.ErrorMessage(`Usage: /amchome level 8, 10, 12, mix, famat or target`);
 				QuizGate.setLevel(user.id, level);
 				room.battle?.refreshQuizSetup(user);
 				break;
@@ -519,7 +524,7 @@ export const commands: Chat.ChatCommands = {
 					note = setRaidFilter(user.id, division, test, year, true);
 				} catch (err: any) {
 					if (err instanceof Chat.ErrorMessage) throw err;
-					note = `FAMAT Team data is missing on this server (data/famat/team.idx).`;
+					note = `Team question data is missing on this server (data/famat/team.idx or data/mathcounts).`;
 				}
 				break;
 			}
@@ -539,7 +544,7 @@ export const commands: Chat.ChatCommands = {
 					}
 				} catch (err: any) {
 					if (err instanceof Chat.ErrorMessage) throw err;
-					note = `FAMAT Team data is missing on this server (data/famat/team.idx).`;
+					note = `Team question data is missing on this server (data/famat/team.idx or data/mathcounts).`;
 				}
 				break;
 			}

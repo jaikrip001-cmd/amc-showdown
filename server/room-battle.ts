@@ -366,7 +366,7 @@ export class RoomBattleTimer {
 		this.timer = setTimeout(() => this.nextTick(), TICK_TIME * SECONDS);
 	}
 	/**
-	 * Blitz: a question gets its whole time, however long the player took to pick a move (plus 2 ticks, for
+	 * Typed questions (Blitz, Target, MATHCOUNTS in raids): one gets its whole time, however long the player took to pick a move (plus 2 ticks, for
 	 * rounding), and never runs their total down so far that the next turn or switch-in is cut short.
 	 */
 	allow(player: RoomBattlePlayer, seconds: number) {
@@ -764,7 +764,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			// A positive quizseconds is a flat limit for every problem; otherwise the time scales with level and problem number.
 			const flat = Number((Config as any).quizseconds);
 			seconds = this.blitz ? QuizGate.BLITZ_SECONDS : flat > 0 ? flat : QuizGate.secondsFor(question, Number((Config as any).quiztimescale) || 1);
-			html = question.typed ? QuizGate.renderTypedQuestion(question, seconds, this.roomid, forSwitch) :
+			html = question.typed ? this.renderTyped(player, question, seconds, forSwitch) :
 				QuizGate.renderQuestion(question, seconds, QuizGate.getLevel(player.id), QuizGate.getFamat(player.id),
 					this.roomid, forSwitch);
 		} catch (err: any) {
@@ -773,7 +773,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				player.sendRoom(`|error|This server has no MATHCOUNTS problems (data/mathcounts), so your ${forSwitch ? 'switch' : 'move'} goes through. Tell the host.`);
 				return false;
 			}
-			player.sendRoom(`|error|Quiz data is missing on this server (data/amc or data/famat), or no problems match your /famatdivision and /famattest, so your ${forSwitch ? 'switch' : 'move'} goes through.`);
+			player.sendRoom(`|error|Quiz data is missing on this server (data/amc, data/famat or data/mathcounts), or no problems match your /famatdivision and /famattest, so your ${forSwitch ? 'switch' : 'move'} goes through.`);
 			if (QuizGate.getLevel(player.id) !== 'famat') player.sendRoom(`|error|Tell the host.`);
 			return false;
 		}
@@ -788,7 +788,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		quiz.endAt = endAt;
 		quiz.total = total;
 		player.quiz = quiz;
-		if (this.blitz) this.timer.allow(player, seconds);
+		if (question.typed) this.timer.allow(player, seconds);
 		this.closeQuizSetup(player);
 		player.sendRoom(`|uhtml|quiz${rqid}|${html}`);
 		// live countdown under the card (only this small line is re-sent each second, not the image)
@@ -807,6 +807,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			if (++ticks % 3 === 0 && !question.typed) this.refreshFullPage();
 		}, 1000);
 		return true;
+	}
+	/** The card for a typed question; outside Blitz it has the menu for changing level. */
+	renderTyped(player: RoomBattlePlayer, q: QuizGate.QuizQuestion, seconds: number, forSwitch = false, note = '') {
+		return QuizGate.renderTypedQuestion(q, seconds, this.roomid, forSwitch, note,
+			this.blitz ? undefined : QuizGate.getLevel(player.id));
 	}
 	/** Battle start: show this player the card for picking their level, FAMAT division and test. */
 	showQuizSetup(player: RoomBattlePlayer) {
@@ -865,13 +870,13 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		this.refreshFullPage(player);
 	}
 	/**
-	 * Redraw the "fullscreen" problem tab for anyone who has it open in this battle. In Blitz only for `player`, whose
-	 * question changed: a redraw would clear what the other one is typing.
+	 * Redraw the "fullscreen" problem tab for anyone who has it open in this battle, except others with a typed question
+	 * up: a redraw would clear what they're typing. `player`: whose question changed, if anyone's.
 	 */
 	refreshFullPage(player?: RoomBattlePlayer) {
-		const others = this.blitz && player ? Object.keys(this.room.users).filter(id => id !== player.id) as ID[] : null;
+		const typing = this.players.filter(p => p !== player && p.quiz?.question.typed).map(p => p.id as ID);
 		try {
-			Chat.refreshPageFor('amcquiz', this.room, false, others);
+			Chat.refreshPageFor('amcquiz', this.room, false, typing);
 		} catch {}
 	}
 	override answer(user: User, data: string) {
@@ -896,7 +901,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		}
 		this.resolveQuiz(player, letter);
 	}
-	/** Typed questions (Blitz): "/answer 1 1/4", or "/answer 1 1/4 <questionId>" from the card. */
+	/** Typed questions (Blitz and Target): "/answer 1 1/4", or "/answer 1 1/4 <questionId>" from the card. */
 	answerTyped(player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz, data: string) {
 		const q = quiz.question;
 		const [, text, qid] = /^(.*?)\s*(mathcounts-[\w-]+)?$/.exec(data.trim().replace(/\s+/g, ' ')) || [null, '', ''];
@@ -912,7 +917,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		// not finished or not readable: say why and put the box back, without saying if it's right. The clock keeps running.
 		quiz.note = text ? `${text}: ${note}` : note;
 		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|` +
-			QuizGate.renderTypedQuestion(q, quiz.total!, this.roomid, quiz.forSwitch, quiz.note));
+			this.renderTyped(player, q, quiz.total!, quiz.forSwitch, quiz.note));
 		this.refreshFullPage(player);
 	}
 	/** letter: 'A'-'E' (or what they typed, for typed questions) for an answer, '' for blank/timeout */

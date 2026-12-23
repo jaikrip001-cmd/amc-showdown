@@ -26,9 +26,9 @@ can't pick again and get a fresh problem. After a right answer, Cancel works as 
   click a choice, and it applies at once (no Go/Apply button). In Team Raid mode the set is the host's choice for the whole party: hosting a lobby, it applies to the lobby
   at once; in someone else's lobby the card shows their set instead.
 
-Every problem card has clickable buttons for these (A-E and Skip, plus a click-to-pick menu for AMC 8 / 10 / 12 / Mix / FAMAT); typing works too.
+Every problem card has clickable buttons for these (A-E and Skip, plus a click-to-pick menu for AMC 8 / 10 / 12 / Mix / FAMAT / MATHCOUNTS Target); typing works too.
 - `/answer A-E`, `/skip`
-- `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest)
+- `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest); `famat` and `target` switch to those contests
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
   It also appears automatically when a battle ends.
 
@@ -64,6 +64,12 @@ minus damage taken from it, always brings the signature (bring-6-pick-4/3 format
 **Dunce Cap** (held item, `data/items.ts`, alias Dunce Hat; add it in the client by importing `@ Dunce Cap`): when its holder's player answers wrong, `>quizresult` lowers the holder's
 active Pokémon one stage in the random stat instead of boosting the foe ("X's Dunce Cap activated! Its Sp. Atk fell!").
 
+## MATHCOUNTS Target
+`/quizlevel target` (also `mathcounts`) uses MATHCOUNTS **Target** problems in any normal battle and against Mr. Commuting. The
+rules are the usual ones, but answers are typed, exactly as in Blitz below. Time: 90s for #1 rising to 150s for #8 (the real
+round gives 6 minutes for each pair; `TARGET_TIME_RANGE` in `server/quiz-gate.ts`), and `quizseconds` and `quiztimescale` apply. If
+the battle timer is on, a Target problem still gets its full time. Answers move the math rating and the question's rating.
+
 ## MATHCOUNTS Blitz
 **[Gen 9] MATHCOUNTS Blitz** is a 1v1 format of its own: random teams, and every move takes a MATHCOUNTS Sprint or Countdown
 problem. No other format uses those two rounds. The rules for right, wrong, skip and switching are the usual ones.
@@ -85,7 +91,7 @@ Data: unzip each `mathcounts-*.zip` into `data/mathcounts/`. The server reads ev
 level, round, use, number, answer, unit, image}`; `image` is the picture's path from that folder; optional: `accept`, other answers that count, and `solution`, a
 picture of the worked solution, shown in the review for problems you missed), so a new year is only one
 more zip and a restart. `difficulty.json` is optional and takes the ids in those files; without it a problem gets an estimate from its level, round
-and number. Target and Team problems in the zips are loaded but not used yet. `exports.mathcountsdata` sets another folder.
+and number. The same files hold the Target and Team problems. `exports.mathcountsdata` sets another folder.
 
 ## Team Raid (3 players vs. a raid boss, FAMAT Team questions)
 Two formats: **[Gen 9] AMC Random Team Raid** (random teams) and **[Gen 9] AMC Team Raid** (your own teams:
@@ -108,6 +114,10 @@ Each turn is a round built from one FAMAT Team question:
   1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed multiplier.
   No part D: no Team Meteor.
 - Questions with no per-part answers are used whole: all three players get the same Team question, graded on its final answer.
+- MATHCOUNTS Team questions (from `data/mathcounts/`) are the **MATHCOUNTS** division: `/raid division mathcounts`, with the levels as
+  competitions (`/raid test school|chapter|state|national`) and years. They are always used whole, with 120 seconds
+  (`MATHCOUNTS_SECONDS` in `server/team-raid.ts`) and no Team Meteor: within 40s 2x, within 80s 1x, after that 0.5x. Answers are
+  checked as in Blitz, so unfinished ones are sent back. "Any division" means any FAMAT one.
 - Answers are free response: `11`, `-3/4`, `2sqrt3`, `2√3`, `3pi` and equivalent forms (like `0.75` for `3/4`) are accepted.
 
 Starting one:
@@ -243,7 +253,7 @@ themselves, so changing a limit in `server/quiz-answers.ts` also applies to old 
   (more to read makes a bigger file): about 3s for one line, 5s for two full lines.
 - **Guessing:** of a player's last 40 first-try A-E answers, the quick ones (under twice the reading time) are looked at
   once there are 12. If 25% or fewer are right, all of that player's answers are left out until 40% are right again or
-  they slow down. Team Raid and Blitz answers are typed in, so they aren't part of this check.
+  they slow down. Team Raid and MATHCOUNTS answers are typed in, so they aren't part of this check.
 
 Seeing a question a second time doesn't count either.
 
@@ -258,7 +268,7 @@ volatility. Each answer or ranked battle is its own rating period, so ratings mo
 |---|---|---|
 | Math rating | each player, 1500 to start | 1v1, Blitz and Mr. Commuting answers: right is a win, and wrong, skip, timeout or too fast is a loss, against the question's rating. A right answer faster than the question's expected time adds up to 6 points. Switch questions count too, except a skip or timeout there, which is choosing to stay in. |
 | Battle rating | each player, 1500 to start | ranked (rated) battles: wins and losses only. Kept apart, so Pokemon skill doesn't get anyone harder questions. |
-| Question rating | each AMC, FAMAT Individual and Blitz question | right or wrong answers only, never speed: a strong player missing it pushes it up, a weaker player getting it pulls it down |
+| Question rating | each AMC, FAMAT Individual, Target and Blitz question | right or wrong answers only, never speed: a strong player missing it pushes it up, a weaker player getting it pulls it down |
 
 - **Starting question ratings** come from `difficulty.json`: difficulty 30 = 1500, and each point is 25 rating points
   (10 = 1000, 50 = 2000). An entry can say where it came from, `{"difficulty": 24, "from": "results"}`, and that sets

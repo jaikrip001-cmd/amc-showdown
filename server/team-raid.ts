@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
+import { showAnswer } from './typed-answers';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
 
 /**
@@ -19,12 +20,15 @@ import type { RoomBattle, RoomBattlePlayer } from './room-battle';
  *    Questions without a D skip Team Meteor.
  *  - Questions without answers for parts A-C are used whole: like the base format, each player gets
  *    their own Team question (graded on its final answer), and there is no Team Meteor that round.
+ *  - MATHCOUNTS Team questions (the "MATHCOUNTS" division) have no parts, so they are always used whole. Their answers are
+ *    typed as in Blitz (see typed-answers), and they get 120 seconds, with the speed limits stretched to match.
  * The moves are held by the server until the round ends, then sent to the simulator together.
  *
  * Problem data (built by tools/famat-importer, see AMC-QUIZ.md), in data/famat/:
  *   team.idx  JSON {problems: [{ id, division, exam, year, num, of, ans, parts: {A, B, C, D?}, sol }]}
  *             ans and each part are free-response answers; "|" separates accepted alternatives
  *   images/<id>.png  the whole question, as published
+ * MATHCOUNTS Team questions come from data/mathcounts/ (see QuizGate.mathcountsTeamBank).
  */
 
 export const PART_LABELS = ['A', 'B', 'C'] as const;
@@ -36,12 +40,18 @@ export const METEOR_SECONDS = 15;
 export const PICK_SECONDS = 120;
 /** the countdown for each part (or whole question) */
 export const PART_SECONDS = 75;
-/** damage multiplier by answer speed: [answered within this many seconds, multiplier]; slower: 0.5x */
+/** the countdown for a MATHCOUNTS Team question, which is a whole problem: the real round's pace, 20 minutes for 10 */
+export const MATHCOUNTS_SECONDS = 120;
+/** damage multiplier by answer speed: [answered within this many of PART_SECONDS, multiplier]; slower: 0.5x */
 export const SPEED_TIERS: [number, number][] = [[25, 2], [50, 1], [75, 0.5]];
 /** damage multiplier when the clock runs out (or you skip): your random move still hits, at half damage */
 export const TIMEOUT_MULT = 0.5;
-export function speedMult(elapsedSeconds: number) {
-	return SPEED_TIERS.find(([secs]) => elapsedSeconds <= secs)?.[1] ?? TIMEOUT_MULT;
+/** the speed limits for a question with this many seconds: the same shares of its time as SPEED_TIERS */
+export function speedTiers(total = PART_SECONDS): [number, number][] {
+	return SPEED_TIERS.map(([secs, mult]) => [secs * total / PART_SECONDS, mult]);
+}
+export function speedMult(elapsedSeconds: number, total = PART_SECONDS) {
+	return speedTiers(total).find(([secs]) => elapsedSeconds <= secs)?.[1] ?? TIMEOUT_MULT;
 }
 /** damage multiplier by how many players got Team Meteor right */
 export const METEOR_MULT = [1, 1.25, 1.5, 3];
@@ -74,6 +84,16 @@ export interface TeamQuestion {
 	sol?: string;
 	/** current difficulty from difficulty.json (see quiz-gate); missing = not rated yet */
 	difficulty?: number;
+	/** MATHCOUNTS Team questions: the question as quiz-gate has it, with its unit, accepted answers and pictures */
+	mathcounts?: QuizGate.QuizQuestion;
+}
+
+/** The "division" of MATHCOUNTS Team questions; its competitions are the levels. */
+export const MATHCOUNTS = 'MATHCOUNTS';
+export const MATHCOUNTS_LEVELS = ['School', 'Chapter', 'State', 'National', 'Practice'];
+/** How long a player gets for their part, or the whole question. */
+export function secondsFor(q: TeamQuestion) {
+	return q.mathcounts ? MATHCOUNTS_SECONDS : PART_SECONDS;
 }
 
 export interface RaidLogEntry {
@@ -111,9 +131,26 @@ export function loadTeamQuestions(dir = dataDir()): TeamQuestion[] {
 	return raw.filter(q => typeof q.id === 'string' && (hasParts(q) || hasAnswer(q)) &&
 		fs.existsSync(path.join(dir, 'images', `${q.id}.png`))).map(q => ({ ...q, difficulty: saved.get(q.id) }));
 }
+/** The MATHCOUNTS Team questions as raid questions (none if data/mathcounts is missing). */
+export function loadMathcountsTeam(): TeamQuestion[] {
+	return QuizGate.mathcountsTeamBank().map(q => ({
+		id: q.id, division: MATHCOUNTS, exam: q.exam, round: q.stage, year: q.year, num: q.num, of: q.of, ans: q.ans,
+		difficulty: q.difficulty, mathcounts: q,
+	}));
+}
 /** The accepted answer(s) for a part, or for the whole question when label is ''. */
 export function answerKey(q: TeamQuestion, label: Label) {
 	return (label ? q.parts?.[label] : q.ans) || '';
+}
+/** The answer to a part or the whole question, for people to read. */
+function answerText(q: TeamQuestion, label: Label) {
+	if (q.mathcounts) return showAnswer(q.mathcounts.ans, q.mathcounts.unit);
+	return (answerKey(q, label) || '?').split('|')[0];
+}
+/** Is a typed answer to this part (or the whole question) right? */
+function isRight(q: TeamQuestion, label: Label, typed: string) {
+	if (q.mathcounts) return QuizGate.gradeTyped(q.mathcounts, typed).result === 'right';
+	return isCorrectAnswer(answerKey(q, label), typed);
 }
 /** A Team question by its id (for /reportquestion team:<id>), or null. */
 export function findTeamQuestion(id: string): TeamQuestion | null {
@@ -127,17 +164,30 @@ export function reloadBank() {
 	bank = null;
 }
 function getBank() {
-	if (!bank) bank = loadTeamQuestions();
+	if (!bank) {
+		const mathcounts = loadMathcountsTeam();
+		try {
+			bank = [...loadTeamQuestions(), ...mathcounts];
+		} catch (err) {
+			// no FAMAT Team data: MATHCOUNTS still works on its own
+			if (!mathcounts.length) throw err;
+			bank = mathcounts;
+		}
+	}
 	return bank;
+}
+/** Is this question in the division? '' is every FAMAT division: MATHCOUNTS is its own contest, so it has to be picked. */
+function inDivision(q: TeamQuestion, division: string) {
+	return division ? q.division === division : !q.mathcounts;
 }
 
 export function divisionId(division: string) {
 	return division.toLowerCase().replace(/[^a-z]/g, '');
 }
 export function divisions(): string[] {
-	return [...new Set(getBank().map(q => q.division))].sort();
+	const all = [...new Set(getBank().map(q => q.division))].sort();
+	return all.includes(MATHCOUNTS) ? [...all.filter(d => d !== MATHCOUNTS), MATHCOUNTS] : all;
 }
-/** Match a typed division ("alg 2", "Algebra II", "calc") to one in the bank; '' means any. */
 /** parseDivision, or null when the data is missing too. */
 export function parseDivisionSafe(text: string): string | null {
 	try {
@@ -146,6 +196,7 @@ export function parseDivisionSafe(text: string): string | null {
 		return null;
 	}
 }
+/** Match a typed division ("alg 2", "Algebra II", "calc", "mathcounts") to one in the bank; '' means any FAMAT one. */
 export function parseDivision(text: string): string | null {
 	const t = divisionId(text.replace(/\b2\b/, 'ii').replace(/\b1\b/, 'i'));
 	if (!t || t === 'any' || t === 'all' || t === 'mix' || t === 'mixed') return '';
@@ -170,8 +221,10 @@ export function getTest(userid: string) {
 export function setTest(userid: string, test: string) {
 	testPrefs.set(userid, test);
 }
-/** "feb reg", "state", "invitational", "any" -> a competition ('' = any), like /famattest. */
+/** "feb reg", "state", "invitational", "any" -> a competition ('' = any), like /famattest; also MATHCOUNTS levels. */
 export function parseTest(text: string): string | null {
+	const level = MATHCOUNTS_LEVELS.find(l => toID(l) === toID(text));
+	if (level) return level;
 	return QuizGate.parseTest(text);
 }
 function matchesTest(q: TeamQuestion, test: string) {
@@ -217,17 +270,17 @@ function matchesYear(q: TeamQuestion, year: number) {
 /** Years that have Team questions in this division and competition, newest first. */
 export function years(division = '', test = ''): number[] {
 	const have = new Set(getBank()
-		.filter(q => (!division || q.division === division) && matchesTest(q, test) && q.year)
+		.filter(q => inDivision(q, division) && matchesTest(q, test) && q.year)
 		.map(q => q.year!));
 	return [...have].sort((a, b) => b - a);
 }
-/** Competitions that have Team questions (in this division), in FAMAT's order. */
+/** Competitions that have Team questions (in this division), in FAMAT's order; for MATHCOUNTS, its levels. */
 export function tests(division = ''): string[] {
-	const have = new Set(getBank().filter(q => !division || q.division === division).map(q => q.round || ''));
-	return QuizGate.FAMAT_TESTS.filter(t => have.has(t));
+	const have = new Set(getBank().filter(q => inDivision(q, division)).map(q => q.round || ''));
+	return (division === MATHCOUNTS ? MATHCOUNTS_LEVELS : QuizGate.FAMAT_TESTS).filter(t => have.has(t));
 }
 export function questionCount(division: string, test = '', year = 0) {
-	return getBank().filter(q => (!division || q.division === division) && matchesTest(q, test) &&
+	return getBank().filter(q => inDivision(q, division) && matchesTest(q, test) &&
 		matchesYear(q, year)).length;
 }
 /** "Algebra I, February Regional" / "Algebra I, 2015 January Regional" / "all divisions, any competition" */
@@ -237,16 +290,20 @@ export function filterName(division: string, test: string, year = 0) {
 	if (year) comp = test ? (umbrella ? `${year} ${test}s` : `${year} ${test}`) : `any competition from ${year}`;
 	return `${division || 'all divisions'}, ${comp}`;
 }
+/** The question set with its contest: "FAMAT Algebra I, State Team" / "MATHCOUNTS, State Team" */
+export function setName(division: string, test: string, year = 0) {
+	return `${division === MATHCOUNTS ? '' : 'FAMAT '}${filterName(division, test, year)} Team`;
+}
 
 export function pickTeamQuestion(
 	division: string, asked: Set<string>, rng: () => number = Math.random, wholeOnly = false, test = '', year = 0
 ): TeamQuestion {
-	const inDivision = getBank().filter(q => (!division || q.division === division) && (!wholeOnly || hasAnswer(q)));
-	const inTest = inDivision.filter(q => matchesTest(q, test));
+	const all = getBank().filter(q => inDivision(q, division) && (!wholeOnly || hasAnswer(q)));
+	const inTest = all.filter(q => matchesTest(q, test));
 	const inYear = inTest.filter(q => matchesYear(q, year));
 	// a test with nothing for this kind of round falls back to the competition, then to the whole division
-	const pool = inYear.length ? inYear : inTest.length ? inTest : inDivision;
-	if (!pool.length) throw new Error(`No FAMAT Team questions${division ? ` for ${division}` : ``} in ${dataDir()}`);
+	const pool = inYear.length ? inYear : inTest.length ? inTest : all;
+	if (!pool.length) throw new Error(`No ${division || 'FAMAT'} Team questions in ${dataDir()}`);
 	let fresh = pool.filter(q => !asked.has(q.id));
 	if (!fresh.length) {
 		asked.clear();
@@ -386,6 +443,7 @@ function esc(str: string) {
 	return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 function imagePath(q: TeamQuestion): string {
+	if (q.mathcounts) return QuizGate.imagePath(q.mathcounts);
 	return path.join(dataDir(), 'images', `${q.id}.png`);
 }
 export function imageDataUri(q: TeamQuestion): string {
@@ -394,8 +452,12 @@ export function imageDataUri(q: TeamQuestion): string {
 }
 const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
 
-/** Worked solution of a Team question: data/famat/solutions/<id>.png (from famat-importer/build_team_solutions.py). */
+/**
+ * Worked solution of a Team question: data/famat/solutions/<id>.png (from famat-importer/build_team_solutions.py), or a
+ * MATHCOUNTS question's own.
+ */
 function solutionPath(q: TeamQuestion): string | null {
+	if (q.mathcounts) return QuizGate.solutionPath(q.mathcounts);
 	if (!/^[\w-]+$/.test(q.id)) return null;
 	const file = path.join(dataDir(), 'solutions', `${q.id}.png`);
 	return fs.existsSync(file) ? file : null;
@@ -411,7 +473,7 @@ export function solutionDataUri(q: TeamQuestion): string {
 function allAnswers(q: TeamQuestion) {
 	const parts = Object.entries(q.parts || {}).filter(([, v]) => v)
 		.map(([k, v]) => `${k}: <b>${esc(v!.split('|')[0])}</b>`);
-	if (q.ans) parts.push(`${parts.length ? 'final: ' : ''}<b>${esc(q.ans.split('|')[0])}</b>`);
+	if (q.ans) parts.push(`${parts.length ? 'final: ' : ''}<b>${esc(answerText(q, ''))}</b>`);
 	return parts.join(', ') || '?';
 }
 /** One Team question with its worked solution, for /quizsolution in a raid. */
@@ -429,10 +491,18 @@ function report(q: TeamQuestion, roomid = '') {
 	return QuizGate.reportButton(`team:${q.id}`, roomid);
 }
 
-function answerForm(roomid: string, qid: string, label: Label) {
-	const tag = `${qid}:${label || 'Q'}`;
+/** What a MATHCOUNTS answer is in, next to its box. */
+function unitHint(q: TeamQuestion) {
+	return q.mathcounts?.unit ? `<small>in <b>${esc(q.mathcounts.unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b></small> ` : ``;
+}
+/** Why the last answer was sent back (MATHCOUNTS). */
+function noteLine(note: string) {
+	return note ? `<div style="margin:4px 0;color:#c0392b"><b>${esc(note)}</b></div>` : ``;
+}
+function answerForm(roomid: string, q: TeamQuestion, label: Label) {
+	const tag = `${q.id}:${label || 'Q'}`;
 	return `<form data-submitsend="/msgroom ${roomid},/answer {raidanswer} ${tag}" style="margin:4px 0">` +
-		`<input name="raidanswer" placeholder="${label ? `Answer to part ${label}` : `Your answer`}" style="width:180px" autocomplete="off" /> ` +
+		`<input name="raidanswer" placeholder="${label ? `Answer to part ${label}` : `Your answer`}" style="width:180px" autocomplete="off" /> ${unitHint(q)}` +
 		`<button class="button" type="submit"><b>Submit</b></button> ` +
 		`<button class="button" name="send" value="/msgroom ${roomid},/answer skip ${tag}">Skip</button></form>`;
 }
@@ -443,16 +513,19 @@ function title(q: TeamQuestion) {
 	return `${esc(q.exam)} #${q.num}`;
 }
 
-export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomid: string): string {
+export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomid: string, note = ''): string {
+	const [[fast], [medium]] = speedTiers(seconds);
+	const typing = q.mathcounts ? `Calculators are allowed, as in the real Team round. Any finished form counts, like ` +
+		`<code>3/4</code> or <code>0.75</code>, <code>2sqrt3</code>, <code>3pi</code>. ` : ``;
 	return `<div class="infobox"><b>&#9876;&#65039; Raid round: you answer ${partName(label)}!</b> ` +
 		`<small>(your move is picked: answer to land it)</small> ` +
-		`<small>${title(q)} &middot; ${esc(q.division)} Team &middot; ${seconds}s</small>` +
+		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		answerForm(roomid, q.id, label) + FULLSCREEN + report(q) + ' ' +
+		noteLine(note) + answerForm(roomid, q, label) + FULLSCREEN + report(q) + ' ' +
 		`<small>${label ? `Only part ${label} counts for you. ` : ``}` +
-		`Right within 25s: 2x damage to the boss, within 50s: 1x, after that: 0.5x. ` +
+		`Right within ${fast}s: 2x damage to the boss, within ${medium}s: 1x, after that: 0.5x. ` +
 		`Skip or time runs out: random move at 0.5x. Wrong: random move that does no damage to the boss. ` +
-		`You can also type <code>/answer 12</code>.</small></div>`;
+		`${typing}You can also type <code>/answer 12</code>.</small></div>`;
 }
 
 /**
@@ -474,7 +547,7 @@ export function renderMeteor(q: TeamQuestion, roomid: string): string {
 	return `<div class="infobox"><b>&#9732;&#65039; Team Meteor! Everyone answers ${meteorWhat(label)} (${METEOR_SECONDS}s)</b> ` +
 		`<small>${title(q)}</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` + hint +
-		answerForm(roomid, q.id, label) + FULLSCREEN + report(q) + ' ' +
+		answerForm(roomid, q, label) + FULLSCREEN + report(q) + ' ' +
 		`<small>1 right: 1.25x damage to the boss this turn &middot; 2 right: 1.5x &middot; all 3 right: 3x.</small></div>`;
 }
 
@@ -486,7 +559,7 @@ export function renderPartResolved(
 		return renderPartResolved(q, label, typed, outcome)
 			.replace(/(Your move goes through\.|A random move was used\.)<\/div>$/, `${next}</div>`);
 	}
-	const key = esc((answerKey(q, label) || '?').split('|')[0]);
+	const key = esc(answerText(q, label));
 	const head = `<span style="float:right">${report(q)}</span>` +
 		`&#9876;&#65039; <small>${title(q)}${label ? ` part ${label}` : ``}</small> &mdash; `;
 	const was = `${label ? `Part ${label}` : `The answer`} was <b>${key}</b>.`;
@@ -507,23 +580,25 @@ export function renderPartResolved(
  * redraws it when the round changes and every few seconds for the clock.
  */
 export function renderFullPage(
-	q: TeamQuestion, label: Label, meteor: boolean, left: number, total: number, roomid: string, status = ''
+	q: TeamQuestion, label: Label, meteor: boolean, left: number, total: number, roomid: string, status = '', note = ''
 ): string {
 	const tag = `${q.id}:${label || 'Q'}`;
+	const clock = q.mathcounts ? `The clock is in the battle chat: this page can't redraw it without clearing what you're typing.` :
+		`The clock here refreshes every few seconds; the live bar is in the battle chat.`;
 	const what = meteor ? `Team Meteor! Everyone answers ${meteorWhat(label)}` : `You answer ${partName(label)}`;
 	return `<div class="pad" style="max-width:1100px;margin:0 auto">` +
 		`<h2 style="margin:0 0 6px">${meteor ? '&#9732;&#65039;' : '&#9876;&#65039;'} ${what}</h2>` +
-		`<small>${title(q)} &middot; ${esc(q.division)} Team</small>` +
-		`${QuizGate.renderTimer(left, total, 1000)}` +
-		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` +
+		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`}</small>` +
+		(q.mathcounts ? `` : QuizGate.renderTimer(left, total, 1000)) +
+		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` + noteLine(note) +
 		`<form data-submitsend="/msgroom ${roomid},/answer {raidanswer} ${tag}" style="margin:8px 0">` +
 		`<input name="raidanswer" class="textbox" placeholder="${label ? `Answer to part ${label}` : `Your answer`}" ` +
-		`style="font-size:20px;padding:8px;width:280px" autocomplete="off" /> ` +
+		`style="font-size:20px;padding:8px;width:280px" autocomplete="off" /> ${unitHint(q)}` +
 		`<button class="button" type="submit" style="font-size:18px;padding:8px 22px"><b>Submit</b></button> ` +
 		`<button class="button" name="send" value="/msgroom ${roomid},/answer skip ${tag}" style="font-size:16px;padding:8px 16px">Skip</button></form>` +
 		status +
 		`<div style="margin:12px 0"><button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button> ` +
-		`${report(q, roomid)} <small>Pick your move in the battle. The clock here refreshes every few seconds; the live bar is in the battle chat.</small></div></div>`;
+		`${report(q, roomid)} <small>Pick your move in the battle. ${clock}</small></div></div>`;
 }
 export function renderFullPageWaiting(
 	roomid: string | null, status = '', note = 'No raid question for you right now.'
@@ -535,7 +610,7 @@ export function renderFullPageWaiting(
 
 export function renderMeteorResolved(q: TeamQuestion, typed: string | undefined, right: boolean) {
 	const label = meteorLabel(q) ?? 'D';
-	const key = esc((answerKey(q, label) || '?').split('|')[0]);
+	const key = esc(answerText(q, label));
 	let verdict = `&#10060; You said ${esc(typed || '(skip)')}. `;
 	if (typed === undefined) verdict = `&#8987; <b>Time's up.</b> `;
 	if (right) verdict = `&#9989; <b>Correct!</b> `;
@@ -559,7 +634,7 @@ export function renderReviewMessages(log: RaidLogEntry[], maxImages = 4, perMess
 		const icon = e.outcome === 'correct' ? '&#9989;' : e.outcome === 'wrong' ? '&#10060;' : '&#9197;&#65039;';
 		let row = `<div style="margin-top:6px">${icon} <b>${i + 1}.</b> ${title(e.q)}${e.label ? ` part ${e.label}` : ``} ` +
 			`&mdash; you: <b>${esc(e.picked || 'no answer')}</b>, ` +
-			`answer: <b>${esc((answerKey(e.q, e.label) || '?').split('|')[0])}</b>` +
+			`answer: <b>${esc(answerText(e.q, e.label))}</b>` +
 			(e.q.sol ? ` &mdash; <a href="${esc(e.q.sol)}" target="_blank" rel="noopener">solutions</a>` : ``);
 		pics[i] = 0;
 		if (shown.has(e.q.id)) return row + `</div>`;
@@ -619,6 +694,9 @@ interface PartQuestion {
 	startAt: number;
 	endAt: number;
 	total: number;
+	/** MATHCOUNTS: why the last answer was sent back, and whether the Fullscreen tab shows the question as it is now */
+	note?: string;
+	onPage?: boolean;
 }
 
 interface Round {
@@ -713,7 +791,7 @@ export class RaidController {
 		this.division = division;
 		this.test = test;
 		this.year = year;
-		this.battle.room.add(`|-message|Raid questions from now on: FAMAT ${filterName(division, test, year)} Team.`);
+		this.battle.room.add(`|-message|Raid questions from now on: ${setName(division, test, year)}.`);
 		this.showFilterCard(true);
 		// nobody has started on the round in progress: deal it again from the new set
 		const round = this.round;
@@ -736,8 +814,7 @@ export class RaidController {
 	 */
 	showFilterCard(change = false) {
 		const host = this.host && this.battle.playerTable[this.host];
-		const name = filterName(this.division, this.test, this.year);
-		const head = `<b>&#128218; Raid questions:</b> FAMAT ${esc(name)} Team`;
+		const head = `<b>&#128218; Raid questions:</b> ${esc(setName(this.division, this.test, this.year))}`;
 		const when = `<small>A change applies from the next round, or right away if nobody has answered yet.</small>`;
 		const menus = renderFilterMenus(this.division, this.test, this.year, this.battle.roomid);
 		const verb = change ? 'uhtmlchange' : 'uhtml';
@@ -753,8 +830,7 @@ export class RaidController {
 
 	/** The host's own copy of the question-set card, with the menus. */
 	hostCard() {
-		const name = filterName(this.division, this.test, this.year);
-		const head = `<b>&#128218; Raid questions:</b> FAMAT ${esc(name)} Team`;
+		const head = `<b>&#128218; Raid questions:</b> ${esc(setName(this.division, this.test, this.year))}`;
 		const when = `<small>A change applies from the next round, or right away if nobody has answered yet.</small>`;
 		const menus = renderFilterMenus(this.division, this.test, this.year, this.battle.roomid);
 		return `<div class="infobox">${head} <small>(you're the host: pick below and it's set for everyone)</small>` +
@@ -775,8 +851,8 @@ export class RaidController {
 			try {
 				const id = `raidq${round.num}`;
 				const left = Math.max(1, Math.ceil((pq.endAt - Date.now()) / 1000));
-				to.sendTo(roomid, `|uhtml|${id}|${renderPart(pq.q, pq.label, PART_SECONDS, roomid)}`);
-				to.sendTo(roomid, `|uhtml|${id}t|${QuizGate.renderTimer(Math.min(left, PART_SECONDS), PART_SECONDS)}`);
+				to.sendTo(roomid, `|uhtml|${id}|${renderPart(pq.q, pq.label, pq.total, roomid, pq.note)}`);
+				to.sendTo(roomid, `|uhtml|${id}t|${QuizGate.renderTimer(Math.min(left, pq.total), pq.total)}`);
 			} catch {}
 		}
 	}
@@ -814,7 +890,7 @@ export class RaidController {
 			q = pickTeamQuestion(this.division, this.asked, Math.random, false, this.test, this.year);
 		} catch (err: any) {
 			console.error(`[teamraid] could not load a question: ${err.message}`);
-			this.battle.room.add(`|error|FAMAT Team data is missing on this server (data/famat/team.idx), so moves go through without questions. Tell the host.`).update();
+			this.battle.room.add(`|error|Team question data is missing on this server, so moves go through without questions. Tell the host.`).update();
 			return null;
 		}
 		const num = ++this.roundCount;
@@ -832,7 +908,7 @@ export class RaidController {
 		const now = Date.now();
 		const round: Round = this.round = {
 			num, kind, q, assign, open: new Map(), held: new Map(), results: new Map(), speed: new Map(),
-			startAt: now, endAt: now + PART_SECONDS * 1000, timeout: null, ticker: null, meteor: null, done: false,
+			startAt: now, endAt: now + secondsFor(q) * 1000, timeout: null, ticker: null, meteor: null, done: false,
 			skipped: new Set(),
 		};
 		// each player's part shows, with their own clock, once they pick their move
@@ -848,7 +924,7 @@ export class RaidController {
 					this.resolvePart(p, '', true);
 					continue;
 				}
-				p.sendRoom(`|uhtmlchange|raidq${round.num}t|${QuizGate.renderTimer(left, PART_SECONDS)}`);
+				p.sendRoom(`|uhtmlchange|raidq${round.num}t|${QuizGate.renderTimer(left, pq.total)}`);
 				if (left % 3 === 0) this.refreshFullPage();
 			}
 		}, 1000);
@@ -888,9 +964,10 @@ export class RaidController {
 	present(player: RoomBattlePlayer, round: Round, choice: string, rqid: number) {
 		const assigned = round.assign.get(player.slot);
 		if (!assigned) return;
+		const seconds = secondsFor(assigned.q);
 		let html;
 		try {
-			html = renderPart(assigned.q, assigned.label, PART_SECONDS, this.battle.roomid);
+			html = renderPart(assigned.q, assigned.label, seconds, this.battle.roomid);
 		} catch (err: any) {
 			console.error(`[teamraid] could not render ${assigned.q.id}: ${err.message}`);
 			round.assign.delete(player.slot);
@@ -899,11 +976,13 @@ export class RaidController {
 		const now = Date.now();
 		round.open.set(player.slot, {
 			q: assigned.q, label: assigned.label, choice, rqid, userid: player.id,
-			timeout: null, ticker: null, startAt: now, endAt: now + PART_SECONDS * 1000, total: PART_SECONDS,
+			timeout: null, ticker: null, startAt: now, endAt: now + seconds * 1000, total: seconds,
 		});
+		// the battle timer's turn is made for 75-second parts, so a longer question asks it for the time
+		if (assigned.q.mathcounts) this.battle.timer.allow(player, seconds);
 		const id = `raidq${round.num}`;
 		player.sendRoom(`|uhtml|${id}|${html}`);
-		player.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(PART_SECONDS, PART_SECONDS)}`);
+		player.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(seconds, seconds)}`);
 	}
 
 	/** What this player's Fullscreen tab shows right now. */
@@ -924,11 +1003,14 @@ export class RaidController {
 			return renderFullPageWaiting(roomid, status, done ? 'Answer in! Waiting for your teammates.' : undefined);
 		}
 		const left = Math.max(0, Math.ceil((pq.endAt - Date.now()) / 1000));
-		return renderFullPage(pq.q, pq.label, false, left, PART_SECONDS, roomid, status);
+		pq.onPage = !!pq.q.mathcounts;
+		return renderFullPage(pq.q, pq.label, false, left, pq.total, roomid, status, pq.note);
 	}
+	/** Redraw everyone's Fullscreen tab, except one with a MATHCOUNTS question already on it: that would clear their typing. */
 	refreshFullPage() {
+		const typing = [...this.round?.open.values() || []].filter(pq => pq.onPage).map(pq => pq.userid as ID);
 		try {
-			Chat.refreshPageFor('amcraid', this.battle.room);
+			Chat.refreshPageFor('amcraid', this.battle.room, false, typing);
 		} catch {}
 	}
 
@@ -1049,11 +1131,10 @@ export class RaidController {
 		round.open.delete(player.slot);
 		const id = `raidq${round.num}`;
 		player.sendRoom(`|uhtmlchange|${id}t|<div></div>`);
-		const key = answerKey(pq.q, pq.label);
-		const outcome: RaidLogEntry['outcome'] = !typed ? 'blank' : isCorrectAnswer(key, typed) ? 'correct' : 'wrong';
+		const outcome: RaidLogEntry['outcome'] = !typed ? 'blank' : isRight(pq.q, pq.label, typed) ? 'correct' : 'wrong';
 		round.results.set(player.slot, outcome);
-		const elapsed = Math.min((Date.now() - pq.startAt) / 1000, PART_SECONDS);
-		round.speed.set(player.slot, outcome === 'correct' ? speedMult(elapsed) : outcome === 'blank' ? TIMEOUT_MULT : 0);
+		const elapsed = Math.min((Date.now() - pq.startAt) / 1000, pq.total);
+		round.speed.set(player.slot, outcome === 'correct' ? speedMult(elapsed, pq.total) : outcome === 'blank' ? TIMEOUT_MULT : 0);
 		this.log(player).push({ q: pq.q, label: pq.label, picked: typed, outcome });
 		const result = outcome === 'correct' ? 'right' : outcome === 'wrong' ? 'wrong' : timedOut ? 'timeout' : 'skip';
 		if (player.id === pq.userid) {
@@ -1162,10 +1243,9 @@ export class RaidController {
 			this.stopTicker(meteor);
 			const id = `raidm${round.num}`;
 			const label = meteorLabel(round.q) ?? 'D';
-			const key = answerKey(round.q, label);
 			for (const p of this.party()) {
 				const typed = meteor.answers.get(p.slot);
-				const ok = !!typed && isCorrectAnswer(key, typed);
+				const ok = !!typed && isRight(round.q, label, typed);
 				if (ok) right++;
 				this.log(p).push({ q: round.q, label, picked: typed || '', outcome: ok ? 'correct' : typed ? 'wrong' : 'blank' });
 				const result = ok ? 'right' : typed ? 'wrong' : typed === '' ? 'skip' : 'timeout';
@@ -1224,13 +1304,17 @@ export class RaidController {
 			tag = m[1];
 			text = text.slice(0, m.index).trim();
 		}
-		if (text.toLowerCase() === 'skip') text = '';
+		const skip = text.toLowerCase() === 'skip';
+		if (skip) text = '';
 		if (!round || round.done) {
 			player.sendRoom(`|error|You don't have a raid question right now. Pick a move first!`);
 			return;
 		}
 		const pq = round.open.get(player.slot);
-		if (pq && (!tag || tag === `${pq.q.id}:${pq.label || 'Q'}`)) return this.resolvePart(player, text);
+		if (pq && (!tag || tag === `${pq.q.id}:${pq.label || 'Q'}`)) {
+			if (pq.q.mathcounts && !skip && this.sendBack(player, round, pq, text, !!tag)) return;
+			return this.resolvePart(player, text);
+		}
 		const meteorTag = `${round.q.id}:${meteorLabel(round.q) || 'Q'}`;
 		if (tag && !(round.meteor && tag === meteorTag)) {
 			player.sendRoom(`|error|That question is already over. Answer the current one!`);
@@ -1242,6 +1326,24 @@ export class RaidController {
 			return;
 		}
 		player.sendRoom(`|error|You don't have a raid question right now${round.assign.size ? ` (waiting for your teammates)` : ``}.`);
+	}
+
+	/**
+	 * MATHCOUNTS answers that aren't finished (6/8) or can't be read go back in the box with the reason, as in Blitz. The
+	 * clock keeps running. Returns false for an answer that can be graded.
+	 */
+	sendBack(player: RoomBattlePlayer, round: Round, pq: PartQuestion, text: string, fromCard: boolean) {
+		const grade = QuizGate.gradeTyped(pq.q.mathcounts!, text);
+		// an empty box from the card is a slip; a plain "/answer" is giving up
+		const note = grade.result === 'retry' ? grade.message! :
+			grade.result === 'blank' && fromCard ? `Type an answer first, or press Skip.` : '';
+		if (!note) return false;
+		pq.note = text ? `${text}: ${note}` : note;
+		player.sendRoom(`|uhtmlchange|raidq${round.num}|` +
+			renderPart(pq.q, pq.label, pq.total, this.battle.roomid, pq.note));
+		pq.onPage = false;
+		this.refreshFullPage();
+		return true;
 	}
 
 	/** A new request arrived for this player: anything still open from an older request is stale. */
@@ -1579,7 +1681,7 @@ export function renderLobby(lobby: RaidLobby, closed = '', viewer: ID = '') {
 	} else if (chosen) {
 		teamsRow += ` <small>(bring your own: ${OWN_TEAM_RULES})</small>`;
 	}
-	return `<div class="infobox"><b>&#9876;&#65039; Team Raid</b> <small>FAMAT ${div} Team questions</small><br />` +
+	return `<div class="infobox"><b>&#9876;&#65039; Team Raid</b> <small>${esc(setName(lobby.division, lobby.test, lobby.year))} questions</small><br />` +
 		`3 players vs. a raid boss. Players (${lobby.members.length}/3): ${players}` +
 		`${lobby.invited?.length ? ` <small>(invited: ${lobby.invited.map(id => esc(Users.get(id)?.name || id)).join(', ')})</small>` : ``}<br />` +
 		`${renderFilterMenus(lobby.division, lobby.test, lobby.year)}<small>(only ${names[0] || lobby.host} can change these; ` +
@@ -1627,7 +1729,7 @@ export function renderFilterMenus(division: string, test: string, year = 0, room
 		yrs = years(division);
 	} catch {}
 	const umbrella = ['Regional', 'Invitational'].filter(t => comps.some(c => c.endsWith(' ' + t)));
-	const divOptions: [string, string][] = [['any', 'All divisions'], ...divs.map(d => [d, d] as [string, string])];
+	const divOptions: [string, string][] = [['any', 'All FAMAT divisions'], ...divs.map(d => [d, d] as [string, string])];
 	// keep the current pick in the list even if this division has none of it, so the menus show what was set
 	if (test && !umbrella.includes(test) && !comps.includes(test)) comps.push(test);
 	if (year && !yrs.includes(year)) yrs.push(year);
@@ -1648,6 +1750,12 @@ export function renderFilterMenus(division: string, test: string, year = 0, room
  */
 export function fitFilter(division: string, test: string, year: number, keep = false) {
 	const notes: string[] = [];
+	// moving between FAMAT and MATHCOUNTS: the other contest's competitions mean nothing here
+	const known = division === MATHCOUNTS ? MATHCOUNTS_LEVELS : [...QuizGate.FAMAT_TESTS, 'Regional', 'Invitational'];
+	if (test && !known.includes(test)) {
+		notes.push(`${division === MATHCOUNTS ? MATHCOUNTS : 'FAMAT'} has no ${test} competition, so it went back to any.`);
+		test = '';
+	}
 	if (test && !questionCount(division, test)) {
 		const comp = filterName('', test).split(', ')[1];
 		notes.push(keep ?
@@ -1679,7 +1787,7 @@ export function renderAgain(roomid: string, ready: number, total: number, waitin
 export function renderInvite(lobby: RaidLobby, from: string) {
 	const names = lobby.members.map(id => esc(Users.get(id)?.name || id));
 	return `<div class="infobox"><b>&#9876;&#65039; ${esc(from)} invited you to a Team Raid</b> ` +
-		`<small>FAMAT ${esc(filterName(lobby.division, lobby.test, lobby.year))} Team questions, ` +
+		`<small>${esc(setName(lobby.division, lobby.test, lobby.year))} questions, ` +
 		`${lobby.teams === 'chosen' ? `your own team (${OWN_TEAM_RULES})` : `random teams`}</small><br />` +
 		`Players (${lobby.members.length}/3): ${names.join(', ')}<br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}"><b>Join</b></button> ` +

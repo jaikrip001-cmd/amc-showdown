@@ -26,13 +26,13 @@ function applyFilter(
 	context: Chat.CommandContext, room: Room | null, user: User, division: string, test: string, year: number
 ) {
 	const battle = room?.battle;
-	const name = TeamRaid.filterName(division, test, year);
+	const name = TeamRaid.setName(division, test, year);
 	TeamRaid.setDivision(user.id, division);
 	TeamRaid.setTest(user.id, test);
 	TeamRaid.setYear(user.id, year);
 	if (battle?.raid && battle.playerTable[user.id] && !battle.playerTable[user.id].isRaidBoss) {
 		battle.raid.setFilter(division, test, year);
-		return context.sendReply(`This raid now uses ${name} Team questions for everyone (from the next round).`);
+		return context.sendReply(`This raid now uses ${name} questions for everyone (from the next round).`);
 	}
 	const lobby = TeamRaid.lobbies.get(user.id);
 	if (lobby) {
@@ -40,9 +40,9 @@ function applyFilter(
 		lobby.test = test;
 		lobby.year = year;
 		TeamRaid.updateLobbyCard(lobby);
-		return context.sendReply(`Your raid will use ${name} Team questions for everyone.`);
+		return context.sendReply(`Your raid will use ${name} questions for everyone.`);
 	}
-	context.sendReply(`Raids you start will use ${name} Team questions.`);
+	context.sendReply(`Raids you start will use ${name} questions.`);
 }
 /** A competition or year with nothing left in the new choice goes back to "any". */
 function fitFilter(division: string, test: string, year: number, keep = false) {
@@ -127,7 +127,7 @@ export const commands: Chat.ChatCommands = {
 				division = parsed;
 			} catch (err: any) {
 				if (err instanceof Chat.ErrorMessage) throw err;
-				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx). Tell the host.`);
+				throw new Chat.ErrorMessage(`Team question data is missing on this server (data/famat/team.idx or data/mathcounts). Tell the host.`);
 			}
 			let test = TeamRaid.getTest(user.id);
 			let year = TeamRaid.getYear(user.id);
@@ -328,14 +328,14 @@ export const commands: Chat.ChatCommands = {
 		division(target, room, user) {
 			if (!target.trim()) {
 				const current = TeamRaid.getDivision(user.id);
-				return this.sendReply(`Your raids use ${current ? `${current} Team questions` : `Team questions from every division`}. ` +
+				return this.sendReply(`Your raids use ${current ? `${current} Team questions` : `Team questions from every FAMAT division`}. ` +
 					`Change it with /raid division [name] (or "any").`);
 			}
 			let division: string | null;
 			try {
 				division = TeamRaid.parseDivision(target);
 			} catch {
-				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+				throw new Chat.ErrorMessage(`Team question data is missing on this server (data/famat/team.idx or data/mathcounts).`);
 			}
 			if (division === null) {
 				throw new Chat.ErrorMessage(`Unknown division "${target}". Choose from: ${TeamRaid.divisions().join(', ')}, or "any".`);
@@ -356,7 +356,7 @@ export const commands: Chat.ChatCommands = {
 			}
 			const test = TeamRaid.parseTest(target);
 			if (test === null) {
-				throw new Chat.ErrorMessage(`Unknown competition "${target}". Try "feb reg", "march inv", "state", "national", "regional", "invitational" or "any".`);
+				throw new Chat.ErrorMessage(`Unknown competition "${target}". Try "feb reg", "march inv", "state", "national", "regional", "invitational" or "any" (MATHCOUNTS: school, chapter, state, national).`);
 			}
 			checkHost(room, user);
 			const cur = currentFilter(room, user);
@@ -365,7 +365,7 @@ export const commands: Chat.ChatCommands = {
 			try {
 				count = TeamRaid.questionCount(division, test);
 			} catch {
-				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+				throw new Chat.ErrorMessage(`Team question data is missing on this server (data/famat/team.idx or data/mathcounts).`);
 			}
 			if (test && !count) {
 				throw new Chat.ErrorMessage(`There are no ${division || ''} Team questions from ${test}. ` +
@@ -383,7 +383,7 @@ export const commands: Chat.ChatCommands = {
 				try {
 					division = TeamRaid.parseDivision(divText || '');
 				} catch {
-					throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+					throw new Chat.ErrorMessage(`Team question data is missing on this server (data/famat/team.idx or data/mathcounts).`);
 				}
 				const test = TeamRaid.parseTest(testText || '');
 				const year = TeamRaid.parseYear(yearText || '');
@@ -421,7 +421,7 @@ export const commands: Chat.ChatCommands = {
 			try {
 				count = TeamRaid.questionCount(cur.division, cur.test, year);
 			} catch {
-				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+				throw new Chat.ErrorMessage(`Team question data is missing on this server (data/famat/team.idx or data/mathcounts).`);
 			}
 			if (year && !count) {
 				throw new Chat.ErrorMessage(`There are no ${TeamRaid.filterName(cur.division, cur.test)} Team questions from ${year}. ` +
@@ -436,7 +436,7 @@ export const commands: Chat.ChatCommands = {
 				list = TeamRaid.years(cur.division, cur.test)
 					.map(y => `${y} (${TeamRaid.questionCount(cur.division, cur.test, y)})`);
 			} catch {
-				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+				throw new Chat.ErrorMessage(`Team question data is missing on this server (data/famat/team.idx or data/mathcounts).`);
 			}
 			this.sendReply(`Years with ${TeamRaid.filterName(cur.division, cur.test)} Team questions: ${list.join(', ') || 'none'}`);
 		},
@@ -447,23 +447,23 @@ export const commands: Chat.ChatCommands = {
 			try {
 				list = TeamRaid.tests(division).map(t => `${t} (${TeamRaid.questionCount(division, t)})`);
 			} catch {
-				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+				throw new Chat.ErrorMessage(`Team question data is missing on this server (data/famat/team.idx or data/mathcounts).`);
 			}
-			this.sendReply(`Competitions with ${division || 'any division'} Team questions: ${list.join(', ') || 'none'}`);
+			this.sendReply(`Competitions with ${division || 'any FAMAT division'} Team questions: ${list.join(', ') || 'none'}`);
 		},
 		divisions(target, room, user) {
 			let list: string[];
 			try {
 				list = TeamRaid.divisions().map(d => `${d} (${TeamRaid.questionCount(d)})`);
 			} catch {
-				throw new Chat.ErrorMessage(`FAMAT Team data is missing on this server (data/famat/team.idx).`);
+				throw new Chat.ErrorMessage(`Team question data is missing on this server (data/famat/team.idx or data/mathcounts).`);
 			}
-			this.sendReply(`FAMAT Team questions usable in raids: ${list.join(', ') || 'none'}`);
+			this.sendReply(`Team questions usable in raids: ${list.join(', ') || 'none'}`);
 		},
 		reload(target, room, user) {
 			this.checkCan('lockdown');
 			TeamRaid.reloadBank();
-			this.sendReply(`Reloaded the FAMAT Team question bank.`);
+			this.sendReply(`Reloaded the Team question bank.`);
 		},
 	},
 	raidhelp: [
@@ -485,12 +485,14 @@ export const commands: Chat.ChatCommands = {
 		`/raid leave - Leave the lobby you're in. /raid cancel - Close the lobby you're hosting.`,
 		`/raid division [name|any] - Choose the FAMAT division for raids you start (also for challenge battles you start). ` +
 		`In a raid battle, the host (the lobby host or challenger) can change it for the next round; it applies to everyone.`,
+		`/raid division mathcounts - Use MATHCOUNTS Team questions instead: all 3 players answer the whole question, with ` +
+		`${TeamRaid.MATHCOUNTS_SECONDS} seconds. /raid test school, chapter, state or national picks the level.`,
 		`/raid test [competition|any] - Choose the FAMAT competition, e.g. "feb reg", "march inv", "state", "national", ` +
 		`or "regional"/"invitational" for all of them. Works like /raid division. /raid tests lists the ones with Team questions.`,
 		`/raid year [year|any] - Choose the year, e.g. 2015. With a division and competition this is one exact test ` +
 		`(like 2015 January Regional Algebra I Team), so the whole party works the same paper. /raid years lists them.`,
 		`/raid set [division]|[competition]|[year] - Set all three at once (what the Set button on the raid cards does).`,
-		`/raid divisions - List the divisions that have FAMAT Team questions.`,
+		`/raid divisions - List the divisions that have Team questions, and MATHCOUNTS.`,
 		`Quickest way in: pick [Gen 9] AMC Team Raid (your own teams, Doubles Ubers rules, at most 2 restricted) or ` +
 		`[Gen 9] AMC Random Team Raid in the format list and click Battle! The raid starts once 3 players are searching.`,
 		`With friends: challenge one of them in either raid format, then invite the third with /raid invite [name] or the ` +

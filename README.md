@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.1.1** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.2.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -58,7 +58,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   `/answer C` still works). Once answered, the card collapses into a one-line result.
 - **Scaled timer with a live countdown**: more time for later, harder problems, and a bar that goes green, yellow, then red.
 - **Fullscreen questions**: a **Fullscreen** button on each card opens a wide tab with a much bigger problem and large answer buttons.
-- **Pick your difficulty**: `/quizlevel 8|10|12|mix`, per player, so a friend on AMC 8 can battle you on AMC 12.
+- **Pick your difficulty**: `/quizlevel 8|10|12|mix|famat|target`, per player, so a friend on AMC 8 can battle you on AMC 12.
 - **FAMAT mode (beta)**: `/quizlevel famat` swaps in FAMAT Individual test problems instead, narrowed by division
   (`/famatdivision`) and test (`/famattest`). Every battle opens with a card to pick these before your first move.
 - **FAMAT solutions**: in FAMAT mode the end-of-battle review shows the worked solution under every problem you missed,
@@ -66,10 +66,11 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Play vs. Mr. Commuting**: no one online? `/quizbot easy|normal|hard` starts a Random Battle against a server-run
   bot that plays by the same rules: it answers a problem from your own setting before each move, and its misses give
   you the boost. Any singles or doubles format works, with your own team too (see [Mr. Commuting](#mr-commuting)).
+- **MATHCOUNTS Target**: `/quizlevel target` uses MATHCOUNTS Target problems (2000 to 2025) in any battle. You type the answer.
 - **MATHCOUNTS Blitz**: a fast 1v1 format with random teams, using MATHCOUNTS Sprint and Countdown problems. You type the
   answer, with 45 seconds for each one. Play a friend or Mr. Commuting.
 - **Team Raid (beta)**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
-  questions together, with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
+  questions together (or MATHCOUNTS Team questions), with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
 - **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
@@ -151,6 +152,8 @@ up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Tea
   25s 2x, within 50s 1x, after that 0.5x. Skip or run out of time: random move at 0.5x. Wrong: random move that does no
   damage to the boss. A live round bar shows who has answered and who has picked a move. Anyone who hasn't picked a
   move after 2 minutes gets a random one at 0.5x, so one away player can't stall the raid.
+- **MATHCOUNTS Team questions** (pick MATHCOUNTS as the division) are played whole, with 120 seconds: within 40s 2x, within
+  80s 1x, after that 0.5x. An unfinished answer like `6/8` is sent back to fix. No Team Meteor.
 - **Team Meteor**: all three get 15 seconds to answer the question's final answer (the parts put together, like
   "DC/AB"), or part D when the key only has the parts. 1 right gives the party 1.25x
   damage that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed bonus. No part D, no Team Meteor.
@@ -176,6 +179,8 @@ Algebra I, January Regional, 2015:
 - `/raid test feb reg` (any Regional, Invitational, State, National, `regional`, `invitational` or `any`;
   `/raid tests` lists them)
 - `/raid year 2015` (or `any`; `/raid years` lists them)
+- `/raid division mathcounts`, then `/raid test school`, `chapter`, `state` or `national`, for MATHCOUNTS. Any division means any
+  FAMAT one, so MATHCOUNTS only comes up when it's picked.
 
 All three are also click-to-pick menus on the `/amchome` card, the lobby card and the card in the raid battle: open
 one, click a choice, and it's set. In a raid battle only the host gets the menus and teammates see what's set (if the
@@ -193,8 +198,9 @@ Each problem gets a time limit that rises steadily from problem 1 to problem 25 
 | AMC 10 | 45s        | 120s        |
 | AMC 12 | 60s        | 150s        |
 | FAMAT  | 45s        | 150s (#30)  |
+| MATHCOUNTS Target | 90s | 150s (#8)  |
 
-FAMAT tests have 30 problems, so their range is spread over 30 instead of 25. In `mix` mode each problem uses its own exam's range. The AMC 12 maximum matches Showdown's 150-second cap on a ladder
+FAMAT tests have 30 problems, so their range is spread over 30 instead of 25, and Target rounds have 8. In `mix` mode each problem uses its own exam's range. The AMC 12 maximum matches Showdown's 150-second cap on a ladder
 turn. Hosts can change this in `config/config.js`:
 
 - `quizseconds`: leave it out for the scaled timer, or set a number for one flat limit on every problem.
@@ -267,7 +273,7 @@ files land where the server looks:
 | `famat-solutions.zip`                 | `data/famat/solutions/`                                        | FAMAT review solutions   |
 | `famat-team-data.zip`                 | `data/famat/team.idx` and `data/famat/images/famatteam-*.png`  | Team Raid                |
 | `famat-team-solutions.zip`            | `data/famat/solutions/famatteam-*.png`                         | Team Raid recap          |
-| `mathcounts-<years>.zip`              | `data/mathcounts/` (make the folder; this one goes inside it)  | MATHCOUNTS Blitz         |
+| `mathcounts-<years>.zip`              | `data/mathcounts/` (make the folder; this one goes inside it)  | MATHCOUNTS Blitz, Target and Team Raid |
 
 PowerShell, from the repo folder: `Expand-Archive $HOME\Downloads\famat-team-data.zip -DestinationPath data -Force`
 (same for the others). Then copy `data\famat` to the server and restart it. Missing data never breaks a battle: moves
@@ -295,6 +301,14 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.2.0: MATHCOUNTS Target and Team
+- **Target** is a question set for normal battles, next to AMC and FAMAT: `/quizlevel target`, or **MATHCOUNTS Target** on any
+  problem menu. 688 problems from 2000 to 2025, with typed answers and 90 to 150 seconds. They count toward ratings.
+- **Team Raid** can use MATHCOUNTS Team questions: 830 of them. Pick **MATHCOUNTS** as the division, then a level (School, Chapter,
+  State, National) and a year. All three players answer the same question, with 120 seconds each.
+- The Fullscreen tab no longer clears what you're typing in these when another player's question changes.
+- No new download: they were already in the MATHCOUNTS zip from 2.1.1.
 
 ### 2.1.1: Every MATHCOUNTS year in Blitz
 - Ready for the 2000 to 2025 problems: about 6,350 for Blitz.

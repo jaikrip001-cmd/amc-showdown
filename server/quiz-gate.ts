@@ -21,6 +21,9 @@ import * as TypedAnswers from './typed-answers';
  * FAMAT mode (/quizlevel famat) uses FAMAT Individual test problems instead, from data/famat/ (same layout; entries
  * also carry contest: 'famat', division, round, of). Players narrow it with /famatdivision and /famattest.
  *
+ * MATHCOUNTS Target (/quizlevel target) uses the Target rounds from data/mathcounts/, with typed answers. The Team
+ * rounds are Team Raid's (see team-raid).
+ *
  * MATHCOUNTS Blitz (the [Gen 9] MATHCOUNTS Blitz format) has its own problems: MATHCOUNTS Sprint and Countdown, from
  * data/mathcounts/, which no other format uses. Answers are typed (see typed-answers) and every problem gets BLITZ_SECONDS.
  */
@@ -44,12 +47,18 @@ export function isBlitzFormat(formatid: string) {
 }
 /** Blitz: every problem gets the time of a real Countdown round */
 export const BLITZ_SECONDS = 45;
+/**
+ * MATHCOUNTS Target: the real round gives 6 minutes for each pair of problems. #1 to #8, on the same scale as the others,
+ * so the last ones get Showdown's 150s ladder turn cap.
+ */
+export const TARGET_TIME_RANGE: [number, number] = [90, 150];
 /** Seconds for this problem: scales with exam level and problem number, rounded to 5s. `scale` is a host multiplier. */
 export function secondsFor(q: QuizQuestion, scale = 1): number {
-	if (q.contest === 'mathcounts') return BLITZ_SECONDS;
+	const target = isTarget(q);
+	if (q.contest === 'mathcounts' && !target) return BLITZ_SECONDS;
 	const famat = q.contest === 'famat';
-	const [lo, hi] = famat ? FAMAT_TIME_RANGE : TIME_RANGES[q.level] || [QUIZ_SECONDS, QUIZ_SECONDS];
-	const t = Math.min(Math.max((q.num - 1) / ((famat ? q.of || 30 : 25) - 1), 0), 1);
+	const [lo, hi] = target ? TARGET_TIME_RANGE : famat ? FAMAT_TIME_RANGE : TIME_RANGES[q.level] || [QUIZ_SECONDS, QUIZ_SECONDS];
+	const t = Math.min(Math.max((q.num - 1) / ((target ? 8 : famat ? q.of || 30 : 25) - 1), 0), 1);
 	const secs = (lo + (hi - lo) * t) * (scale > 0 ? scale : 1);
 	return Math.max(10, Math.round(secs / 5) * 5);
 }
@@ -60,8 +69,8 @@ export const STAT_NAMES: Record<BoostStat, string> = {
 };
 export const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
-export type Level = '8' | '10' | '12' | 'mix' | 'famat';
-export const LEVELS: Level[] = ['8', '10', '12', 'mix', 'famat'];
+export type Level = '8' | '10' | '12' | 'mix' | 'famat' | 'target';
+export const LEVELS: Level[] = ['8', '10', '12', 'mix', 'famat', 'target'];
 
 export interface QuizQuestion {
 	/** permanent question ID, e.g. "amc10a-2020-05" (see questionId); anything saved about a question uses this */
@@ -94,8 +103,10 @@ export interface QuizQuestion {
 	accept?: string[];
 	/** MATHCOUNTS: path of the worked solution's picture in the data folder, if it has one */
 	solution?: string;
-	/** MATHCOUNTS: the modes this problem is for ('blitz' = Sprint and Countdown) */
+	/** MATHCOUNTS: the modes this problem is for ('blitz' = Sprint and Countdown, 'main' = Target, 'team-raid' = Team) */
 	use?: string[];
+	/** MATHCOUNTS: School, Chapter, State, National... */
+	stage?: string;
 	/** FAMAT: division ("Algebra I" ... "Calculus"), test type ("February Regional"), host, questions on the test */
 	division?: string;
 	round?: string;
@@ -135,6 +146,7 @@ const prefs = new Map<string, Level>();
 
 export function parseLevel(text: string): Level | null {
 	const t = text.trim().toLowerCase().replace(/^amc\s*/, '');
+	if (['target', 'mathcounts', 'mathcounts target'].includes(t)) return 'target';
 	if (t === 'famat' || t === 'mat' || t === 'mu alpha theta') return 'famat';
 	if (t === 'mix' || t === 'mixed' || t === 'all' || t === 'random') return 'mix';
 	return (t === '8' || t === '10' || t === '12') ? t : null;
@@ -148,10 +160,11 @@ export function setLevel(userid: string, level: Level) {
 }
 export function levelName(level: Level, userid?: string): string {
 	if (level === 'famat') return `FAMAT (${famatFilterName(userid ? getFamat(userid) : defaultFamat())})`;
+	if (level === 'target') return 'MATHCOUNTS Target';
 	return level === 'mix' ? 'a mix of AMC 8, 10 and 12' : `AMC ${level}`;
 }
 function levelLabel(l: Level) {
-	return l === 'mix' ? 'Mix' : l === 'famat' ? 'FAMAT' : 'AMC ' + l;
+	return l === 'target' ? 'MATHCOUNTS Target' : l === 'mix' ? 'Mix' : l === 'famat' ? 'FAMAT' : 'AMC ' + l;
 }
 
 // ---- FAMAT filters (per user, in memory): division and test type -------------------------------
@@ -265,7 +278,7 @@ export function famatBank(): QuizQuestion[] {
 	return fbank;
 }
 
-// ---- MATHCOUNTS (Blitz) ------------------------------------------------------
+// ---- MATHCOUNTS (Blitz, Target, Team) ----------------------------------------
 
 let mbank: QuizQuestion[] | null = null;
 let mbankDir = '';
@@ -274,6 +287,7 @@ let mbankDir = '';
 interface MathcountsEntry {
 	id: string;
 	year: number;
+	/** School, Chapter, State, National... */
 	level: string;
 	round: string;
 	use: string[];
@@ -335,7 +349,7 @@ export function loadMathcounts(dir = dataDir('mathcounts')): QuizQuestion[] {
 			questions.set(id, {
 				id, file: p.image.replace(/\.png$/, ''), contest: 'mathcounts', typed: true, level: 0,
 				exam: `${p.year} MATHCOUNTS ${p.level} ${p.round}`, year: p.year, num: p.number, of: MATHCOUNTS_COUNT[p.round],
-				round: p.round, ans: p.answer.trim(), unit: p.unit || '', use: Array.isArray(p.use) ? p.use : [], sol: '',
+				round: p.round, stage: p.level, ans: p.answer.trim(), unit: p.unit || '', use: Array.isArray(p.use) ? p.use : [], sol: '',
 				accept: Array.isArray(p.accept) ? p.accept.filter(a => typeof a === 'string') : undefined,
 				solution: p.solution && MATHCOUNTS_PICTURE.test(p.solution) ? p.solution : undefined,
 				difficulty, difficultyFrom: entry?.from ?? (difficulty !== undefined ? 'estimate' : undefined),
@@ -360,6 +374,17 @@ export function mathcountsBank(): QuizQuestion[] {
 /** The problems for Blitz: Sprint and Countdown only. */
 export function blitzBank(): QuizQuestion[] {
 	return mathcountsBank().filter(q => q.use?.includes('blitz') && (q.round === 'Sprint' || q.round === 'Countdown'));
+}
+function isTarget(q: QuizQuestion) {
+	return q.contest === 'mathcounts' && q.round === 'Target';
+}
+/** The problems for /quizlevel target: Target only. */
+export function targetBank(): QuizQuestion[] {
+	return mathcountsBank().filter(q => isTarget(q) && q.use?.includes('main'));
+}
+/** The problems for Team Raid: Team only. */
+export function mathcountsTeamBank(): QuizQuestion[] {
+	return mathcountsBank().filter(q => q.round === 'Team' && q.use?.includes('team-raid'));
 }
 
 /**
@@ -482,6 +507,7 @@ export function loadQuestions(dir = dataDir()): QuizQuestion[] {
 
 export function questionCount(level: Level, userid?: string): number {
 	if (level === 'famat') return famatCount(userid ? getFamat(userid) : defaultFamat());
+	if (level === 'target') return targetBank().length;
 	if (!bank) bank = loadQuestions();
 	return bank.filter(q => level === 'mix' || String(q.level) === level).length;
 }
@@ -530,6 +556,9 @@ export function pickQuestion(
 		const f = getFamat(userid);
 		pool = famatBank().filter(q => matchesFamat(q, f));
 		if (!pool.length) throw new Error(`No FAMAT questions for ${famatFilterName(f)} in ${dataDir('famat')}`);
+	} else if (level === 'target') {
+		pool = targetBank();
+		if (!pool.length) throw new Error(`No MATHCOUNTS Target questions in ${dataDir('mathcounts')}`);
 	} else {
 		if (!bank) bank = loadQuestions();
 		pool = bank.filter(q => level === 'mix' || String(q.level) === level);
@@ -667,7 +696,7 @@ function esc(str: string) {
 	return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function imagePath(q: QuizQuestion): string {
+export function imagePath(q: QuizQuestion): string {
 	return path.join(dataDir(q.contest || 'amc'), q.contest === 'mathcounts' ? '' : 'images', `${q.file || q.id}.png`);
 }
 /** File size of a problem's picture (0 if it's missing), for the shortest reading time in quiz-answers. */
@@ -689,7 +718,7 @@ export function reportButton(id: string, roomid = '') {
 }
 
 /** Worked solution image: data/famat/solutions/<id>.png (built by tools/famat-importer), or a MATHCOUNTS problem's own. */
-function solutionPath(q: QuizQuestion): string | null {
+export function solutionPath(q: QuizQuestion): string | null {
 	if (q.contest === 'mathcounts') {
 		const picture = q.solution && path.join(dataDir('mathcounts'), q.solution);
 		return picture && fs.existsSync(picture) ? picture : null;
@@ -769,12 +798,18 @@ export function renderSetup(level: Level, famat: FamatFilter, roomid = ''): stri
 }
 function setupName(level: Level, famat: FamatFilter) {
 	if (level === 'famat') return `FAMAT (${famatFilterName(famat)})`;
-	return level === 'mix' ? 'a mix of AMC 8, 10 and 12' : 'AMC ' + level;
+	return levelName(level);
 }
 /** The one line the setup card folds into once the first problem is up. */
 export function renderSetupDone(level: Level, famat: FamatFilter): string {
 	return `<div class="infobox"><small>📐 Problems this battle: <b>${esc(setupName(level, famat))}</b>. ` +
 		`Change it from the problem card.</small></div>`;
+}
+
+/** On a problem card: the menu for where the next problems come from. */
+function nextLevelMenu(level: Level, roomid: string) {
+	return dropdown('Next problems from', 'quizlevel', '/quizlevel',
+		LEVELS.map(l => [l, levelLabel(l)] as [string, string]), level, roomid);
 }
 
 export function renderQuestion(
@@ -785,8 +820,7 @@ export function renderQuestion(
 		`<button class="button" name="send" value="/answer ${l} ${q.id}" style="min-width:36px"><b>${l}</b></button>`).join(' ');
 	const skip = `<button class="button" name="send" value="/answer skip ${q.id}">Skip</button>`;
 	const full = `<button class="button" name="joinRoom" value="view-amcquiz">&#128421; Fullscreen</button>`;
-	const levelMenu = dropdown('Next problems from', 'quizlevel', '/quizlevel',
-		LEVELS.map(l => [l, levelLabel(l)] as [string, string]), level, roomid);
+	const levelMenu = nextLevelMenu(level, roomid);
 	const famatRows = level === 'famat' && famat ? renderFamatMenus(famat, roomid) : '';
 	const mode = level === 'famat' && famat ? `FAMAT: ${esc(famatFilterName(famat))}` : level === 'mix' ? 'mixed levels' : 'AMC ' + level;
 	const rules = forSwitch ?
@@ -818,18 +852,25 @@ function typedNote(note: string) {
 	return note ? `<div style="margin:4px 0;color:#c0392b"><b>${esc(note)}</b></div>` : '';
 }
 
-/** The problem card for a typed question (Blitz). `note`: why the answer they just typed was sent back. */
-export function renderTypedQuestion(q: QuizQuestion, seconds: number, roomid: string, forSwitch = false, note = ''): string {
+/**
+ * The problem card for a typed question (Blitz and Target). `note`: why the answer they just typed was sent back.
+ * `level`: the player's level, for the menu to change it; left out in Blitz, where levels don't apply.
+ */
+export function renderTypedQuestion(
+	q: QuizQuestion, seconds: number, roomid: string, forSwitch = false, note = '', level?: Level
+): string {
 	const full = `<button class="button" name="joinRoom" value="view-amcquiz">&#128421; Fullscreen</button>`;
 	const rules = forSwitch ?
 		`Right: you switch. Wrong, skip or timeout: you stay in and use a random move. ` :
 		`Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. `;
-	return `<div class="infobox"><b>&#9889; ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}</b> ` +
+	const levelMenu = level ? `<div style="margin:4px 0">${nextLevelMenu(level, roomid)}</div>` : '';
+	const calculator = isTarget(q) ? 'Calculators are allowed, as in the real Target round. ' : '';
+	return `<div class="infobox"><b>${isTarget(q) ? '&#127919;' : '&#9889;'} ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}</b> ` +
 		`<small>${esc(q.exam)} #${q.num} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		typedNote(note) + typedForm(q, roomid) +
-		`<div style="margin:4px 0">${full} ${reportButton(q.id)}</div>` +
-		`<small>${rules}Any finished form counts, like <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, ` +
+		`<div style="margin:4px 0">${full} ${reportButton(q.id)}</div>${levelMenu}` +
+		`<small>${rules}${calculator}Any finished form counts, like <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, ` +
 		`<code>2sqrt3</code>, <code>3pi</code>. You can also type <code>/answer 3/4</code>.</small></div>`;
 }
 
