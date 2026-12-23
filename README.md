@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.3.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.3.1** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -327,6 +327,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.3.1: Tidier setup card
+- **Commands** and **💬 Feedback** moved to the top right corner of the `/amchome` card, on the title line. They no longer
+  overlap the blue **Current** bar on narrower screens.
+- The `?` is back at the far right end of the **Current** bar.
 
 ### 2.3.0: Skills
 - New formats **[Gen 9] AMC Random Skills** and **[Gen 9] AMC Skills**, and a **Skills** tab on the `/amchome` card: the harder a

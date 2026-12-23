@@ -375,14 +375,15 @@ export function renderHome(userid: string, note = '') {
 		button('/amchome mode skills', '🧠 Skills', { active: state.mode === 'skills' }) + ' ' +
 		button('/amchome mode blitz', '⚡ Blitz', { active: state.mode === 'blitz' }) + ' ' +
 		button('/amchome mode raid', '🛡️ Team Raid', { active: state.mode === 'raid' });
-	// one small title line: the room intro above already has the big header and the tagline
-	const header = `<div><b>📐 Your AMC Showdown setup</b></div>`;
+	// one small title line: the room intro above already has the big header and the tagline. Commands and Feedback sit
+	// in its right corner; overflow:hidden keeps them on this line, so they can't push into the rows below
+	const corner = state.view !== 'main' ? `` : `<span style="float:right;margin-left:6px">` +
+		`${button('/amchome view commands', 'Commands', { small: true })} ` +
+		`${button('/feedback', '💬 Feedback', { small: true })}</span>`;
+	const header = `<div style="overflow:hidden">${corner}<b>📐 Your AMC Showdown setup</b></div>`;
 	let body: string;
 	if (state.view === 'main') {
-		body = `<div style="margin:6px 0">${toggle} <span style="float:right">` +
-			`${button('/amchome view commands', 'Commands', { small: true })} ` +
-			`${button('/feedback', '💬 Feedback', { small: true })}` +
-			`</span></div>`;
+		body = `<div style="margin:6px 0">${toggle}</div>`;
 		if (state.mode === 'raid') body += raidSettings(userid as ID);
 		else body += state.mode === 'blitz' ? blitzSettings(userid) : battleSettings(userid, state.mode);
 	} else {
