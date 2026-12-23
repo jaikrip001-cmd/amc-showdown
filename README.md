@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.1.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.1.1** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -295,6 +295,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.1.1: Every MATHCOUNTS year in Blitz
+- Ready for the 2000 to 2025 problems: about 6,350 for Blitz.
+- Answers can also be expressions (`4k`, `x+2`), times, dates and words, not only numbers.
+- The review shows the worked solution under each problem you missed, where MATHCOUNTS published one.
 
 ### 2.1.0: MATHCOUNTS Blitz
 - New format **[Gen 9] MATHCOUNTS Blitz**: 1v1 with random teams, using only MATHCOUNTS Sprint and Countdown problems, with 45

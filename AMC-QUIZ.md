@@ -75,13 +75,15 @@ problem. No other format uses those two rounds. The rules for right, wrong, skip
 - **Typed answers** (`server/typed-answers.ts`): any finished form of the exact value is right, whatever form the problem asks
   for: `3/4`, `0.75` and `75%`, or `5 1/4`, `21/4` and `5.25`. Also `2sqrt3`, `32pi`, `(2, 3)`, `1,440`. The problem's own unit
   is optional. Rounded values (`0.33` for 1/3) are wrong.
+- **Answers that aren't numbers:** expressions in any equal form (`x+2`, `72/c`), times (`4:30`), days, names and letters.
 - **Sent back, not marked wrong:** answers that aren't finished (`6/8`, `17*23`, `2^10`, `sqrt12`) or can't be read. The card says
   why without saying if it's right, and the clock keeps running. This also stops the answer box from doing the arithmetic.
 - **Ratings:** Blitz answers move the math rating and the question's rating, and questions are matched to the math rating, like
   AMC and FAMAT ones.
 
 Data: unzip each `mathcounts-*.zip` into `data/mathcounts/`. The server reads every `problems*.json` there (a list of `{id, year,
-level, round, use, number, answer, unit, image}`; `image` is the picture's path from that folder), so a new year is only one
+level, round, use, number, answer, unit, image}`; `image` is the picture's path from that folder; optional: `accept`, other answers that count, and `solution`, a
+picture of the worked solution, shown in the review for problems you missed), so a new year is only one
 more zip and a restart. `difficulty.json` is optional and takes the ids in those files; without it a problem gets an estimate from its level, round
 and number. Target and Team problems in the zips are loaded but not used yet. `exports.mathcountsdata` sets another folder.
 

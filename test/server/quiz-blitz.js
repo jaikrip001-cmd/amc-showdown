@@ -35,7 +35,7 @@ describe('Typed answers', () => {
 		check('wrong', [['80', '0.8', '%']]);
 	});
 	it('doesn\'t take rounded or different values', () => {
-		check('wrong', [['1/3', '0.33'], ['1/3', '0.3333333333'], ['sqrt(85)', '9.219544457'], ['36π', '36'], ['(2, 3)', '(3, 2)'], ['5 1/4', '51/4']]);
+		check('wrong', [['1/3', '0.33'], ['1/3', '0.3333333333'], ['sqrt(85)', '9.219544457'], ['36π', '36'], ['(2, 3)', '(3, 2)'], ['5 1/4', '51/4'], ['12.5', '125'], ['2.1', '21']]);
 	});
 	it('sends back unfinished and unreadable answers, right or not', () => {
 		check('retry', [
@@ -44,6 +44,27 @@ describe('Typed answers', () => {
 			['50,500', '50,50'], ['4', '<b>4</b>'], ['1:30 p.m.', '1:30'], ['4', '4'.repeat(80)],
 		]);
 		assert.equal(grade('4', '  '), 'blank');
+	});
+	it('reads expressions, times, dates and words', () => {
+		check('right', [
+			['4k', '4*k'], ['x+2', '2 + x'], ['72/c', '72/c days', 'days'], ['(3b)/g', '3b/g', 'boys'], ['9a^6b^2', '9b^2a^6'],
+			['m/(m−1)', '-m/(1-m)'], ['5x + 4y = −13', '-4y - 13 = 5x'], ['C^2/(4π)', 'c^2/4/pi'], ['4a+asqrt(5)', 'a(4+sqrt5)'],
+			['2x', 'y=2x'], ['s^2sqrt(2)', 's^2√2 units^2', 'units^2'], ['21π/2', '21/2 pi sq in', 'sq inches'],
+			['4:30', '4:30 PM', 'p.m.'], ['4:30', '4:30', 'p.m.'], ['9:00', '9 am', 'a.m.'], ['2:05', '2:05'], ['October 30', 'october 30'],
+			['20 (June)', '20'], ['54.4 (°F)', '54.4'], ['A, A, D, C', 'AADC'], ['CD', 'cd'], ['2^70,000', '2^70000'],
+		]);
+		check('wrong', [
+			['4k', '4m'], ['4k', '4'], ['x+2', 'x-2'], ['5x + 4y = −13', '5x+4y=13'], ['CD', 'DC'], ['4:30', '4:30 am', 'p.m.'],
+			['4:30', '4:31', 'p.m.'], ['B', 'C'], ['Tuesday', 'Thursday'],
+		]);
+		check('retry', [['4k', '4k)'], ['x+2', '$$'], ['5x + 4y = −13', '5x+4y']]);
+	});
+	it('takes the other accepted answers without letting them change what a miss is', () => {
+		const { gradeAnswer } = require('../../dist/server/typed-answers');
+		assert.equal(gradeAnswer('October 30', '10/30', '', ['10/30']).result, 'right');
+		assert.equal(gradeAnswer('CD', 'dc', '', ['DC']).result, 'right');
+		assert.equal(gradeAnswer('B', 'C', 'point', ['(15, 4)']).result, 'wrong');
+		assert.equal(gradeAnswer('1955', '55', '', ['‘55']).result, 'right');
 	});
 	it('shows keys readably', () => {
 		assert.equal(showAnswer('2sqrt(13)', 'units^2'), '2√13 units²');
@@ -70,6 +91,8 @@ describe('MATHCOUNTS Blitz', () => {
 		};
 		const first = [];
 		for (let n = 1; n <= 30; n++) first.push(entry('State', 'Sprint', ['blitz'], n));
+		first[0].solution = first[0].image;
+		first[1].solution = '../../etc/passwd.png';
 		first.push(entry('State', 'Target', ['main', 'skills'], 1), entry('State', 'Team', ['raid'], 1));
 		first.push({ ...entry('State', 'Sprint', ['blitz'], 99), image: '../../etc/passwd.png' });
 		fs.writeFileSync(path.join(dir, 'problems-2024.json'), JSON.stringify(first));
@@ -108,6 +131,9 @@ describe('MATHCOUNTS Blitz', () => {
 	it('loads every problems file, and uses only Sprint and Countdown', () => {
 		assert.equal(QuizGate.mathcountsBank().length, 33);
 		assert.equal(QuizGate.blitzBank().length, 31);
+		const q = QuizGate.findQuestion('mathcounts-2024-state-sprint-01');
+		assert(QuizGate.hasSolution(q));
+		assert(!QuizGate.hasSolution(QuizGate.findQuestion('mathcounts-2024-state-sprint-02')));
 		assert(QuizGate.blitzBank().every(q => ['Sprint', 'Countdown'].includes(q.round)));
 	});
 	it('gives questions their saved difficulty, or an estimate', () => {

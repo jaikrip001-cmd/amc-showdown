@@ -90,6 +90,10 @@ export interface QuizQuestion {
 	typed?: boolean;
 	/** typed answers: what the answer is in, like "cm^2" or "$" ('' = nothing) */
 	unit?: string;
+	/** typed answers: others that count too, but aren't shown as the answer */
+	accept?: string[];
+	/** MATHCOUNTS: path of the worked solution's picture in the data folder, if it has one */
+	solution?: string;
 	/** MATHCOUNTS: the modes this problem is for ('blitz' = Sprint and Countdown) */
 	use?: string[];
 	/** FAMAT: division ("Algebra I" ... "Calculus"), test type ("February Regional"), host, questions on the test */
@@ -276,8 +280,10 @@ interface MathcountsEntry {
 	number: number;
 	answer: string;
 	unit?: string;
+	accept?: string[];
 	/** the picture, from the data folder: "2024/2024-state-sprint-04.png" */
 	image: string;
+	solution?: string;
 }
 /**
  * A rough starting difficulty for a MATHCOUNTS problem that isn't in difficulty.json, on the same scale as the others:
@@ -300,6 +306,9 @@ function mathcountsDifficulty(level: string, round: string, num: number): number
 	return Math.round(lo + (hi - lo) * Math.min(Math.max((num - 1) / 29, 0), 1));
 }
 
+/** a picture's path inside data/mathcounts */
+const MATHCOUNTS_PICTURE = /^(?:[\w-]+\/)*[\w-]+\.png$/;
+
 /**
  * MATHCOUNTS problems of every round. The folder can hold any number of problems-*.json files (one per year or group of
  * years), so adding years is only unzipping them there. A file that can't be read is left out, not the whole folder.
@@ -318,7 +327,7 @@ export function loadMathcounts(dir = dataDir('mathcounts')): QuizQuestion[] {
 		}
 		for (const p of entries) {
 			if (!/^[\w-]+$/.test(p?.id) || typeof p.answer !== 'string' || !p.answer.trim()) continue;
-			if (!/^(?:[\w-]+\/)*[\w-]+\.png$/.test(p.image) || !fs.existsSync(path.join(dir, p.image))) continue;
+			if (!MATHCOUNTS_PICTURE.test(p.image) || !fs.existsSync(path.join(dir, p.image))) continue;
 			// other contests' IDs start with the contest too, and answers are saved under this one for good
 			const id = `mathcounts-${p.id}`;
 			const entry = saved.get(p.id) || saved.get(id);
@@ -327,6 +336,8 @@ export function loadMathcounts(dir = dataDir('mathcounts')): QuizQuestion[] {
 				id, file: p.image.replace(/\.png$/, ''), contest: 'mathcounts', typed: true, level: 0,
 				exam: `${p.year} MATHCOUNTS ${p.level} ${p.round}`, year: p.year, num: p.number, of: MATHCOUNTS_COUNT[p.round],
 				round: p.round, ans: p.answer.trim(), unit: p.unit || '', use: Array.isArray(p.use) ? p.use : [], sol: '',
+				accept: Array.isArray(p.accept) ? p.accept.filter(a => typeof a === 'string') : undefined,
+				solution: p.solution && MATHCOUNTS_PICTURE.test(p.solution) ? p.solution : undefined,
 				difficulty, difficultyFrom: entry?.from ?? (difficulty !== undefined ? 'estimate' : undefined),
 			});
 		}
@@ -562,7 +573,7 @@ export function pickBoostStat(rng: () => number = Math.random): BoostStat {
 
 /** What a typed answer is worth: right, wrong, blank, or sent back to be fixed (typed questions only). */
 export function gradeTyped(question: QuizQuestion, text: string) {
-	return TypedAnswers.gradeAnswer(question.ans, text, question.unit);
+	return TypedAnswers.gradeAnswer(question.ans, text, question.unit, question.accept);
 }
 /** The right answer, for people to read: "C", "D or E", "3/4 cm". */
 export function answerText(q: QuizQuestion): string {
@@ -677,8 +688,12 @@ export function reportButton(id: string, roomid = '') {
 		`title="Missing answer choices, wrong answer key, cut off...">&#128681; Report</button>`;
 }
 
-/** FAMAT worked solution image: data/famat/solutions/<id>.png (built by tools/famat-importer). */
+/** Worked solution image: data/famat/solutions/<id>.png (built by tools/famat-importer), or a MATHCOUNTS problem's own. */
 function solutionPath(q: QuizQuestion): string | null {
+	if (q.contest === 'mathcounts') {
+		const picture = q.solution && path.join(dataDir('mathcounts'), q.solution);
+		return picture && fs.existsSync(picture) ? picture : null;
+	}
 	if (q.contest !== 'famat' || !/^[\w-]+$/.test(q.id)) return null;
 	const file = path.join(dataDir('famat'), 'solutions', `${q.id}.png`);
 	return fs.existsSync(file) ? file : null;
@@ -695,7 +710,7 @@ export function renderSolution(q: QuizQuestion): string {
 	const sol = solutionDataUri(q);
 	const solHtml = sol ?
 		`<div><small><b>Solution</b></small></div><div style="margin:6px 0"><img src="${sol}" style="${IMG_STYLE}"></div>` :
-		`<div><small>No worked solution for this problem (its test's answer key has only letters).</small></div>`;
+		`<div><small>No worked solution for this problem (its test has only an answer key).</small></div>`;
 	return `<div class="infobox"><b>📖 ${esc(q.exam)} #${q.num}</b> &mdash; answer: <b>${esc(answerText(q))}</b>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>${solHtml}</div>`;
 }
@@ -900,9 +915,9 @@ export function renderReview(log: QuizLogEntry[], maxImages = 6): string {
 		}
 		return row.replace(/^<div style="margin-top:6px">/, `$&<span style="float:right">${reportButton(e.q.id)}</span>`) + `</div>`;
 	});
-	const famat = log.some(e => e.q.contest === 'famat');
+	const famat = log.some(e => e.q.contest === 'famat' || e.q.contest === 'mathcounts');
 	return `<div class="infobox"><b>📚 Quiz review: ${right}/${log.length} correct</b>` +
-		`<div><small>Problems you missed are shown below` + (famat ? ` with their worked solutions, where the FAMAT test has them` : ``) +
+		`<div><small>Problems you missed are shown below` + (famat ? ` with their worked solutions, where the test has them` : ``) +
 		(log.every(e => e.q.contest === 'mathcounts') ? `` : `; AMC entries link to the AoPS solutions`) + `. Something wrong with a problem? Press its &#128681; Report.</small></div>` +
 		`${rows.join('')}</div>`;
 }

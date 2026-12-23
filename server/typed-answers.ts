@@ -7,6 +7,8 @@
  * An answer has to be finished, so the checker can't be used as a calculator: 17*23, 2^10, 6/8 and sqrt(12) are sent
  * back ('retry') without saying if they are right. So is anything that can't be read. A retry costs nothing but time.
  *
+ * Keys that aren't numbers work too: lists and points, times, expressions with variables (any equal form), and words.
+ *
  * Nothing in here knows about battles or rounds, so any mode with typed answers can use it: gradeAnswer(key, typed, unit).
  */
 
@@ -25,6 +27,7 @@ export interface Grade {
 
 /** longest answer that is read */
 export const MAX_LENGTH = 60;
+const ALGEBRA_HELP = `Type it like 4k, x+2, 3b/g or 9a^6b^2.`;
 const HOW_TO_TYPE = `Type it like 12, -3/4, 2.5, 1 1/4, 2sqrt3 or 3pi.`;
 const ISSUES: Record<Issue, string> = {
 	'simplify': `Simplify your answer all the way, then send it again.`,
@@ -257,6 +260,76 @@ class Parser {
 	}
 }
 
+// ---- answers with variables ------------------------------------------------------
+
+/** Is this key an expression like 4k, x+2 or 72/c (not a word, a date or a point's letter)? */
+function isAlgebra(key: string) {
+	const letters = key.replace(/sqrt|pi/g, ' ');
+	return /[a-z]/.test(letters) && !/[a-z]{4}/.test(letters) && /[\d+\-/^(]/.test(key) && /^[\da-z+\-*/^(). =]+$/.test(key) &&
+		key.split('=').every(side => evaluate(side, 1) !== null);
+}
+/** The value of an expression with a made-up number for each letter (a different one each `round`), or null. */
+function evaluate(text: string, round: number): number | null {
+	const tokens = text.match(/sqrt|pi|\d+(?:\.\d+)?|\.\d+|[a-z]|[-+*/^()]|[^ ]/g) || [];
+	let i = 0;
+	const atom = (): number => {
+		const token = tokens[i++];
+		if (token === '(') {
+			const value = sum();
+			return tokens[i++] === ')' ? value : NaN;
+		}
+		if (token === 'sqrt') return Math.sqrt(atom());
+		if (token === 'pi') return Math.PI;
+		if (/^[a-z]$/.test(token)) return 1.3 + ((token.charCodeAt(0) * 0.6180339887 * round) % 1) * 2;
+		return /^[\d.]+$/.test(token) ? parseFloat(token) : NaN;
+	};
+	const power = (): number => {
+		const base = atom();
+		if (tokens[i] !== '^') return base;
+		i++;
+		if (tokens[i] !== '-') return base ** power();
+		i++;
+		return base ** -power();
+	};
+	const signed = (): number => {
+		if (tokens[i] !== '-') return power();
+		i++;
+		return -signed();
+	};
+	const product = (): number => {
+		let value = signed();
+		while (i < tokens.length && !/^[-+)]$/.test(tokens[i])) {
+			const operator = /^[*/]$/.test(tokens[i]) ? tokens[i++] : '*';
+			value = operator === '/' ? value / signed() : value * signed();
+		}
+		return value;
+	};
+	const sum = (): number => {
+		let value = product();
+		while (tokens[i] === '+' || tokens[i] === '-') value += tokens[i++] === '+' ? product() : -product();
+		return value;
+	};
+	const value = tokens.length ? sum() : NaN;
+	return i === tokens.length && Number.isFinite(value) ? value : null;
+}
+/** Two expressions are the same if they agree whatever the letters stand for; equations may also be rearranged. */
+function gradeAlgebra(key: string, typed: string): Grade {
+	const difference = (text: string, round: number) => {
+		const sides = text.split('=').map(side => evaluate(side, round));
+		if (sides.length > 2 || sides.some(side => side === null)) return null;
+		return sides.length === 2 ? sides[0]! - sides[1]! : sides[0];
+	};
+	// "y = 2x" for a key of 2x
+	if (!key.includes('=')) typed = typed.replace(/^[a-z] ?= ?/, '');
+	const rounds = [1, 2, 3, 4, 5].map(round => [difference(key, round), difference(typed, round)]);
+	if (rounds.some(([want, got]) => want === null || got === null)) return { result: 'retry', message: ALGEBRA_HELP };
+	if (key.includes('=') !== typed.includes('=')) return { result: key.includes('=') ? 'retry' : 'wrong', message: `Type the whole equation.` };
+	const scale = key.includes('=') ? rounds[0][1]! / rounds[0][0]! : 1;
+	const right = Number.isFinite(scale) && scale !== 0 &&
+		rounds.every(([want, got]) => Math.abs(want! * scale - got!) <= 1e-9 * Math.max(1, Math.abs(got!)));
+	return { result: right ? 'right' : 'wrong' };
+}
+
 // ---- units ---------------------------------------------------------------------
 
 /** different ways to write the same unit */
@@ -273,7 +346,8 @@ export function isPercent(unit: string) {
 }
 /** Every way to write this unit, longest first. */
 function unitNames(unit: string): string[] {
-	const u = clean(unit);
+	// "sq inches" and "square inches" are inches^2
+	const u = clean(unit).replace(/^(?:sq\.?|square) (.+)$/, '$1^2').replace(/^(?:cu\.?|cubic) (.+)$/, '$1^3');
 	if (!u) return [];
 	const names = new Set([u, u.replace(/s$/, ''), `${u}s`]);
 	const power = /^(.*?) ?\^([23])$/.exec(u);
@@ -327,23 +401,42 @@ function gradeList(key: { parts: string[], ordered: boolean }, typed: string): G
 	return { result: 'right' };
 }
 
-/** Times, ratios and words: compared as text, without spaces, dots and capitals. */
+const squash = (s: string) => s.replace(/[\s.,'"‘’]/g, '');
+
+/** 9:30, with a.m. or p.m. in the key or as its unit. */
+function gradeTime(key: string, typed: string, unit: string): Grade | null {
+	const time = /^(\d{1,2}):(\d\d)([ap]m)?$/.exec(squash(key));
+	const half = time?.[3] || /^[ap]m$/.exec(squash(clean(unit)))?.[0];
+	const got = /^(\d{1,2})(?::(\d\d))?([ap]m?)?$/.exec(squash(typed));
+	if (!time || !got) return null;
+	if (!got[2] && !got[3] && !half) return null;
+	const gotHalf = got[3] ? got[3][0] + 'm' : '';
+	// the card shows the unit, so only a half that's part of the key itself has to be typed
+	if (time[3] && !gotHalf) return { result: 'retry', message: `Add a.m. or p.m.` };
+	const right = Number(got[1]) === Number(time[1]) && (got[2] || '00') === time[2] && (!half || !gotHalf || gotHalf === half);
+	return { result: right ? 'right' : 'wrong' };
+}
+
+/** Ratios and words: compared as text, without spaces, dots and capitals. */
 function gradeText(key: string, typed: string): Grade {
 	const ratio = /^\d+( ?: ?\d+)+$/.test(key);
-	const squash = (s: string) => s.replace(/[\s.,'"]/g, '');
 	if (ratio) typed = typed.replace(/\bto\b|\//g, ':');
 	const [k, t] = [squash(key), squash(typed)];
-	if (k === t) return { result: 'right' };
-	if (/\d[ap]m$/.test(k) && /^\d+(:\d\d)?$/.test(t)) return { result: 'retry', message: `Add a.m. or p.m.` };
-	return { result: 'wrong' };
+	return { result: k === t ? 'right' : 'wrong' };
 }
 
 function gradeOne(key: string, typed: string, unit: string): Grade {
-	const cleanKey = clean(key).replace(/^(-?)\$ ?/, '$1');
+	// "20 (June)", "54.4 (°F)": a number with a note
+	const cleanKey = clean(key).replace(/^(-?)\$ ?/, '$1').replace(/^([-\d.,/ ]*\d) \([a-z°]+\)$/, '$1');
 	const want = Parser.read(isPercent(unit) ? cleanKey.replace(/ ?%$/, '') : cleanKey);
 	if (!want) {
 		const list = listParts(cleanKey);
-		return list ? gradeList(list, typed) : gradeText(cleanKey, dropUnit(typed, unit));
+		if (list) return gradeList(list, typed);
+		const time = gradeTime(cleanKey, typed, unit);
+		if (time) return time;
+		const name = unitNames(unit).find(n => typed.endsWith(` ${n}`));
+		const text = name ? typed.slice(0, -name.length).trim() : typed;
+		return isAlgebra(cleanKey) ? gradeAlgebra(cleanKey, text) : gradeText(cleanKey, text);
 	}
 
 	let text = dropUnit(typed, unit);
@@ -362,12 +455,20 @@ function gradeOne(key: string, typed: string, unit: string): Grade {
 	return { result: same(got.value, want.value) ? 'right' : 'wrong' };
 }
 
-/** Grade what a player typed against the key; "|" in a key separates different accepted answers. */
-export function gradeAnswer(key: string, typed: string, unit = ''): Grade {
+/**
+ * Grade what a player typed against the key; "|" in a key separates different accepted answers. `accept`: other answers
+ * that also count, but aren't shown as the answer ("Aug" for August).
+ */
+export function gradeAnswer(key: string, typed: string, unit = '', accept: string[] = []): Grade {
 	const text = clean(typed);
 	if (!text) return { result: 'blank' };
 	if (text.length > MAX_LENGTH) return { result: 'retry', message: `That's too long. ${HOW_TO_TYPE}` };
-	const grades = key.split('|').map(alternative => gradeOne(alternative, text, unit));
+	const keys = key.split('|');
+	// written just like the key, whatever that looks like (a space between digits matters: 5 1/4 isn't 51/4)
+	const plain = (s: string) => s.replace(/['"‘’]/g, '').replace(/ (?!\d)|(?<!\d) /g, '');
+	if ([...keys, ...accept].some(k => plain(clean(k)) === plain(text))) return { result: 'right' };
+	if (accept.some(k => gradeOne(k, text, unit).result === 'right')) return { result: 'right' };
+	const grades = keys.map(alternative => gradeOne(alternative, text, unit));
 	return grades.find(g => g.result === 'right') || grades.find(g => g.result === 'retry') || { result: 'wrong' };
 }
 
