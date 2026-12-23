@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.3.2** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.3.3** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -178,7 +178,7 @@ up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Tea
   25s 2x, within 50s 1x, after that 0.5x. Skip or run out of time: random move at 0.5x. Wrong: random move that does no
   damage to the boss. A live round bar shows who has answered and who has picked a move. Anyone who hasn't picked a
   move after 2 minutes gets a random one at 0.5x, so one away player can't stall the raid.
-- **MATHCOUNTS Team questions** (pick MATHCOUNTS as the division) are played whole, with 120 seconds: within 40s 2x, within
+- **MATHCOUNTS Team questions** (**MATHCOUNTS Team** on the `/amchome` card's Team Raid tab, or MATHCOUNTS as the division) are played whole, with 120 seconds: within 40s 2x, within
   80s 1x, after that 0.5x. An unfinished answer like `6/8` is sent back to fix. No Team Meteor.
 - **Team Meteor**: all three get 15 seconds to answer the question's final answer (the parts put together, like
   "DC/AB"), or part D when the key only has the parts. 1 right gives the party 1.25x
@@ -327,6 +327,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.3.3: MATHCOUNTS Team button
+- The **Team Raid** tab of the `/amchome` card has **FAMAT Team** and **MATHCOUNTS Team** buttons. MATHCOUNTS Team used to be
+  the last choice in the Division menu, where it was easy to miss.
+- With MATHCOUNTS Team picked, the menus are Level (School, Chapter, State, National) and Year.
 
 ### 2.3.2: Cleaner setup card
 - Thin lines now separate the steps on the `/amchome` card: the mode, the problems, starting a battle, and Mr. Commuting.

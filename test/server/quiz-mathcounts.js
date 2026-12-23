@@ -150,6 +150,32 @@ describe('MATHCOUNTS Target and Team', () => {
 			assert.equal(TeamRaid.questionCount(''), 0, 'every FAMAT division, so no MATHCOUNTS');
 			assert.equal(TeamRaid.setName('MATHCOUNTS', 'State'), 'MATHCOUNTS, State Team');
 		});
+		it('has its own button on the /amchome card, which swaps the FAMAT menus for its levels', async () => {
+			const lobby = Rooms.createChatRoom('mathcountsteamtest', 'MATHCOUNTS Team Test', {});
+			const [user] = users;
+			Users.users.set(user.id, user);
+			user.joinRoom(lobby.roomid);
+			let card = '';
+			user.connections[0].sendTo = (to, msg) => { if (msg.includes('|amchome|')) card = msg; };
+			const run = message => Chat.parse(message, lobby, user, user.connections[0]);
+			try {
+				await run('/amchome mode raid');
+				assert.match(card, /value="\/amchome raidset MATHCOUNTS\|any\|any">MATHCOUNTS Team</);
+				assert(card.includes('Division:'));
+				await run('/amchome raidset MATHCOUNTS|any|any');
+				assert.equal(TeamRaid.getDivision(user.id), 'MATHCOUNTS');
+				assert.match(card, /&#10003; MATHCOUNTS Team</);
+				assert.match(card, /\(4 questions\)/);
+				assert(card.includes('Level:') && !card.includes('Division:'));
+				await run('/amchome raidset MATHCOUNTS|State|2024');
+				assert.match(card, /\(3 questions\)/);
+				await run('/amchome raidset any|any|any');
+				assert.equal(TeamRaid.getDivision(user.id), '');
+				assert.match(card, /&#10003; FAMAT Team</);
+			} finally {
+				lobby.destroy();
+			}
+		});
 		it('drops a competition the other contest doesn\'t have', () => {
 			assert.equal(TeamRaid.fitFilter('MATHCOUNTS', 'February Regional', 0, true).test, '');
 			assert.equal(TeamRaid.fitFilter('', 'School', 0, true).test, '');

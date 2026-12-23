@@ -150,7 +150,7 @@ const RAID_RULES = [
 	`free response like <code>3/4</code>. Right = your move lands.`,
 	`If the question has a part D, everyone gets 15 seconds for <b>Team Meteor</b>: ` +
 	`1/2/3 right = 1.25x/1.5x/3x damage to the boss that turn.`,
-	`Or pick <b>MATHCOUNTS</b> as the division: everyone answers the same whole question, with ` +
+	`Or pick <b>MATHCOUNTS Team</b> as the question set: everyone answers the same whole question, with ` +
 	`${TeamRaid.MATHCOUNTS_SECONDS} seconds. Within 40 = 2x damage, within 80 = 1x, after that 0.5x.`,
 	`Any player can change the division or competition from the battle card; it applies from the next round.`,
 	`After the raid you get a review with worked solutions for every question you missed.`,
@@ -158,7 +158,7 @@ const RAID_RULES = [
 /** "?" next to Question set for the whole party, Team Raid */
 const SET_RULES = [
 	`When you host (Start Raid, or challenge friends), all 3 players get questions from this set and only you can change it.`,
-	`Pick a division, competition and year for one exact test, like Algebra I 2015 Jan Reg or MATHCOUNTS 2024 State.`,
+	`Pick FAMAT or MATHCOUNTS, then the menus narrow it to one exact test, like Algebra I 2015 Jan Reg or MATHCOUNTS 2024 State.`,
 	`If your raid lobby is already open, a change applies to it right away.`,
 ];
 /** "?" next to Teams, Team Raid */
@@ -276,7 +276,7 @@ function raidSettings(userid: ID) {
 		note = 'Team question data is missing on this server (data/famat/team.idx or data/mathcounts).';
 	}
 	const teams = guest ? guest.teams || 'random' : TeamRaid.getTeamMode(userid);
-	let html = `<div>3 players vs. a raid boss on ${division === TeamRaid.MATHCOUNTS ? 'MATHCOUNTS' : 'FAMAT'} Team questions.</div>`;
+	let html = `<div>3 players vs. a raid boss on FAMAT or MATHCOUNTS Team questions.</div>`;
 	if (!guest) {
 		html += section(`<b>Teams:</b> ${TeamRaid.renderTeamToggle(teams, '/amchome raidteams')} ${helpIcon('teamrules', TEAM_RULES)}`);
 	}
@@ -295,12 +295,20 @@ function raidSettings(userid: ID) {
 		const d = division || 'any', t = test || 'any', y = year ? `${year}` : 'any';
 		const yearOptions: [string, string][] = [['any', 'Any year'], ...years.map(n => [`${n}`, `${n}`] as [string, string])];
 		const pick = (dv: string, tv: string, yv: string) => `/amchome raidset ${dv}|${tv}|${yv}`;
+		const mathcounts = division === TeamRaid.MATHCOUNTS;
+		// MATHCOUNTS is a division to the raid code, but a contest of its own to players, so it gets a button. Changing
+		// contest starts from its whole set, since neither has the other's competitions; the active one keeps your picks.
+		const contests = button(mathcounts ? pick('any', 'any', 'any') : pick(d, t, y), 'FAMAT Team', { active: !mathcounts }) + ' ' +
+			button(mathcounts ? pick(d, t, y) : pick(TeamRaid.MATHCOUNTS, 'any', 'any'), 'MATHCOUNTS Team', { active: mathcounts });
+		const famatDivisions = divisions.filter(v => v !== TeamRaid.MATHCOUNTS);
 		const menus = [
-			QuizGate.picker('Division', divisionOptions(divisions, 'All FAMAT divisions'), d, v => pick(v, t, y)),
+			mathcounts ? '' :
+			QuizGate.picker('Division', divisionOptions(famatDivisions, 'All FAMAT divisions'), d, v => pick(v, t, y)),
+			mathcounts ? QuizGate.picker('Level', testOptions(tests, 'Any level', test), t, v => pick(d, v, y)) :
 			QuizGate.picker('Competition', testOptions(tests, 'Any competition', test), t, v => pick(d, v, y)),
 			QuizGate.picker('Year', yearOptions, y, v => pick(d, t, v)),
 		];
-		set += `<div style="margin-top:4px">${menus.join('')}</div>`;
+		set += `<div style="margin-top:4px">${contests}</div><div style="margin-top:4px">${menus.join('')}</div>`;
 	}
 	html += section(set + warning(note));
 	// with a raid open, this row leads back to it, or closes it so you can start over
@@ -544,6 +552,11 @@ export const commands: Chat.ChatCommands = {
 					const division = TeamRaid.parseDivision(divText || '');
 					const test = TeamRaid.parseTest(testText || '');
 					const year = TeamRaid.parseYear(yearText || '');
+					if (division === null && divText === TeamRaid.MATHCOUNTS) {
+						// its button is always there, so say why it can't be picked
+						note = `MATHCOUNTS Team questions are missing on this server (data/mathcounts).`;
+						break;
+					}
 					if (division === null || test === null || year === null) {
 						throw new Chat.ErrorMessage(`Unknown division, competition or year "${arg}".`);
 					}

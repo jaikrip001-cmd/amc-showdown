@@ -789,10 +789,13 @@ describe('Team Raid', () => {
 			host.joinRoom(lobbyRoom.roomid);
 			const sent = [];
 			host.sendTo = (to, msg) => sent.push(msg);
+			host.connections[0].sendTo = (to, msg) => sent.push(msg);
 			const home = () => sent.filter(m => m.startsWith('|uhtmlchange|amchome|')).at(-1) || '';
 			const run = message => Chat.parse(message, lobbyRoom, host, host.connections[0]);
 			try {
 				await run(`/amchome mode raid`);
+				await run(`/amchome raidset MATHCOUNTS|any|any`);
+				assert(home().includes('MATHCOUNTS Team questions are missing'), 'the button says why when there is no data');
 				await run(`/raid new`);
 				assert(home().includes('value="/raid card"') && home().includes('value="/raid cancel"'));
 				assert(!home().includes('value="/raid new"'));
