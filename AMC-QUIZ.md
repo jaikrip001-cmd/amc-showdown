@@ -63,6 +63,8 @@ minus damage taken from it, always brings the signature (bring-6-pick-4/3 format
   Pokémon), and when one of its Pokémon faints it sends in the one whose best attack does the most to yours. In
   doubles it picks a move and target for each active Pokémon (one Tera per side; ally moves go to its partner).
 - At the end the battle says how many problems it got right.
+- Chat: he comments on answers, faints, big hits and so on, at most 2 lines a turn, and on his life after 3 quiet turns. The
+  lines and how often he says them are in `server/quiz-bot-chat.ts`.
 
 **Dunce Cap** (held item, `data/items.ts`, alias Dunce Hat; add it in the client by importing `@ Dunce Cap`): when its holder's player answers wrong, `>quizresult` lowers the holder's
 active Pokémon one stage in the random stat instead of boosting the foe ("X's Dunce Cap activated! Its Sp. Atk fell!").

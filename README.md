@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.11.1** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -149,6 +149,7 @@ Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pi
   `/challenge Mr. Commuting, gen9ou`) or clicking his name and **Challenge** does the same.
 
 How he plays:
+- He talks during the battle, mostly about his commute, at most 2 lines a turn.
 - You play exactly as in a normal quiz battle: a problem before every move, from your level or FAMAT setting.
 - Before each of his moves he "answers" a problem from **your** setting too, after a few seconds of thinking.
   Right: the battle log says which problem he got, and he uses the move the raid boss AI picks (damage estimates,
@@ -436,6 +437,13 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.0: Mr. Commuting talks
+- Mr. Commuting now comments on the battle. He's a tired man in a midlife crisis who's just trying to commute: "I had dreams once.
+  Now I have a 7:42 train."
+- He talks about right and wrong answers (his and yours), switching, fainting, big hits, missed moves, his signature Pokémon, rain,
+  long battles, and winning or losing. When it's quiet for a few turns, he talks about his life.
+- He says at most 2 lines a turn. The lines are in `server/quiz-bot-chat.ts`, so new ones are easy to add.
 
 ### 2.11.1: README catch-up
 - New [Ratings](#ratings) and [Blitz](#blitz) sections, and the update list has 2.0.0 and 2.0.1, which were missing.
@@ -1035,6 +1043,7 @@ A few other things you might notice:
 | `data/rulesets.ts` | `Skills Mod`: the damage multipliers in battle |
 | `server/typed-answers.ts` | New: checks typed answers (MATHCOUNTS and AIME) |
 | `server/quiz-bot.ts` | New: Mr. Commuting, his signature Pokémon and his teams |
+| `server/quiz-bot-chat.ts` | New: what he says during the battle |
 | `server/team-picker.ts` | New: the window for picking a saved team before a search |
 | `server/chat-plugins/feedback.ts` | New: the Report buttons, `/feedback` and `/feedbacklist` |
 | `server/amc-version.ts` | New: which update the server is running, for `/amcversion` |

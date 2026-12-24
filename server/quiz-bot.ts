@@ -12,9 +12,11 @@
  * - Right: it uses the move the raid boss AI (sim/raid-boss-ai.ts) picks. Easy plays loosely, Hard sharply.
  * - Wrong: a random legal move, and the player's active Pokemon gets a random +1, just like a player's miss.
  * When one of its Pokemon faints it sends in the one that hits hardest, and it Terastallizes when that pays off.
+ * What he says during the battle is in server/quiz-bot-chat.ts.
  */
 import { Utils } from '../lib';
 import { Teams } from '../sim/teams';
+import { QuizBotChat } from './quiz-bot-chat';
 import * as QuizGate from './quiz-gate';
 import * as QuizSkills from './quiz-skills';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
@@ -333,12 +335,15 @@ export class QuizBotController {
 	answered = 0;
 	thinking: NodeJS.Timeout | null = null;
 	readonly signature: Signature | null;
+	/** what he says during the battle */
+	readonly chat: QuizBotChat;
 	constructor(battle: RoomBattle, difficulty: Difficulty, opponentId: ID, signature: Signature | null = null,
 		slot: SideID = 'p2') {
 		this.battle = battle;
 		this.difficulty = difficulty;
 		this.opponentId = opponentId;
 		this.signature = signature;
+		this.chat = new QuizBotChat(slot, () => battle.endType === 'forfeit');
 		// the signature's custom stats, Mega ability and power (logged like a player's input, so replays match)
 		if (signature) {
 			const info = {
