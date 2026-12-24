@@ -49,14 +49,17 @@ describe('Team Raid teammate bots', () => {
 			assert(rotom.moves.includes('Overheat') || rotom.moves.includes('overheat'));
 		});
 
-		it('has no status moves that the boss is immune to', () => {
+		it('has no moves that do nothing to the boss', () => {
+			const percentMoves = ['superfang', 'ruination', 'naturesmadness', 'endeavor', 'painsplit', 'finalgambit'];
 			const conditions = ['confusion', 'yawn', 'attract', 'taunt', 'encore', 'torment', 'disable', 'leechseed'];
 			for (const id of RaidBots.BOT_IDS) {
 				for (const { name, team } of RaidBots.RAID_BOTS[id].teams) {
 					for (const set of Teams.import(team)) {
 						for (const move of set.moves.map(m => Dex.moves.get(m))) {
+							const message = `${name}: ${set.species} has ${move.name}`;
+							assert(!percentMoves.includes(move.id), message);
 							if (move.category !== 'Status') continue;
-							assert(!move.status && !conditions.includes(move.volatileStatus), `${name}: ${set.species} has ${move.name}`);
+							assert(!move.status && !conditions.includes(move.volatileStatus) && move.target !== 'foeSide', message);
 						}
 					}
 				}

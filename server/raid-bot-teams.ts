@@ -7,8 +7,8 @@
  * Changed from the original lists, because the Pokemon can't learn the move: Iron Treads has Metal Sound for Screech,
  * Iron Jugulis Work Up for Nasty Plot, Hisuian Electrode Screech for Eerie Impulse, and Hydrapple Earth Power for Apple
  * Acid. Castform keeps Snowscape, which it can't learn either: its other option, Hail, would hurt the whole party.
- * Status moves the boss is immune to (Spore, Toxic, Leech Seed, Taunt, Encore...) were swapped for attacks, Helping Hand
- * and Swords Dance.
+ * Moves that do nothing to the boss (Spore, Toxic, Leech Seed, Taunt, Encore, Spikes, Pain Split...) were swapped for
+ * attacks, Helping Hand, Swords Dance and Synthesis.
  */
 export interface BotTeamText {
 	name: string;
@@ -601,7 +601,7 @@ Impish Nature
 IVs: 0 SpA
 - Body Press
 - Wood Hammer
-- Spikes
+- Drain Punch
 - Synthesis`,
 	},
 	{
@@ -688,7 +688,7 @@ IVs: 0 SpA / 0 Spe
 - Trick Room
 - Poltergeist
 - Power Whip
-- Pain Split
+- Synthesis
 
 Exeggutor-Alola @ Choice Specs
 Ability: Frisk
@@ -733,7 +733,7 @@ EVs: 252 HP / 4 Def / 252 Spe
 Timid Nature
 IVs: 0 Atk
 - Earth Power
-- Spikes
+- Giga Drain
 - Knock Off
 - Rapid Spin
 

@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.4.5** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.4.6** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -333,6 +333,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.4.6: No Spikes or Pain Split on the teammate bots
+- Spikes and Pain Split don't help against the raid boss, so they're gone from the bots' teams: Chesnaught has Drain Punch,
+  Toedscruel has Giga Drain, and Gourgeist has Synthesis.
 
 ### 2.4.5: Bigger part label in raids
 - **"Only part A counts for you."** on a raid question is now big and next to the answer box, instead of in the small print.
