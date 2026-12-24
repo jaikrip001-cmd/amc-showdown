@@ -4,9 +4,10 @@
  * (server/raid-bot-chat.ts), so his lines appear right after what they're about and never give away hidden information.
  *
  * To add a line, put it in LINES. {mon} is his own Pokemon. CHANCE is how often he bothers to comment on something.
- * He says at most 2 lines a turn, and only 1 about small things, so that the chat stays readable.
+ * He says at most 2 lines a turn, and only 1 about small things, so that the chat stays readable. His signature Pokemon
+ * has its own lines (SIGNATURE_LINES), which he always says.
  */
-import { BOT_NAME } from './quiz-bot';
+import { BOT_NAME, type Signature } from './quiz-bot';
 
 export type Moment =
 	'start' |
@@ -176,6 +177,46 @@ export const LINES: Record<Moment, string[]> = {
 	],
 };
 
+/** his signature Pokemon, by species id: the first time it comes out, and when it uses its power */
+export const SIGNATURE_LINES: Record<string, Record<'entrance' | 'power', string[]>> = {
+	rabsca: {
+		entrance: [
+			`This is Rabsca. It pushes a ball around all day. We get along.`,
+			`Rabsca, buddy. You and me against the morning.`,
+			`Meet Rabsca. It carries its whole life in front of it. Mine's in a briefcase.`,
+		],
+		power: [
+			`Look at Rabsca shine. I got a new tie once. It wasn't like this.`,
+			`Everybody gets a midlife crisis. Rabsca's comes with crystals.`,
+			`Go on, Rabsca. Sparkle. One of us should.`,
+		],
+	},
+	orbeetle: {
+		entrance: [
+			`This is EventHorizon. Nothing escapes it. Like my inbox.`,
+			`I named it EventHorizon. I was going through something.`,
+			`EventHorizon's here. Feel that weight? That's every Sunday night for me.`,
+		],
+		power: [
+			`EventHorizon just got bigger than my mortgage.`,
+			`Other guys buy a boat. I have a giant space beetle.`,
+			`Gigantamax. Finally, something in my life with some legroom.`,
+		],
+	},
+	heracross: {
+		entrance: [
+			`Heracross and I go way back. We both used to have better knees.`,
+			`Heracross, you're up. Show them what I was like at 22.`,
+			`This is Heracross. It lifts. I keep saying I'll start.`,
+		],
+		power: [
+			`Mega Heracross. This is what I thought 45 would look like.`,
+			`It only gets faster from here. If only the train did that.`,
+			`See, Heracross? It's never too late to reinvent yourself. I'm still deciding.`,
+		],
+	},
+};
+
 /** how often he comments, for what would come up nearly every turn (the rest: always) */
 const CHANCE: Partial<Record<Moment, number>> = {
 	right: 0.3, miss: 0.6, foeMiss: 0.5, foeBlank: 0.6, switchIn: 0.4, foeFaint: 0.7, bigHit: 0.5, missedMove: 0.7,
@@ -199,6 +240,9 @@ export class QuizBotChat {
 	readonly slot: string;
 	/** did the player forfeit or time out? */
 	readonly foeLeft: () => boolean;
+	readonly signature: Signature | null;
+	/** has his signature Pokemon come out yet? */
+	private signatureOut = false;
 	private turn = 0;
 	/** lines said this turn */
 	private said = 0;
@@ -217,8 +261,9 @@ export class QuizBotChat {
 	/** 2: the next line is the private half of a |split|, 1: the public half */
 	private split = 0;
 
-	constructor(slot: string, foeLeft: () => boolean = () => false) {
+	constructor(slot: string, signature: Signature | null = null, foeLeft: () => boolean = () => false) {
 		this.slot = slot;
+		this.signature = signature;
 		this.foeLeft = foeLeft;
 	}
 
@@ -241,9 +286,24 @@ export class QuizBotChat {
 		let lines = this.unused.get(moment);
 		if (!lines?.length) this.unused.set(moment, lines = [...LINES[moment]]);
 		const [text] = lines.splice(Math.floor(Math.random() * lines.length), 1);
+		this.speak(text.replace('{mon}', () => mon));
+	}
+	private speak(text: string) {
 		this.said++;
 		this.lastSpoke = this.turn;
-		this.waiting.push(text.replace('{mon}', () => mon));
+		this.waiting.push(text);
+	}
+	/** Something about his signature Pokemon, if that's who this is: always said. */
+	private saySignature(moment: 'entrance' | 'power', mon: string) {
+		if (!this.signature || mon !== this.signature.set.name) return false;
+		const lines = SIGNATURE_LINES[toID(this.signature.species)]?.[moment];
+		if (!lines) return false;
+		this.speak(lines[Math.floor(Math.random() * lines.length)]);
+		return true;
+	}
+	private sayPower(moment: 'tera' | 'dynamax' | 'mega', own: boolean, mon: string) {
+		if (!own) this.say('foePower');
+		else if (this.signature?.power !== moment || !this.saySignature('power', mon)) this.say(moment);
 	}
 	private sayOnce(moment: Moment) {
 		if (this.once.has(moment)) return;
@@ -287,7 +347,13 @@ export class QuizBotChat {
 			break;
 		case 'switch': case 'drag':
 			this.setHP(position, args[2]);
-			if (!own || !this.turn) break;
+			if (!own) break;
+			// even when it leads, before turn 1
+			if (!this.signatureOut && this.saySignature('entrance', mon)) {
+				this.signatureOut = true;
+				break;
+			}
+			if (!this.turn) break;
 			if (this.teamSize > 1 && this.fainted === this.teamSize - 1) {
 				if (!this.once.has('lastMon')) this.say('lastMon', mon);
 				this.once.add('lastMon');
@@ -305,13 +371,13 @@ export class QuizBotChat {
 			if (own && this.actor === this.slot && ['atk', 'spa'].includes(args[1]) && parseInt(args[2]) > 0) this.say('setup');
 			break;
 		case '-terastallize':
-			this.say(own ? 'tera' : 'foePower');
+			this.sayPower('tera', own, mon);
 			break;
 		case '-mega':
-			this.say(own ? 'mega' : 'foePower');
+			this.sayPower('mega', own, mon);
 			break;
 		case '-start':
-			if (args[1] === 'Dynamax') this.say(own ? 'dynamax' : 'foePower');
+			if (args[1] === 'Dynamax') this.sayPower('dynamax', own, mon);
 			break;
 		case '-weather':
 			if (args[0] === 'RainDance' && !args.includes('[upkeep]')) this.sayOnce('rain');

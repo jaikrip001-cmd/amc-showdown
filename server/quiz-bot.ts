@@ -343,7 +343,7 @@ export class QuizBotController {
 		this.difficulty = difficulty;
 		this.opponentId = opponentId;
 		this.signature = signature;
-		this.chat = new QuizBotChat(slot, () => battle.endType === 'forfeit');
+		this.chat = new QuizBotChat(slot, signature, () => battle.endType === 'forfeit');
 		// the signature's custom stats, Mega ability and power (logged like a player's input, so replays match)
 		if (signature) {
 			const info = {

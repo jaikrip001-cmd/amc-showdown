@@ -3,7 +3,7 @@
 const assert = require('assert').strict;
 const { makeUser } = require('../users-utils');
 const QuizBot = require('../../dist/server/quiz-bot');
-const { QuizBotChat, LINES } = require('../../dist/server/quiz-bot-chat');
+const { QuizBotChat, LINES, SIGNATURE_LINES } = require('../../dist/server/quiz-bot-chat');
 
 const sleep = ms => new Promise(resolve => { setTimeout(resolve, ms); });
 
@@ -75,12 +75,55 @@ describe('What Mr. Commuting says', () => {
 		assert(LINES.lastMon.map(text => text.replace('{mon}', 'Rabsca')).includes(said[1]), said[1]);
 	});
 
+	describe('about his signature Pokemon', () => {
+		const powers = {
+			tera: '|-terastallize|p2a: NAME|Psychic', dynamax: '|-start|p2a: NAME|Dynamax|Gmax', mega: '|-mega|p2a: NAME|NAME|Stone',
+		};
+		for (const signature of QuizBot.SIGNATURES) {
+			const { name } = signature.set;
+			const enter = `|switch|p2a: ${name}|${signature.species}, L80|100/100`;
+			const lines = SIGNATURE_LINES[signature.species.toLowerCase()];
+
+			it(`has lines for ${name} coming out and using its power`, () => {
+				const said = chat([enter, '|turn|2', powers[signature.power].replaceAll('NAME', name)], new QuizBotChat('p2', signature));
+				assert.equal(said.length, 2);
+				assert(lines.entrance.includes(said[0]), said[0]);
+				assert(lines.power.includes(said[1]), said[1]);
+				for (const text of [...lines.entrance, ...lines.power]) assert(!text.includes('|') && text.length < 120, text);
+			});
+		}
+
+		it('says them when it leads, even in a busy turn, and introduces it only once', () => {
+			const { entrance } = SIGNATURE_LINES.rabsca;
+			const enter = '|switch|p2a: Rabsca|Rabsca, L91|100/100';
+			const lead = new QuizBotChat('p2', QuizBot.TERA_RABSCA);
+			for (const line of ['|start', enter]) lead.read(line);
+			const intro = lead.flush().map(line => line.split('|')[3]);
+			assert.equal(intro.length, 2);
+			assert(entrance.includes(intro[1]), intro[1]);
+			const said = chat(['|faint|p2b: A', '|faint|p2a: B', enter, '|turn|2', enter], new QuizBotChat('p2', QuizBot.TERA_RABSCA));
+			assert(entrance.includes(said[2]));
+			assert(LINES.switchIn.map(text => text.replace('{mon}', 'Rabsca')).includes(said[3]), said[3]);
+		});
+
+		it('are not said about anyone else', () => {
+			const others = [
+				'|switch|p1a: Rabsca|Rabsca, L91|100/100', '|-terastallize|p1a: Rabsca|Psychic', '|turn|2',
+				'|switch|p2a: Mew|Mew, L80|100/100', '|turn|3', '|-terastallize|p2a: Mew|Fire',
+			];
+			const all = Object.values(SIGNATURE_LINES).flatMap(lines => [...lines.entrance, ...lines.power]);
+			const said = chat(others, new QuizBotChat('p2', QuizBot.TERA_RABSCA));
+			assert.equal(said.length, 3);
+			assert(said.every(text => !all.includes(text)));
+		});
+	});
+
 	it('talks about his life when it is quiet, and sees the end of the battle', () => {
 		says('idle', ['|turn|2', '|turn|3']);
 		says('win', ['|win|Mr. Commuting']);
 		says('lose', ['|win|Ann']);
 		says('tie', ['|tie']);
-		says('foeLeft', ['|win|Mr. Commuting'], new QuizBotChat('p2', () => true));
+		says('foeLeft', ['|win|Mr. Commuting'], new QuizBotChat('p2', null, () => true));
 	});
 
 	it('says at most 2 lines a turn, and not the same one again right away', () => {

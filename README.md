@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.1** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -437,6 +437,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.1: Mr. Commuting introduces his signature Pokémon
+- Tera Rabsca, EventHorizon and Mega Heracross each have their own lines, for when they first come out and when they Terastallize,
+  Gigantamax or Mega Evolve. He always says these, even when it leads the battle or the turn already has 2 lines.
 
 ### 2.12.0: Mr. Commuting talks
 - Mr. Commuting now comments on the battle. He's a tired man in a midlife crisis who's just trying to commute: "I had dreams once.
