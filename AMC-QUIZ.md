@@ -109,7 +109,7 @@ Doubles Ubers rules with at most 2 restricted legendaries; bring 3 to 6 Pokémon
 set at level 100: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Pokémon (double HP; Gen 9 has no Max
 Moves) or Eternamax Eternatus. The boss has 5x HP and +1 in every stat, and attacks back. It gets 10% more HP for each
 restricted legendary among the 3 Pokémon each player brings in (`RAID_RESTRICTED_HP` in `config/formats.ts`), in both formats. Status conditions (and confusion, Taunt, Encore, etc.) and percentage-based moves (Super Fang,
-Ruination, Nature's Madness, Endeavor, Pain Split, Final Gambit, Leech Seed) don't work on it. The party's attacks always go to
+Ruination, Nature's Madness, Endeavor, Pain Split, Final Gambit, Leech Seed, Ghost-type Curse, the salt from Salt Cure, the damage each turn from trapping moves) don't work on it, and Perish Song fails. Sandstorm and Hail do hurt it. The party's attacks always go to
 the boss, never to a teammate, and support moves (Helping Hand, Coaching, Heal Pulse, etc.) only work on teammates,
 never on the boss. Moves for your side or your allies (Reflect, Light Screen, Tailwind, Life Dew, Howl, Heal Bell,
 etc.) cover the whole party. The party wins by knocking the boss out.

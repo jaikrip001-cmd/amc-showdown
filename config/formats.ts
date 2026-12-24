@@ -26,7 +26,10 @@ The column value will be ignored for repeat sections.
 const RAID_PERCENT_MOVES = [
 	'superfang', 'ruination', 'naturesmadness', 'guardianofalola', 'endeavor', 'painsplit', 'finalgambit',
 	'fissure', 'sheercold', 'guillotine', 'horndrill',
+	'curse', // the Ghost-type one: the other Curse only targets the user
 ];
+/** what drains a share of the boss's huge HP every turn; the attacks that start one (Magma Storm, ...) still do damage */
+const RAID_PERCENT_VOLATILES = ['leechseed', 'saltcure', 'partiallytrapped', 'perishsong'];
 /**
  * Support moves that help one Pokemon. In a raid the party can only use them on each other, never on the boss.
  * Every adjacentAlly/adjacentAllyOrSelf move (Helping Hand, Coaching, Aromatic Mist, Acupressure, ...) counts,
@@ -110,6 +113,13 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 		const bossMon = boss.active[0];
 		if (bossMon && !bossMon.fainted) return bossMon;
 	},
+	// Perish Song would only knock out its own party, so it fails.
+	onTryMove(source, target, move) {
+		if (move.id !== 'perishsong') return;
+		this.add('-fail', source);
+		this.hint(`Perish Song doesn't work in a raid.`);
+		return null;
+	},
 	onTryHitPriority: 99,
 	onTryHit(target, source, move) {
 		const boss = this.sides[3]!;
@@ -172,13 +182,17 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 		if ((effect as any)?.status || effect?.effectType === 'Move') this.add('-immune', target);
 		return false;
 	},
-	onTryAddVolatile(status, target) {
+	onTryAddVolatile(status, target, source, effect) {
 		if (target.side !== this.sides[3]) return;
 		const blocked = ['confusion', 'yawn', 'attract', 'taunt', 'encore', 'torment', 'disable'];
-		// Leech Seed (and Sappy Seed's seeds) would drain 1/8 of the boss's huge HP every turn
-		if (blocked.includes(status.id) || status.id === 'leechseed') {
+		if (blocked.includes(status.id)) {
 			this.add('-immune', target);
-			if (status.id === 'leechseed') this.hint(`Percentage-based moves don't work on the raid boss.`);
+			return null;
+		}
+		if (RAID_PERCENT_VOLATILES.includes(status.id)) {
+			// an attack still did its damage, so only a status move says that it doesn't affect the boss
+			if ((effect as Move)?.category === 'Status') this.add('-immune', target);
+			this.hint(`Percentage-based moves don't work on the raid boss.`, true);
 			return null;
 		}
 	},

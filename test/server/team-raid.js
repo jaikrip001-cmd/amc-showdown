@@ -252,6 +252,71 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('percentage damage each turn', () => {
+		// everyone else splashes, so all the damage to the boss comes from this Pokemon
+		const make = (species, move, ability = 'noguard', bossMove = 'splash') => common.createBattle({
+			formatid: TeamRaid.RANDOM_FORMAT_ID,
+		}, [
+			[{ species, ability, moves: [move, 'splash'] }],
+			[{ species: 'Blissey', ability: 'shellarmor', moves: ['splash'] }],
+			[{ species: 'Chansey', ability: 'shellarmor', moves: ['splash'] }],
+			[{ species: 'Snorlax', ability: 'noguard', moves: [bossMove] }],
+		]);
+		const splash = battle => battle.makeChoices('move splash', 'move splash', 'move splash', 'move splash');
+
+		it('Curse from a Ghost type does nothing to the boss, and costs the user nothing', () => {
+			const battle = make('Dusclops', 'curse');
+			const [mon, boss] = [battle.p1.active[0], battle.p4.active[0]];
+			battle.makeChoices('move curse -2', 'move splash', 'move splash', 'move splash');
+			splash(battle);
+			assert.equal(boss.hp, boss.maxhp);
+			assert.equal(mon.hp, mon.maxhp);
+		});
+
+		it('Curse from any other type still boosts the user', () => {
+			const battle = make('Snorlax', 'curse');
+			battle.makeChoices('move curse', 'move splash', 'move splash', 'move splash');
+			assert.equal(battle.p1.active[0].boosts.atk, 1);
+		});
+
+		for (const [species, move] of [['Garganacl', 'saltcure'], ['Heatran', 'magmastorm'], ['Toxapex', 'infestation']]) {
+			it(`${move} only does the damage of its hit`, () => {
+				const battle = make(species, move);
+				const boss = battle.p4.active[0];
+				battle.makeChoices(`move ${move} -2`, 'move splash', 'move splash', 'move splash');
+				const { hp } = boss;
+				assert(hp < boss.maxhp);
+				assert(!boss.volatiles['saltcure'] && !boss.volatiles['partiallytrapped']);
+				splash(battle);
+				assert.equal(boss.hp, hp);
+			});
+		}
+
+		it('Perish Song fails, for the party too', () => {
+			const battle = make('Politoed', 'perishsong');
+			battle.makeChoices('move perishsong', 'move splash', 'move splash', 'move splash');
+			for (let i = 0; i < 4; i++) splash(battle);
+			assert(!battle.ended);
+			assert(battle.sides.every(side => side.active[0].hp === side.active[0].maxhp));
+		});
+
+		it('leaves the boss\'s own moves alone', () => {
+			const battle = make('Blissey', 'splash', 'shellarmor', 'saltcure');
+			const loc = battle.p4.active[0].getLocOf(battle.p2.active[0]);
+			battle.makeChoices('move splash', 'move splash', 'move splash', `move saltcure ${loc}`);
+			assert(battle.p2.active[0].volatiles['saltcure']);
+		});
+
+		it('Sandstorm and Hail still hurt the boss', () => {
+			for (const ability of ['sandstream', 'snowwarning']) {
+				const battle = make('Tyranitar', ability === 'snowwarning' ? 'hail' : 'splash', ability);
+				const boss = battle.p4.active[0];
+				battle.makeChoices(ability === 'snowwarning' ? 'move hail' : 'move splash', 'move splash', 'move splash', 'move splash');
+				assert.equal(boss.maxhp - boss.hp, Math.floor(boss.maxhp / 16));
+			}
+		});
+	});
+
 	describe('abilities', () => {
 		it('lets a party Intimidate lower only the boss, and the boss\'s Intimidate the whole party', () => {
 			const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
