@@ -31,7 +31,7 @@ export const RANKS: Rank[] = [
 export const UNRANKED = 'Unown';
 const UNRANKED_ICON = 'unownquestion';
 
-export type RatingKind = 'math' | 'battle';
+export type RatingKind = QuizRatings.RatingKind;
 /**
  * Rated questions (or ranked battles) before a player gets a rank: the first few move a rating by hundreds of points.
  * For math it's when their answers start to count for the questions' ratings too.
@@ -50,9 +50,9 @@ export function nextRank(rank: Rank): Rank | null {
 export function countOf(player: QuizRatings.PlayerRatings, kind: RatingKind) {
 	return kind === 'math' ? player.answers : player.battles;
 }
-/** A player's rank, or null (Unown) while they haven't played enough. */
+/** A player's rank, or null (Unown) while they haven't played enough. A rating set by an admin has its rank right away. */
 export function rankOf(player: QuizRatings.PlayerRatings, kind: RatingKind): Rank | null {
-	return countOf(player, kind) >= PLACEMENT[kind] ? rankFor(player[kind].rating) : null;
+	return countOf(player, kind) >= PLACEMENT[kind] || player.real?.[kind] ? rankFor(player[kind].rating) : null;
 }
 
 export interface Standing {

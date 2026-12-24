@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.10.2** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.10.3** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -274,6 +274,10 @@ Your math rating and your battle rating each have a rank. Everyone starts at 150
 - **Leaderboard:** `/leaderboard`, or **🏆 Ranks** on the `/amchome` card, lists everyone by math or battle rating, with
   their rank. Unlike the rest of My stats, everyone can see it.
 - The end of a battle says when you rank up or down.
+- **Setting a rating (admins only):** `/setrating sunkern` drops both of your ratings to 0. Any rank or number works, and
+  `/setrating math, sunkern` or `/setrating battle, 1200` sets just one. It moves with your answers and battles from there, and your
+  questions are picked near it. `/setrating off` brings your real rating back, with everything you played in between counted.
+  Question ratings, your opponents' ratings, Skills and the raid bots go by the real one the whole time.
 
 To swap a Pokémon or move a cutoff, change `RANKS` (or `PLACEMENT`, for how long you're Unown) at the top of `server/quiz-ranks.ts` and rebuild.
 
@@ -393,6 +397,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.10.3: Tank your rating
+- Admins can really set a rating: `/setrating sunkern`, or any rank or number. `/setrating off` brings the real one back.
+- It doesn't throw off question difficulty, other players' ratings, Skills or the raid bots, which all go by the real rating.
 
 ### 2.10.2: Random Helping Hand works in raids
 - When a wrong answer, a skip or a timeout picked **Helping Hand**, **Coaching** or **Aromatic Mist** as the random move in a

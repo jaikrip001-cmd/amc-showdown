@@ -265,8 +265,8 @@ function renderStats(userid: string, history: QuizHistory.PlayerHistory) {
 	const settling = (rating: { rd: number }) => rating.rd > QuizRatings.PROVISIONAL_RD ? 'still settling in' : `&plusmn;${Math.round(rating.rd)}`;
 	const missed = history.list({ missed: true }).length;
 	const cells = [
-		['Math rating', ...(now.answers ? [QuizRatings.showRating(now.math), `${settling(now.math)}<div style="margin-top:8px">${rankLine(now, 'math')}</div>`] : ['&ndash;', 'answer one in a 1v1 battle'])],
-		['Battle rating', ...(now.battles ? [QuizRatings.showRating(now.battle), `${settling(now.battle)}<div style="margin-top:8px">${rankLine(now, 'battle')}</div>`] : ['&ndash;', 'play a ranked battle'])],
+		['Math rating', ...(QuizRatings.isRated(now, 'math') ? [QuizRatings.showRating(now.math), `${settling(now.math)}<div style="margin-top:8px">${rankLine(now, 'math')}</div>`] : ['&ndash;', 'answer one in a 1v1 battle'])],
+		['Battle rating', ...(QuizRatings.isRated(now, 'battle') ? [QuizRatings.showRating(now.battle), `${settling(now.battle)}<div style="margin-top:8px">${rankLine(now, 'battle')}</div>`] : ['&ndash;', 'play a ranked battle'])],
 		['Right', ...(totals.all.count ? [`${percent(totals.all)}%`, `${totals.all.right} of ${totals.all.count}`] : ['&ndash;', 'none yet'])],
 		['Still missed', `${missed}`, missed ? button('view study', 'Study them') : 'all caught up'],
 	];
@@ -595,6 +595,36 @@ export const commands: Chat.ChatCommands = {
 	},
 	leaderboardhelp: [
 		`/leaderboard [math | battle] - Opens the leaderboard, with everyone's rank by math rating or battle rating, and what each rank takes. Also /ranks.`,
+	],
+	setrating(target, room, user) {
+		this.checkCan('lockdown');
+		const parts = target.split(',').map(part => part.trim());
+		const value = parts.pop() || '';
+		const kinds = parts.length && Object.hasOwn(BOARDS, toID(parts[parts.length - 1])) ?
+			[toID(parts.pop()) as string as QuizRanks.RatingKind] : Object.keys(BOARDS) as QuizRanks.RatingKind[];
+		const name = parts.join(' ') || user.name;
+		const userid = toID(name);
+		const rank = QuizRanks.RANKS.find(r => toID(r.name) === toID(value));
+		const off = toID(value) === 'off';
+		const rating = rank ? rank.from : /^-?[0-9]{1,4}$/.test(value) ? Number(value) : null;
+		if (!userid || (rating === null && !off)) return this.parse('/help setrating');
+		if (userid.startsWith('guest')) throw new Chat.ErrorMessage(`Guests don't get ratings, since guest names are reused.`);
+		const book = QuizRatings.ratings();
+		const lines = kinds.map(kind => {
+			if (off && !book.player(userid).real?.[kind]) return `${BOARDS[kind]}: it's already the real one`;
+			const [before, after] = QuizRatings.setRating(userid, kind, rating, user.id);
+			return `${BOARDS[kind]}: <b>${QuizRatings.showChange(before, after)}</b> ` +
+				QuizRanks.renderRank(QuizRanks.rankOf(book.player(userid), kind));
+		});
+		const undo = `/setrating ${userid === user.id ? '' : `${userid}, `}${kinds.length === 1 ? `${kinds[0]}, ` : ''}off`;
+		this.sendReplyBox(`<b>${esc(name)}</b><br />${lines.join('<br />')}` + (off ? '' :
+			`<br /><small>The real rating is kept, with what you play from here on. To go back to it: <code>${undo}</code></small>`));
+	},
+	setratinghelp: [
+		`/setrating [rank or number] - Really sets your math and battle ratings, like /setrating sunkern or /setrating 1200. Requires: ~`,
+		`/setrating [math | battle], [rank or number] - Sets only one of them. Requires: ~`,
+		`/setrating [user], [math | battle], [rank or number] - Does it for someone else (math or battle is optional). Requires: ~`,
+		`/setrating off - Goes back to the real rating, as if it had never been set. It works with a user, math and battle too.`,
 	],
 	myquestions: 'mystats',
 	async mystats(target, room, user, connection) {

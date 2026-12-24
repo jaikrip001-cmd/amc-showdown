@@ -53,6 +53,37 @@ describe('Ratings: Glicko-2, math, battle and question ratings', () => {
 		assert.equal(book.question(question(undefined, { difficultyFrom: undefined })).rating.rd, 350);
 	});
 
+	it('can set a rating: only the shown one tanks, and undoing it leaves no trace', () => {
+		const questions = () => {
+			n = 0;
+			return [...Array(60)].map((_, i) => question(20 + i % 25));
+		};
+		const events = questions().map((q, i) => answer('rk', q, i % 3 > 0));
+		const battles = [...Array(6)].map((_, i) => ({ time: 1e12 + i * 600000 + 5, p1: 'rk', p2: 'pal', score: i % 2, format: 'x' }));
+		const change = (at, kind, rating) => ({ time: 1e12 + at * 60000 + 1, userid: 'rk', kind, rating, by: 'rk' });
+		const text = list => list.map(e => JSON.stringify(e)).join('\n');
+		const build = changes => Ratings.buildBook(text(events), text(battles), bookOf(questions()), text(changes));
+		const plain = build([]);
+		const tanked = build([change(40, 'math', 0), change(20, 'battle', 0)]);
+		const undone = build([change(40, 'math', 0), change(20, 'battle', 0), change(50, 'math', null), change(45, 'battle', null)]);
+		const close = (a, b) => assert(Math.abs(a - b) < 0.01, `${a} is ${b}`);
+
+		const [was, now, back] = [plain, tanked, undone].map(book => book.player('rk'));
+		assert(now.math.rating < 700 && now.math.rating > 0, `answers move it from there: ${now.math.rating}`);
+		assert(now.battle.rating < 400);
+		assert.equal(now.answers, was.answers);
+		for (const kind of ['math', 'battle']) {
+			close(Ratings.realRating(now, kind).rating, was[kind].rating);
+			close(back[kind].rating, was[kind].rating);
+			assert(!back.real?.[kind]);
+		}
+		for (const book of [tanked, undone]) {
+			close(book.player('pal').battle.rating, plain.player('pal').battle.rating);
+			for (const [id, q] of plain.questions) close(book.questions.get(id).rating.rating, q.rating.rating);
+		}
+		assert([...plain.questions.values()].some(q => q.answers), 'some questions did move');
+	});
+
 	it('moves the math rating on right and wrong answers, more for a miss on an easy question', () => {
 		const easy = question(14);
 		const hard = question(46);

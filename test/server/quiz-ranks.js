@@ -66,6 +66,7 @@ describe('Ranks and the leaderboard', () => {
 			user.disconnectAll();
 			user.destroy();
 		});
+		const makeAdmin = () => { user.tempGroup = '~'; };
 		const run = async text => {
 			sent = [];
 			await Chat.parse(text, null, user, connection);
@@ -85,6 +86,32 @@ describe('Ranks and the leaderboard', () => {
 			assert(page.includes('pokemon="unownquestion"') && page.includes('(2/10)'));
 			page = await run('/rating');
 			assert(page.includes('Porygon') && page.includes('Unown'));
+		});
+
+		it('lets an admin really set a rating, by rank or number, and undo it', async () => {
+			const { players } = Ratings.ratings();
+			const me = () => players.get(user.id);
+			players.set(user.id, player(1550, 12, 1900, 20));
+			await run('/setrating sunkern');
+			assert.equal(me().math.rating, 1550, 'admins only');
+			makeAdmin();
+			let page = await run('/setrating Sunkern');
+			assert(page.includes('1550 &rarr; 0') && page.includes('1900 &rarr; 0') && page.includes('/setrating off'));
+			page = await run('/rating');
+			assert.equal(page.split('Sunkern').length, 3, 'math, which was still Unown, and battle');
+			assert.equal(Ranks.leaderboard('math').standings[0].rank.name, 'Sunkern');
+			await run('/setrating math, 1200');
+			assert.deepEqual([me().math.rating, me().battle.rating], [1200, 0]);
+			for (const bad of ['', 'magikarp2', 'math', '99999']) await run(`/setrating ${bad}`);
+			assert.deepEqual([me().math.rating, me().battle.rating], [1200, 0]);
+			await run('/setrating Some One, battle, luvdisc');
+			assert.equal(players.get('someone').battle.rating, 10);
+			assert.equal(Ranks.leaderboard('battle').standings.length, 2, 'without any battles too');
+			await run('/setrating math, off');
+			assert.deepEqual([me().math.rating, me().battle.rating], [1550, 0]);
+			await run('/setrating off');
+			assert.equal(me().battle.rating, 1900);
+			assert.equal(Ranks.rankOf(me(), 'math'), null, 'back to Unown');
 		});
 	});
 });

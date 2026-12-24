@@ -50,7 +50,7 @@ export function tierFor(chance: number): SkillTier {
 /** How likely this player is to get this question right. */
 export function chanceFor(userid: string, q: QuizQuestion): number {
 	const book = QuizRatings.ratings();
-	return Glicko.expectedScore(book.current(userid).math, book.question(q).rating);
+	return Glicko.expectedScore(QuizRatings.realRating(book.current(userid), 'math'), book.question(q).rating);
 }
 
 /** What one answer does, for `>quizskill p1 {...}` */

@@ -1207,7 +1207,7 @@ export const commands: Chat.ChatCommands = {
 		const r = QuizRatings.ratings().current(userid);
 		const row = (label: string, kind: QuizRanks.RatingKind, what: string, none: string) => {
 			const [rating, count, rank] = [r[kind], QuizRanks.countOf(r, kind), QuizRanks.rankOf(r, kind)];
-			const shown = count ? `<strong>${QuizRatings.showRating(rating)}</strong> &plusmn;${Math.round(rating.rd)}` :
+			const shown = QuizRatings.isRated(r, kind) ? `<strong>${QuizRatings.showRating(rating)}</strong> &plusmn;${Math.round(rating.rd)}` :
 				'not rated yet';
 			return `<tr><td><strong>${label}</strong></td><td>${shown}</td><td>${QuizRanks.renderRank(rank)}</td>` +
 				`<td><small>${count ? `${count} ${what}` : none}</small></td></tr>`;

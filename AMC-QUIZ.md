@@ -327,9 +327,13 @@ volatility. Each answer or ranked battle is its own rating period, so ratings mo
   comes from the easiest fifth of the setting, and aims 400 below instead (about 9 in 10 right). Turn it off with
   `Config.quizmatching = false`.
 
-Only the answers (`logs/answers.jsonl`) and ranked results (`logs/ranked.jsonl`) are saved. The ratings are worked out
+**Set ratings:** `/setrating [user], [math|battle], [rank or number]` (admins) adds a line to `logs/setratings.jsonl`. The rating
+starts over from there with a deviation of 60 (`SET_RD`), and the one the player would have without it is kept next to it (`real`).
+`off` goes back to that one. Question ratings, opponents' battle ratings, Skills and raid bots always use the real one.
+
+Only the answers (`logs/answers.jsonl`), ranked results (`logs/ranked.jsonl`) and set ratings (`logs/setratings.jsonl`) are saved. The ratings are worked out
 from them when the server first needs one, so changing a number in `server/quiz-ratings.ts` applies to everything after
-a restart, and the nightly backup already covers both files. `/elo [user]` shows a player's two ratings, and the end of
+a restart, and the nightly backup already covers all three files. `/elo [user]` shows a player's two ratings, and the end of
 a battle shows how far it moved yours. `node build && node tools/ratings.js players > players.csv` (or `questions`)
 lists them all.
 

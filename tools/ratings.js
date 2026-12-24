@@ -3,7 +3,7 @@
  *
  * Usage, from the repo folder:  node build && node tools/ratings.js players > players.csv
  *                               node build && node tools/ratings.js questions > questions.csv
- * Reads logs/answers.jsonl and logs/ranked.jsonl, and the question data in data/amc and data/famat.
+ * Reads logs/answers.jsonl, logs/ranked.jsonl and logs/setratings.jsonl, and the question data in data/amc and data/famat.
  */
 'use strict';
 
@@ -24,7 +24,7 @@ const read = file => {
 	const full = path.resolve(__dirname, '..', file);
 	return fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : '';
 };
-const book = Ratings.buildBook(read(QuizAnswers.LOG_PATH), read(Ratings.RANKED_LOG_PATH));
+const book = Ratings.buildBook(read(QuizAnswers.LOG_PATH), read(Ratings.RANKED_LOG_PATH), undefined, read(Ratings.SET_LOG_PATH));
 const now = Date.now();
 const round = n => Math.round(n);
 

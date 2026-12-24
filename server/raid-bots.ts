@@ -61,7 +61,7 @@ const CHANCE_LIMITS = [0.05, 0.95];
 export function meanRating(userids: readonly string[]): number {
 	if (!userids.length) return Glicko.START_RATING;
 	const book = QuizRatings.ratings();
-	return userids.reduce((sum, id) => sum + book.player(id).math.rating, 0) / userids.length;
+	return userids.reduce((sum, id) => sum + QuizRatings.realRating(book.player(id), 'math').rating, 0) / userids.length;
 }
 /** How likely a bot is to get a Team question right. `part`: only one of its parts A-C, not the whole question. */
 export function correctChance(rating: number, difficulty: number | undefined, part: boolean): number {
