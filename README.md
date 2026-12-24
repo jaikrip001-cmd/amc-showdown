@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.10.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.10.1** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -393,6 +393,14 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.10.1: Same layout on every tab
+- **Start** has a button on every tab of the `/amchome` card. On **1v1 Battle**, **Find an opponent** searches for a Random Battle.
+  The formats for playing a friend moved into the `?` after the mode buttons.
+- **Problems** looks the same on every tab, with the count in the label, like `Problems (1133):`. Team Raid has it at the top too.
+- MATHCOUNTS Target is just **MATHCOUNTS** on the card, and AIME #1-5 is **AIME**, so the problem buttons stay on one line.
+- **Solo vs. Mr. Commuting** has the difficulty on one row and the buttons that start a battle on the next.
+- The room intro no longer shows above the card in rooms that open it when you join.
 
 ### 2.10.0: Ranks and a leaderboard
 - **Ranks:** your math rating and your battle rating each have a rank: Sunkern, Luvdisc, Magikarp, Psyduck, Slowpoke, Porygon,

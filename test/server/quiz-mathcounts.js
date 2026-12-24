@@ -165,10 +165,10 @@ describe('MATHCOUNTS Target and Team', () => {
 				await run('/amchome raidset MATHCOUNTS|any|any');
 				assert.equal(TeamRaid.getDivision(user.id), 'MATHCOUNTS');
 				assert.match(card, /&#10003; MATHCOUNTS Team</);
-				assert.match(card, /\(4 questions\)/);
+				assert.match(card, /Problems \(4\):/);
 				assert(card.includes('Level:') && !card.includes('Division:'));
 				await run('/amchome raidset MATHCOUNTS|State|2024');
-				assert.match(card, /\(3 questions\)/);
+				assert.match(card, /Problems \(3\):/);
 				await run('/amchome raidset any|any|any');
 				assert.equal(TeamRaid.getDivision(user.id), '');
 				assert.match(card, /&#10003; FAMAT Team</);

@@ -8,7 +8,7 @@
  *   Commands is a view too.
  *
  * Players get the box when they join one of Config.amchomerooms (default: lobby), and can bring it
- * back any time with /amchome (the room intro has a button for it).
+ * back any time with /amchome. Those rooms don't show their room intro, which would only repeat what's on the card.
  */
 import * as QuizGate from '../quiz-gate';
 import { RAID_BOTS } from '../raid-bots';
@@ -78,7 +78,8 @@ function shortTest(test: string, any = 'Any test') {
 	return m ? `${m[1]} ${m[2] === 'Regional' ? 'Reg' : 'Inv'}` : test;
 }
 function levelLabel(level: QuizGate.Level) {
-	return level === 'mix' ? 'AMC Mix' : QuizGate.levelLabel(level);
+	// short, so they all fit on one line at the usual chat width; the "?" has the rest
+	return level === 'target' ? 'MATHCOUNTS' : level === 'aime' ? 'AIME' : QuizGate.levelLabel(level);
 }
 
 /** Competition options: "Any", the umbrella "All Regionals/Invitationals", then each test that has questions. */
@@ -89,8 +90,8 @@ function testOptions(tests: string[], any: string, current = ''): [string, strin
 	if (current && !all.includes(current)) all.push(current);
 	return [['any', any], ...all.map(t => [t, shortTest(t)] as [string, string])];
 }
-function divisionOptions(divisions: string[], all = 'All divisions'): [string, string][] {
-	return [['any', all], ...divisions.map(d => [d, d] as [string, string])];
+function divisionOptions(divisions: string[]): [string, string][] {
+	return [['any', 'All divisions'], ...divisions.map(d => [d, d] as [string, string])];
 }
 
 /** One step of the card, with a thin line above it to set it apart from the step before. */
@@ -102,9 +103,22 @@ function footerLink(cmd: string, label: string) {
 	return `<button name="send" value="${esc(cmd)}" style="background:none;border:0;padding:2px 0;font-size:8pt;` +
 		`color:inherit;text-decoration:underline;cursor:pointer">${esc(label)}</button>`;
 }
-/** "(1133)" or "(412 questions)", for next to a label. */
-function countLabel(count: number, noun = '') {
-	return `<small>(${count}${noun && ` ${noun}${count === 1 ? '' : 's'}`})</small>`;
+/** "Problems (1133):", which starts the same row on every tab. */
+function problemsLabel(count: number) {
+	return `<b>Problems (${count}):</b>`;
+}
+/** Buttons that stay together: when they don't fit on the row, the whole group moves down instead of splitting. */
+function group(buttons: string[]) {
+	return `<span style="display:inline-block">${buttons.join(' ')}</span>`;
+}
+/** "Solo vs. Mr. Commuting": the difficulty on the first row, and the buttons that start a battle on the second. */
+function soloRows(userid: string, launch: (difficulty: QuizBot.Difficulty) => string[]) {
+	const difficulty = QuizBot.getDifficulty(userid);
+	const levels = QuizBot.DIFFICULTIES.map(d => button(
+		`/amchome bot ${d}`, QuizBot.difficultyName(d), { active: difficulty === d, small: true }
+	));
+	return `<div><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}</b> ${helpIcon('botrules', BOT_RULES)} ${group(levels)}</div>` +
+		`<div style="margin-top:4px">${launch(difficulty).join(' ')}</div>`;
 }
 function warning(note: string) {
 	return note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
@@ -119,7 +133,9 @@ const BATTLE_RULES = [
 	`Switching needs an easy problem from your setting. Right = you switch. Anything else = you stay in and use a random ` +
 	`move, no boost. Replacing a fainted Pok&eacute;mon and moves like U-turn are free.`,
 	`Harder problems get more time.`,
-	`<b>MATHCOUNTS Target</b>: you type the answer, with 90 to 150 seconds. Any finished form counts, like <code>3/4</code> ` +
+	`<b>Find an opponent</b> searches for a [Gen 9] Random Battle. For any other format, use Find a battle on Showdown's home ` +
+	`page. To play a friend, challenge them in any format.`,
+	`<b>MATHCOUNTS</b> is the Target round: you type the answer, with 90 to 150 seconds. Any finished form counts, like <code>3/4</code> ` +
 	`or <code>0.75</code>, and one that can't be read is sent back so you can fix it. Calculators are allowed.`,
 	`<b>AIME</b>: only #1 to #${QuizGate.AIME_BATTLE_LAST} of each test, with 3 to 4 minutes, so turns are slow. You type a whole number from 0 to 999. ` +
 	`<b>Study</b> has all 15, with no clock.`,
@@ -139,6 +155,7 @@ const SKILLS_RULES = [
 		`<b>${tier.name}</b>: right = ${tier.right}x damage. Wrong = ${QuizSkills.missText(tier)}.`),
 	`Skip or timeout = the same random move, and nothing for your opponent.`,
 	`Switching takes an easy question. Miss it and you stay in with a random move at ${QuizSkills.SWITCH_MISS_DAMAGE}x damage.`,
+	`To play a friend, challenge them in <b>[Gen 9] AMC Random Skills</b>, or <b>[Gen 9] AMC Skills</b> with your own teams.`,
 ];
 /** "?" after the mode buttons, Blitz */
 const BLITZ_RULES = [
@@ -150,6 +167,7 @@ const BLITZ_RULES = [
 	`<code>3pi</code>. Units are optional.`,
 	`An answer that isn't finished (<code>6/8</code>, <code>17*23</code>) or can't be read is sent back so you can fix it. ` +
 	`The clock keeps running.`,
+	`To play a friend, challenge them in <b>[Gen 9] MATHCOUNTS Blitz</b>.`,
 ];
 /** "?" after the mode buttons, Team Raid */
 const RAID_RULES = [
@@ -166,7 +184,7 @@ const RAID_RULES = [
 	`Any player can change the division or competition from the battle card; it applies from the next round.`,
 	`After the raid you get a review with worked solutions for every question you missed.`,
 ];
-/** "?" next to Question set for the whole party, Team Raid */
+/** "?" on the Problems row, Team Raid */
 const SET_RULES = [
 	`When you host (Start Raid, or challenge friends), all 3 players get questions from this set and only you can change it.`,
 	`Pick FAMAT or MATHCOUNTS, then the menus narrow it to one exact test, like Algebra I 2015 Jan Reg or MATHCOUNTS 2024 State.`,
@@ -211,10 +229,10 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 	const note = count ? '' :
 		`No problems match this yet. Try another ${level === 'famat' ? 'test or division' : 'level'}.`;
 	const levels = QuizGate.LEVELS.map(l => button(
-		`/amchome level ${l}`, l === 'mix' ? 'Mix' : levelLabel(l), { active: level === l }
+		`/amchome level ${l}`, levelLabel(l), { active: level === l }
 	));
 	const skills = mode === 'skills';
-	let problems = `<div><b>Problems:</b> ${countLabel(count)} ${levels.join(' ')}</div>`;
+	let problems = `<div>${problemsLabel(count)} ${group(levels)}</div>`;
 	if (level === 'famat') {
 		let divisions: string[] = QuizGate.FAMAT_DIVISIONS;
 		let tests: string[] = QuizGate.FAMAT_TESTS;
@@ -228,18 +246,11 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 			QuizGate.picker('Test', testOptions(tests, 'Any test', famat.test), t, v => `/amchome famat ${d}|${v}`) +
 			`</div>`;
 	}
-	const start = skills ?
-		`<b>Start:</b> ${button(`/search ${QuizSkills.SKILLS_FORMAT_ID}`, 'Find an opponent')} ` +
-		`<small>or challenge a friend in <b>[Gen 9] AMC Random Skills</b> or <b>[Gen 9] AMC Skills</b> (your own team)</small>` :
-		`<b>Start:</b> pick any format in <b>Find a battle</b> and click <b>Battle!</b> ` +
-		`<small>(Random Battle is quickest)</small>`;
-	const difficulty = QuizBot.getDifficulty(userid);
-	const botLevels = QuizBot.DIFFICULTIES.map(d => button(
-		`/amchome bot ${d}`, QuizBot.difficultyName(d), { active: difficulty === d, small: true }
-	));
-	const solo = `<b>&#129302; Solo vs. ${QuizBot.BOT_NAME}</b> ${helpIcon('botrules', BOT_RULES)} ${botLevels.join(' ')} ` +
-		(skills ? `${button(`/quizbot ${difficulty}, ${QuizSkills.SKILLS_FORMAT_ID}`, 'Play Skills')} ${challengeButton('Pick team', 'gen9amcskills')}` :
-		`${button('/quizbot', 'Random Battle')} ${challengeButton('Pick format &amp; team')}`);
+	const start = `<b>Start:</b> ` + (skills ? button(`/search ${QuizSkills.SKILLS_FORMAT_ID}`, 'Find an opponent') :
+		`${button('/search gen9randombattle', 'Find an opponent')} <small>in Random Battle</small>`);
+	const solo = soloRows(userid, difficulty => skills ? [
+		button(`/quizbot ${difficulty}, ${QuizSkills.SKILLS_FORMAT_ID}`, 'Play Skills'), challengeButton('Pick team', 'gen9amcskills'),
+	] : [button('/quizbot', 'Random Battle'), challengeButton('Pick format &amp; team')]);
 	return (skills ? `<div>The harder a question is for you, the more damage a right answer does.</div>` : ``) +
 		section(problems + warning(note)) + section(start) + section(solo);
 }
@@ -248,15 +259,9 @@ function blitzSettings(userid: string) {
 	const count = QuizGate.blitzBank().length;
 	const note = count ? '' : 'MATHCOUNTS problems are missing on this server (data/mathcounts).';
 	const format = QuizGate.BLITZ_FORMAT_ID;
-	const difficulty = QuizBot.getDifficulty(userid);
-	const botLevels = QuizBot.DIFFICULTIES.map(d => button(
-		`/amchome bot ${d}`, QuizBot.difficultyName(d), { active: difficulty === d, small: true }
-	));
-	const problems = `<b>Problems:</b> ${countLabel(count)} MATHCOUNTS Sprint and Countdown, ${QuizGate.BLITZ_SECONDS} seconds each`;
-	const start = `<b>Start:</b> ${button(`/search ${format}`, 'Find an opponent')} ` +
-		`<small>or challenge a friend in <b>[Gen 9] MATHCOUNTS Blitz</b></small>`;
-	const solo = `<b>&#129302; Solo vs. ${QuizBot.BOT_NAME}</b> ${helpIcon('botrules', BOT_RULES)} ` +
-		`${botLevels.join(' ')} ${button(`/quizbot ${difficulty}, ${format}`, 'Play Blitz')}`;
+	const problems = `${problemsLabel(count)} MATHCOUNTS Sprint and Countdown, ${QuizGate.BLITZ_SECONDS} seconds each`;
+	const start = `<b>Start:</b> ${button(`/search ${format}`, 'Find an opponent')}`;
+	const solo = soloRows(userid, difficulty => [button(`/quizbot ${difficulty}, ${format}`, 'Play Blitz')]);
 	return `<div>Fast 1v1 with random teams: type the answer to land your move.</div>` +
 		section(problems + warning(note)) + section(start) + section(solo);
 }
@@ -288,17 +293,13 @@ function raidSettings(userid: ID) {
 	}
 	const teams = guest ? guest.teams || 'random' : TeamRaid.getTeamMode(userid);
 	let html = `<div>3 players vs. a raid boss on FAMAT or MATHCOUNTS Team questions.</div>`;
-	if (!guest) {
-		html += section(`<b>Teams:</b> ${TeamRaid.renderTeamToggle(teams, '/amchome raidteams')} ${helpIcon('teamrules', TEAM_RULES)}`);
-	}
-	let set = `<div><b>&#128218; Question set for the whole party</b> ${countLabel(count, 'question')}` +
-		`${guest ? `` : ` ${helpIcon('setrules', SET_RULES)}`}</div>`;
+	let set: string;
 	if (guest) {
 		const hostName = esc(Users.get(guest.host)?.name || guest.host);
 		// a guest has no menus, so spell out what the host picked
 		const picked = [teams === 'chosen' ? 'Chosen teams' : 'Random teams', division ? shortDivision(division) : 'All FAMAT',
 			shortTest(test, 'Any competition'), year ? `${year}` : 'Any year'];
-		set += `<div style="margin-top:4px"><b>${picked.map(esc).join(' | ')}</b></div>` +
+		set = `<div>${problemsLabel(count)} <b>${picked.map(esc).join(' | ')}</b></div>` +
 			`<div style="margin-top:4px"><small>You're in <b>${hostName}</b>'s raid lobby. ${hostName} is the host and picks this set ` +
 			`for everyone.</small> ${button('/raid card', 'Show raid card', { small: true })} ` +
 			`${button('/raid leave', 'Leave lobby', { small: true })}</div>`;
@@ -314,14 +315,17 @@ function raidSettings(userid: ID) {
 		const famatDivisions = divisions.filter(v => v !== TeamRaid.MATHCOUNTS);
 		const menus = [
 			mathcounts ? '' :
-			QuizGate.picker('Division', divisionOptions(famatDivisions, 'All FAMAT divisions'), d, v => pick(v, t, y)),
+			QuizGate.picker('Division', divisionOptions(famatDivisions), d, v => pick(v, t, y)),
 			mathcounts ? QuizGate.picker('Level', testOptions(tests, 'Any level', test), t, v => pick(d, v, y)) :
 			QuizGate.picker('Competition', testOptions(tests, 'Any competition', test), t, v => pick(d, v, y)),
 			QuizGate.picker('Year', yearOptions, y, v => pick(d, t, v)),
 		];
-		set += `<div style="margin-top:4px">${contests}</div><div style="margin-top:4px">${menus.join('')}</div>`;
+		set = `<div>${problemsLabel(count)} ${contests} ${helpIcon('setrules', SET_RULES)}</div><div style="margin-top:4px">${menus.join('')}</div>`;
 	}
 	html += section(set + warning(note));
+	if (!guest) {
+		html += section(`<b>Teams:</b> ${TeamRaid.renderTeamToggle(teams, '/amchome raidteams')} ${helpIcon('teamrules', TEAM_RULES)}`);
+	}
 	// with a raid open, this row leads back to it, or closes it so you can start over
 	const start = !lobby ? `${button('/raid new', 'Start Raid')} ${button('/raid solo', 'Raid with Jim Bot & Crackers')}` :
 		`your raid is open (${TeamRaid.partySize(lobby)}/3 players) ${button('/raid card', 'Show raid card')} ` +
@@ -414,7 +418,7 @@ export function renderHome(userid: string, note = '') {
 		button('/amchome mode blitz', '⚡ Blitz', { active: state.mode === 'blitz' }) + ' ' +
 		button('/amchome mode raid', '🛡️ Team Raid', { active: state.mode === 'raid' });
 	const modeRules = { battle: BATTLE_RULES, skills: SKILLS_RULES, blitz: BLITZ_RULES, raid: RAID_RULES }[state.mode];
-	// one small title line: the room intro above already has the big header and the tagline
+	// one small title line: rooms that show the card on joining leave out their intro (see getIntroMessage in rooms.ts)
 	const header = `<div><b>📐 Your AMC Showdown setup</b> &nbsp;${button('/mystats', '📊 My stats', { small: true })} ` +
 		`${button('/study', '📖 Study', { small: true })} ${button('/leaderboard', '🏆 Ranks', { small: true })}</div>`;
 	let body: string;

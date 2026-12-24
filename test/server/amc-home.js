@@ -46,4 +46,30 @@ describe('/amchome card', () => {
 		assert.match(box(), /Server started/);
 		assert.equal(link(), '/amcversion hide');
 	});
+
+	it('has the same Problems label and a Start button on every tab', async () => {
+		const starts = {
+			battle: '/search gen9randombattle', skills: '/search gen9amcrandomskills', blitz: '/search gen9mathcountsblitz', raid: '/raid new',
+		};
+		for (const mode in starts) {
+			await run(`/amchome mode ${mode}`);
+			const card = sent.at(-1);
+			assert.match(card, /<b>Problems \(\d+\):<\/b>/, mode);
+			assert(card.includes(`<b>Start:</b> <button class="button" name="send" value="${starts[mode]}">`), mode);
+		}
+	});
+
+	it('takes the place of the room intro in rooms that show it on joining', () => {
+		room.settings.introMessage = 'Banner';
+		const old = Config.amchomerooms;
+		try {
+			Config.amchomerooms = [];
+			assert(room.getIntroMessage(user).includes('Banner'));
+			Config.amchomerooms = [room.roomid];
+			assert(!room.getIntroMessage(user).includes('Banner'));
+		} finally {
+			if (old === undefined) delete Config.amchomerooms;
+			else Config.amchomerooms = old;
+		}
+	});
 });

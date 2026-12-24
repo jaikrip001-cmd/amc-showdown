@@ -724,7 +724,9 @@ export abstract class BasicRoom {
 			message += ` [Slowchat ${this.settings.slowchat}s]`;
 		}
 		message += `</div>`;
-		if (this.settings.introMessage) {
+		// a room that shows everyone the /amchome card on joining has no use for a banner above it
+		const hasSetupCard = ((Config as any).amchomerooms ?? ['lobby']).includes(this.roomid);
+		if (this.settings.introMessage && !hasSetupCard) {
 			message += `\n|raw|<div class="infobox infobox-roomintro"><div ${(this.settings.section !== 'official' ? 'class="infobox-limited"' : '')}>` +
 				this.settings.introMessage.replace(/\n/g, '') +
 				`</div></div>`;

@@ -219,7 +219,7 @@ If `data/amc/` is missing, the server logs an error and simply lets moves throug
     exports.quizgate = true;     // false turns the mod off
     exports.quizseconds = 45;    // seconds per problem
     exports.quizlevel = '10';    // default difficulty ('8' | '10' | '12' | 'mix')
-    exports.amchomerooms = ['lobby']; // rooms where joining players get the /amchome card ([] = only on /amchome)
+    exports.amchomerooms = ['lobby']; // rooms where joining players get the /amchome card, in place of the room intro ([] = only on /amchome)
 
 ## The problem data is NOT in this repo
 The AMC problems are © the Mathematical Association of America, so the images are not committed here.
