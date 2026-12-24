@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
+import { BotChat } from './raid-bot-chat';
 import * as RaidBots from './raid-bots';
 import { showAnswer } from './typed-answers';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
@@ -911,6 +912,10 @@ export class RaidController {
 		void this.battle.stream.write(`>raidboss ${player.slot}`);
 	}
 
+	/** what the teammate bots say during the battle */
+	readonly botChat = new BotChat(() => new Map(this.party().filter(p => p.raidBot).map(p => (
+		[p.slot, { id: p.raidBot!, name: RaidBots.RAID_BOTS[p.raidBot!].name }]
+	))));
 	/** The people in the party (not teammate bots, and not a seat whose player left). */
 	humans() {
 		return this.party().filter(p => !p.raidBot && p.id);

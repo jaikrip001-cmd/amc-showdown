@@ -146,6 +146,8 @@ Starting one:
     (`server/raid-bots.ts`). Bots' answers aren't saved in the answers log and don't change anyone's rating.
   - They think for 15% to 85% of the clock, longer on questions that are hard for them. Once every person is done they
     finish within 1.5 seconds, and keep the speed bonus of the time they had planned.
+  - Chat: they comment on boosts, faints, the boss getting low and so on, at most 2 lines a turn each. The lines are in
+    `server/raid-bot-chat.ts`.
   - Moves: `sim/raid-teammate-ai.ts`. If the last person forfeits, the raid ends.
 - Lobby: `/raid new [division]` in a chat room. Others click **Join**, or you invite them with the
   lobby's **Invite** box or `/raid invite name`, which PMs them a Join button. The battle starts at 3.

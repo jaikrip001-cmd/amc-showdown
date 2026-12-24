@@ -8,6 +8,7 @@ const path = require('path');
 const { makeUser } = require('../users-utils');
 const TeamRaid = require('../../dist/server/team-raid');
 const RaidBots = require('../../dist/server/raid-bots');
+const { BotChat, LINES } = require('../../dist/server/raid-bot-chat');
 const QuizRatings = require('../../dist/server/quiz-ratings');
 const { raidTeammateChoice } = require('../../dist/sim/raid-teammate-ai');
 const { TeamValidator } = require('../../dist/sim/team-validator');
@@ -111,6 +112,70 @@ describe('Team Raid teammate bots', () => {
 					assert(seconds >= 0.15 * 75 && seconds <= 0.85 * 75);
 				}
 			}
+		});
+	});
+
+	describe('what they say', () => {
+		const seats = new Map([['p2', { id: 'jimbot', name: 'Jim Bot' }], ['p3', { id: 'crackers', name: 'Crackers' }]]);
+		/** every chat line for these battle log lines, as [name, text] */
+		const chat = (lines, bots = seats) => {
+			const botChat = new BotChat(() => bots);
+			const said = [];
+			for (const line of ['|turn|1', ...lines]) {
+				said.push(...botChat.before(line));
+				botChat.read(line);
+			}
+			return [...said, ...botChat.flush()].map(line => line.slice(4).split('|'));
+		};
+		const boost = (stat, stages, slot = 'p2a') => `|-boost|${slot}: Mewtwo|${stat}|${stages}`;
+
+		it('has lines for every moment, for both bots', () => {
+			assert.deepEqual(Object.keys(LINES.jimbot).sort(), Object.keys(LINES.crackers).sort());
+			for (const lines of Object.values(LINES)) {
+				for (const texts of Object.values(lines)) assert(texts.length >= 2 && texts.every(text => !text.includes('|')));
+			}
+		});
+
+		it('says that the damage doubled only when it did', () => {
+			const [[name, text]] = chat(['|move|p2a: Mewtwo|Nasty Plot|p2a: Mewtwo', boost('spa', 2)]);
+			assert.equal(name, 'Jim Bot');
+			assert(LINES.jimbot.doubled.includes(text));
+			assert.match(chat([boost('spa', 1, 'p3b')])[0][1], /1\.5x/);
+			const twice = chat([boost('spa', 2), '|turn|2', boost('spa', 2)]);
+			assert.match(twice[1][1], /\b3x/);
+			const lowered = chat(['|-unboost|p2a: Mewtwo|spa|2', boost('spa', 1)]);
+			assert.deepEqual(lowered, [], 'still under normal');
+		});
+
+		it('says one thing about a move that raises more than one stat', () => {
+			const said = chat([boost('spd', 1), boost('spa', 1), boost('spe', 1)]);
+			assert.equal(said.length, 1);
+			assert.match(said[0][1], /1\.5x/);
+		});
+
+		it('cheers for its own drops on the boss, not for anyone else\'s', () => {
+			const drop = '|-unboost|p4b: Boss|spd|2';
+			assert(LINES.crackers.shred.includes(chat(['|move|p3b: Alcremie|Fake Tears|p4b: Boss', drop])[0][1]));
+			assert.deepEqual(chat(['|move|p1a: Pawmot|Fake Tears|p4b: Boss', drop]), []);
+			assert.deepEqual(chat(['|move|p4b: Boss|Draco Meteor|p1a: Pawmot', drop]), []);
+		});
+
+		it('never talks in the middle of a split message, and keeps it short', () => {
+			const botChat = new BotChat(() => seats);
+			botChat.read('|turn|1');
+			botChat.read(boost('atk', 2));
+			botChat.read('|split|p2');
+			assert.deepEqual(botChat.before('|faint|p2a: Mewtwo'), []);
+			botChat.read('|-damage|p2a: Mewtwo|50/300');
+			assert.deepEqual(botChat.before('|move|p1a: Pawmot|Tackle|p4b: Boss'), []);
+			botChat.read('|-damage|p2a: Mewtwo|17/100');
+			assert.equal(botChat.before('|move|p1a: Pawmot|Tackle|p4b: Boss').length, 1, 'a small thing isn\'t a second line');
+			const lines = [1, 2, 3, 4].flatMap(() => [`|-terastallize|p2a: Mewtwo|Fire`, '|upkeep']);
+			assert.equal(chat(lines).length, 2);
+		});
+
+		it('says nothing without bots', () => {
+			assert.deepEqual(chat([boost('atk', 2), '|faint|p1a: Pawmot', '|win|Raid Boss'], new Map()), []);
 		});
 	});
 
@@ -338,6 +403,8 @@ describe('Team Raid teammate bots', () => {
 				assert(battle.ended, `stuck on turn ${battle.turn}`);
 				assert(!/\[Invalid choice\]|bigerror/.test(log()));
 				assert.match(log(), /Raid again/);
+				const ending = [...LINES.jimbot.win, ...LINES.jimbot.lose];
+				assert(ending.some(text => log().includes(`|c| Jim Bot|${text}`)), 'has the last word');
 			}).timeout(8000);
 		}
 

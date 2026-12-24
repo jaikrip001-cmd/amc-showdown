@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.4.6** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.5.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -333,6 +333,13 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.5.0: Jim Bot and Crackers talk during raids
+- The teammate bots now comment on the battle, Jim Bot like a robot ("Beep Boop Bop. Damage doubled!") and Crackers like a
+  baker ("Rising like dough. Damage doubled!").
+- They talk about boosts, wearing down the boss, helping, healing, Terastallizing, big hits, fainting, wrong answers, a perfect
+  Team Meteor, the boss getting low, and the end of the raid.
+- Each bot says at most 2 lines a turn. The lines are in `server/raid-bot-chat.ts`, so new ones are easy to add.
 
 ### 2.4.6: No Spikes or Pain Split on the teammate bots
 - Spikes and Pain Split don't help against the raid boss, so they're gone from the bots' teams: Chesnaught has Drain Punch,
@@ -887,6 +894,7 @@ A few other things you might notice:
 | `sim/raid-boss-ai.ts` | New: how the raid boss picks its moves |
 | `server/raid-bots.ts` | New: the teammate bots Jim Bot and Crackers, how often they're right and how long they think |
 | `server/raid-bot-teams.ts` | New: the teams they pick from |
+| `server/raid-bot-chat.ts` | New: what they say during the battle |
 | `sim/raid-teammate-ai.ts` | New: how the teammate bots pick their moves |
 | `config/formats.ts` | The two Team Raid formats and their rules, MATHCOUNTS Blitz and the two Skills formats |
 

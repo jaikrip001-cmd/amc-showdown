@@ -1265,11 +1265,15 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				if (line.startsWith('|turn|')) {
 					this.turn = parseInt(line.slice(6));
 				}
+				// the raid's teammate bots talk about what happens
+				for (const chat of this.raid?.botChat.before(line) || []) this.room.add(chat);
 				this.room.add(line);
+				this.raid?.botChat.read(line);
 				if (line.startsWith(`|bigerror|You will auto-tie if `) && Config.allowrequestingties && !this.room.tour) {
 					this.room.add(`|-hint|If you want to tie earlier, consider using \`/offertie\`.`);
 				}
 			}
+			for (const chat of this.raid?.botChat.flush() || []) this.room.add(chat);
 			this.room.update();
 			this.checkActive();
 			break;
