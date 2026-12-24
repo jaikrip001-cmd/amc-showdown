@@ -169,6 +169,56 @@ function lookUp(entry: StudyItem): ShownQuestion | null {
 	};
 }
 
+// ---- totals --------------------------------------------------------------------
+
+export interface Tally {
+	name: string;
+	count: number;
+	right: number;
+	/** the middle time for an answer, in ms, over right and wrong ones (0 = none) */
+	ms: number;
+	/** the same for each part of a set that has more than one: AMC 8, 10 and 12, or the FAMAT divisions */
+	parts?: Tally[];
+}
+function tally(name: string, answers: QuizAnswers.SavedAnswer[]): Tally {
+	// a skip or a timeout says nothing about how long an answer takes, and Team Meteor is always a rush
+	const times = answers.filter(a => (a.result === 'right' || a.result === 'wrong') && a.mode !== 'meteor')
+		.map(a => a.ms).sort((a, b) => a - b);
+	return {
+		name, count: answers.length, right: answers.filter(a => a.result === 'right').length,
+		ms: times[Math.floor(times.length / 2)] || 0,
+	};
+}
+/** The part of a set an answer belongs to, from its question's ID ('' = the set isn't split up). */
+function partOf(answer: QuizAnswers.SavedAnswer, set: QuestionSet) {
+	if (set === 'amc') {
+		const m = /^amc(8|10|12)/.exec(answer.qid);
+		return m ? `AMC ${m[1]}` : '';
+	}
+	if (set !== 'famat') return '';
+	const division = answer.qid.split('-')[1];
+	return QuizGate.FAMAT_DIVISIONS.find(d => toID(d) === division) || '';
+}
+const PART_ORDER = ['AMC 8', 'AMC 10', 'AMC 12', ...QuizGate.FAMAT_DIVISIONS];
+const DAY = 24 * 60 * 60 * 1000;
+
+/** How a player has been doing in battles and raids. Study mode is counted on its own: those are all repeats. */
+export function totals(history: PlayerHistory, now = Date.now()) {
+	const played = history.answers.filter(a => a.mode !== 'study');
+	const sets = SETS.map(set => {
+		const answers = played.filter(a => setOf(a) === set);
+		const parts = PART_ORDER.map(part => tally(part, answers.filter(a => partOf(a, set) === part))).filter(t => t.count);
+		return { ...tally(SET_NAMES[set], answers), ...(parts.length > 1 ? { parts } : {}) };
+	}).filter(t => t.count);
+	const since = (days: number) => played.filter(a => a.time >= now - days * DAY);
+	return {
+		all: tally('All time', played),
+		periods: [tally('Last 7 days', since(7)), tally('Last 30 days', since(30)), tally('All time', played)],
+		sets,
+		study: tally('Study mode', history.answers.filter(a => a.mode === 'study')),
+	};
+}
+
 /** What Study mode asks: a question, or one part of a Team question. */
 export interface StudyItem { qid: string; part?: string; set: QuestionSet }
 /** One choice in Study mode. Its questions don't have to be missed ones, or have been answered before. */

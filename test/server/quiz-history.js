@@ -92,6 +92,7 @@ describe('My stats', () => {
 			user = makeUser('Stats Fan');
 			connection = user.connections[0];
 			connection.send = data => sent.push(data);
+			await run('/mystats view questions');
 			await run('/mystats filter all');
 		});
 		afterEach(() => {
@@ -123,8 +124,15 @@ describe('My stats', () => {
 			assert(!(await run('/mystats filter right')).includes('Geometry #1<'));
 		});
 
+		it('opens on the stats, with the ratings and the sets', async () => {
+			for (let n = 1; n <= 6; n++) answer(user.id, n, n % 2 ? 'right' : 'wrong');
+			const page = await run('/mystats');
+			for (const part of ['Math rating', '50%', '3 of 6', 'By question set', 'Last 7 days']) assert(page.includes(part), part);
+		});
+
 		it('reports a question without leaving the tab', async () => {
 			answer(user.id, 1, 'wrong');
+			await run('/mystats view questions');
 			assert((await run(`/mystats show ${id(1)}:`)).includes('Report a problem'));
 			assert((await run(`/mystats report ${id(1)}:, other,`)).includes('Type a few words'));
 			assert((await run(`/mystats report ${id(1)}:, key`)).includes('Thanks!'));
@@ -134,10 +142,38 @@ describe('My stats', () => {
 		it('escapes typed answers, and copes with a question that is gone', async () => {
 			answer(user.id, 1, 'wrong', { picked: '<b>x' });
 			answer(user.id, 99, 'wrong');
-			const page = await run('/mystats');
+			const page = await run('/mystats view questions');
 			assert(page.includes('&lt;b&gt;x'));
 			assert(page.includes('no longer in the question data'));
 		});
+	});
+
+	it('adds up how often a player is right, by set and lately, with Study mode apart', () => {
+		const DAY = 24 * 60 * 60 * 1000;
+		const now = 100 * DAY;
+		const lines = [
+			['amc8-2020-05', '1v1', 'right', 1, 10], ['amc10a-2020-05', 'bot', 'wrong', 2, 20], ['amc10a-2020-06', 'bot', 'right', 20, 30],
+			['famat-geometry-t1-01', '1v1', 'skip', 40, 5], ['famatteam-geometry-t1-01', 'raid', 'right', 3, 40],
+			['famatteam-geometry-t1-01', 'meteor', 'wrong', 3, 1], ['amc10a-2020-05', 'study', 'right', 1, 999],
+			['amc10a-2020-09', '1v1', 'unanswered', 1, 999],
+		].map(([qid, mode, result, daysAgo, s]) => JSON.stringify({
+			userid: 'rk', qid, mode, result, picked: '', ms: s * 1000, time: now - daysAgo * DAY,
+		}));
+		const totals = History.totals(History.buildHistories(lines.join('\n')).get('rk'), now);
+		const short = t => [t.name, t.right, t.count, t.ms / 1000];
+		assert.deepEqual(totals.sets.map(short), [['AMC', 2, 3, 20], ['FAMAT', 0, 1, 0], ['Team Raid', 1, 2, 40]]);
+		assert.deepEqual(totals.sets[0].parts.map(short), [['AMC 8', 1, 1, 10], ['AMC 10', 1, 2, 30]]);
+		assert.equal(totals.sets[1].parts, undefined, 'one division needs no split');
+		assert.deepEqual(totals.periods.map(t => t.count), [4, 5, 6]);
+		assert.deepEqual([totals.study.right, totals.study.count], [1, 1]);
+	});
+
+	it('draws the math rating, flat or not', () => {
+		for (const ratings of [[1500, 1500, 1500, 1500, 1500], [1500, 1700, 1300, 1900, 1604.4]]) {
+			const svg = Buffer.from(/base64,([^"]+)/.exec(Stats.ratingChart(ratings))[1], 'base64').toString();
+			assert(!/NaN|Infinity|undefined/.test(svg), svg);
+			assert(svg.includes(`>${Math.round(ratings[4])}</text></svg>`));
+		}
 	});
 
 	describe('Study mode', () => {

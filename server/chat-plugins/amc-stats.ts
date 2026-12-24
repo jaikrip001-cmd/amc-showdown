@@ -1,5 +1,5 @@
 /**
- * My stats: a tab (view-amcstats) with every question a player got right or wrong.
+ * My stats: a tab (view-amcstats) with how a player has been doing, and every question they got right or wrong.
  *
  * - /mystats opens it, and so does the My stats button on the /amchome card. A few seconds after a battle it opens by
  *   itself with that battle's questions, unless the player turned that off in the tab.
@@ -17,6 +17,7 @@ import { Utils } from '../../lib';
 import * as QuizAnswers from '../quiz-answers';
 import * as QuizGate from '../quiz-gate';
 import * as QuizHistory from '../quiz-history';
+import * as QuizRatings from '../quiz-ratings';
 import * as Feedback from './feedback';
 
 const PAGE_ID = 'amcstats';
@@ -26,7 +27,7 @@ const OPEN_AFTER_BATTLE = 4;
 /** After a battle, the tab waits this long: the client is still playing the last turn when the server is done. */
 export const autoOpen = { delay: 6000 };
 
-const VIEWS = { battle: 'Last battle', questions: 'All questions', study: 'Study' };
+const VIEWS = { stats: 'Stats', battle: 'Last battle', questions: 'All questions', study: 'Study' };
 type View = keyof typeof VIEWS;
 const FILTERS = { all: 'All', missed: 'Missed', right: 'Right' };
 type Filter = keyof typeof FILTERS;
@@ -68,7 +69,7 @@ const autoOff = new Set<string>();
 function getState(userid: string): StatsState {
 	let state = states.get(userid);
 	if (!state) {
-		state = { view: 'questions', filter: 'all', set: '', page: 0, battle: '', open: new Set(), reports: new Map(), study: null };
+		state = { view: 'stats', filter: 'all', set: '', page: 0, battle: '', open: new Set(), reports: new Map(), study: null };
 		states.set(userid, state);
 	}
 	return state;
@@ -146,6 +147,102 @@ function renderRow(entry: QuizHistory.HistoryEntry, answer: QuizAnswers.SavedAns
 	}
 	return box(html);
 }
+
+// ---- stats ----------------------------------------------------------------------
+
+/** the bars and the rating line; blue like the active buttons */
+const CHART_COLOR = '#2f6fd6';
+/** the rating chart covers this many questions, and needs this many to be worth drawing */
+const CHART_QUESTIONS = 200;
+const CHART_MIN = 5;
+
+function percent(t: QuizHistory.Tally) {
+	return Math.round(100 * t.right / t.count);
+}
+function duration(ms: number) {
+	const seconds = Math.round(ms / 1000);
+	return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+function tile(value: string, label: string, note: string) {
+	return `<div style="display:inline-block;vertical-align:top;min-width:120px;margin:0 8px 8px 0;padding:8px 12px;` +
+		`border:1px solid rgba(128,128,128,0.5);border-radius:6px"><small>${label}</small>` +
+		`<div style="font-size:22px;font-weight:bold;line-height:30px">${value}</div><small>${note}</small></div>`;
+}
+
+/**
+ * The math rating after each question, as a line. It's an SVG inside an <img>, because the client strips drawings from
+ * chat HTML, and has its own white background so it reads the same on the light and dark themes.
+ */
+export function ratingChart(ratings: number[]): string {
+	const values = ratings.slice(-CHART_QUESTIONS);
+	const [width, height, left, right, top, bottom] = [640, 200, 46, 58, 14, 28];
+	const step = [25, 50, 100, 200, 500].find(s => (Math.max(...values) - Math.min(...values)) / s <= 4) || 1000;
+	const low = Math.floor(Math.min(...values) / step) * step;
+	const high = Math.max(Math.ceil(Math.max(...values) / step) * step, low + step);
+	const x = (i: number) => Math.round((left + (width - left - right) * i / (values.length - 1)) * 10) / 10;
+	const y = (v: number) => Math.round((top + (height - top - bottom) * (high - v) / (high - low)) * 10) / 10;
+	let grid = '';
+	for (let v = low; v <= high; v += step) {
+		grid += `<line x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}" stroke="#e1e0d9"/>` +
+			`<text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+	}
+	const last = values[values.length - 1];
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" ` +
+		`font-family="Verdana,Helvetica,Arial,sans-serif" font-size="11" fill="#52514e"><rect width="100%" height="100%" fill="#fff"/>${grid}` +
+		`<text x="${left}" y="${height - 8}">${values.length} questions ago</text>` +
+		`<text x="${width - right}" y="${height - 8}" text-anchor="end">now</text>` +
+		`<polyline points="${values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="${CHART_COLOR}" ` +
+		`stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
+		`<circle cx="${x(values.length - 1)}" cy="${y(last)}" r="4" fill="${CHART_COLOR}" stroke="#fff" stroke-width="2"/>` +
+		`<text x="${x(values.length - 1) + 9}" y="${y(last) + 4}" font-size="13" font-weight="bold" fill="#0b0b0b">${Math.round(last)}</text></svg>`;
+	return `<img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}" width="${width}" ` +
+		`alt="Math rating over the last ${values.length} questions, now ${Math.round(last)}" style="max-width:100%;border-radius:3px">`;
+}
+
+function tallyRow(t: QuizHistory.Tally, part = false) {
+	const cell = (html: string, style = '') => `<td style="padding:3px 12px 3px 0;${style}">${html}</td>`;
+	const name = part ? `<small>${esc(t.name)}</small>` : `<b>${esc(t.name)}</b>`;
+	if (!t.count) return `<tr>${cell(name)}${cell('<small>none</small>')}</tr>`;
+	const bar = `<div style="width:160px;height:8px;border-radius:4px;background:rgba(128,128,128,0.3)">` +
+		`<div style="width:${percent(t)}%;height:8px;border-radius:4px;background:${CHART_COLOR}"></div></div>`;
+	return `<tr>${cell(name, part ? 'padding-left:14px' : '')}${cell(bar)}${cell(`${percent(t)}%`, 'text-align:right')}` +
+		`${cell(`<small>${t.right} of ${t.count}</small>`)}${cell(t.ms ? `<small>${duration(t.ms)}</small>` : '')}</tr>`;
+}
+function tallyTable(first: string, rows: string[]) {
+	const heads = [first, 'Right', '', '', 'Usual time'].map(h => `<th style="text-align:left;padding-right:12px"><small>${h}</small></th>`);
+	return `<table style="border-spacing:0"><tr>${heads.join('')}</tr>${rows.join('')}</table>`;
+}
+
+function renderStats(userid: string, history: QuizHistory.PlayerHistory) {
+	const totals = QuizHistory.totals(history);
+	const book = QuizRatings.ratings();
+	const now = book.current(userid);
+	const settling = (rating: { rd: number }) => rating.rd > QuizRatings.PROVISIONAL_RD ? 'still settling in' : `&plusmn;${Math.round(rating.rd)}`;
+	const missed = history.list({ missed: true }).length;
+	const tiles = [
+		now.answers ? tile(QuizRatings.showRating(now.math), 'Math rating', settling(now.math)) :
+		tile('&ndash;', 'Math rating', 'answer one in a 1v1 battle'),
+		now.battles ? tile(QuizRatings.showRating(now.battle), 'Battle rating', settling(now.battle)) :
+		tile('&ndash;', 'Battle rating', 'play a ranked battle'),
+		totals.all.count ? tile(`${percent(totals.all)}%`, 'Right', `${totals.all.right} of ${totals.all.count}`) : '',
+		tile(`${missed}`, 'Still missed', missed ? button('view study', 'Study them') : 'all caught up'),
+	];
+	let html = `<div>${tiles.join('')}</div>`;
+	const ratings = book.mathHistory.get(userid) || [];
+	if (ratings.length >= CHART_MIN) html += `<h3 style="margin:12px 0 4px">Math rating</h3><div>${ratingChart(ratings)}</div>`;
+	if (totals.all.count) {
+		const sets = totals.sets.flatMap(set => [tallyRow(set), ...(set.parts || []).map(part => tallyRow(part, true))]);
+		html += `<h3 style="margin:16px 0 4px">By question set</h3>${tallyTable('Set', sets)}` +
+			`<h3 style="margin:16px 0 4px">Lately</h3>${tallyTable('When', totals.periods.map(t => tallyRow(t)))}`;
+	}
+	if (totals.study.count) {
+		html += `<p><b>Study mode:</b> ${totals.study.right} of ${totals.study.count} right <small>(not counted above)</small></p>`;
+	}
+	return html + `<p><small>Skips and timeouts count as not right. Usual time is the middle one of your answers. ` +
+		`Team Raid doesn't change your math rating.</small></p>`;
+}
+
+// ---- questions --------------------------------------------------------------------
 
 function renderBattle(history: QuizHistory.PlayerHistory, state: StatsState, room: Room | null | undefined) {
 	const answers = history.battle(state.battle);
@@ -287,6 +384,7 @@ export function renderPage(userid: string): string {
 		// Study mode can have questions for someone who hasn't answered any yet
 		(state.view === 'study' ? renderStudy(userid, state) :
 		!history.answers.length ? `<p>Nothing here yet. Every question you answer in a battle or a Team Raid shows up here, right or wrong.</p>` :
+		state.view === 'stats' ? renderStats(userid, history) :
 		state.view === 'battle' ? renderBattle(history, state, openBattleRoom(Users.get(userid), state.battle)) :
 		renderQuestions(history, state)) +
 		`<p style="margin-top:12px"><small>Open this tab after every battle: <b>${auto ? 'on' : 'off'}</b></small> ` +
@@ -350,16 +448,17 @@ export const pages: Chat.PageTable = {
 };
 
 export const commands: Chat.ChatCommands = {
-	missed(target, room, user) {
+	async missed(target, room, user, connection) {
 		const state = getState(user.id);
 		Object.assign(state, { view: 'questions', filter: 'missed', set: '', page: 0 });
-		return this.parse('/mystats');
+		await openTab(user, connection);
 	},
 	missedhelp: [`/missed - Opens My stats with the questions you got wrong and haven't gotten right since.`],
-	study(target, room, user) {
+	async study(target, room, user, connection) {
 		if (!toID(target)) {
 			getState(user.id).view = 'study';
-			return this.parse('/mystats');
+			await openTab(user, connection);
+			return;
 		}
 		const source = QuizHistory.STUDY_SOURCES.find(s => s.id === toID(target) || toID(s.name).endsWith(toID(target)));
 		if (!source) return this.parse('/help study');
@@ -376,6 +475,7 @@ export const commands: Chat.ChatCommands = {
 		const state = getState(user.id);
 		switch (toID(action)) {
 		case '':
+			state.view = 'stats';
 			await openTab(user, connection);
 			return;
 		case 'battle':
@@ -411,10 +511,12 @@ export const commands: Chat.ChatCommands = {
 			break;
 		case 'filter':
 			if (!Object.hasOwn(FILTERS, arg)) return this.parse('/help mystats');
+			state.view = 'questions';
 			state.filter = arg as Filter;
 			state.page = 0;
 			break;
 		case 'set':
+			state.view = 'questions';
 			state.set = QuizHistory.SETS.find(s => s === arg) || '';
 			state.page = 0;
 			break;
@@ -453,7 +555,7 @@ export const commands: Chat.ChatCommands = {
 		await Chat.resolvePage(`view-${PAGE_ID}`, user, connection);
 	},
 	mystatshelp: [
-		`/mystats - Opens a tab with every question you've answered, right or wrong, with its solution. It also opens after a battle; turn that off in the tab, or with /mystats auto off.`,
+		`/mystats - Opens a tab with your ratings, how often you're right in each set, and every question you've answered with its solution. It also opens after a battle; turn that off in the tab, or with /mystats auto off.`,
 		`/missed - Opens it with only the questions you got wrong and haven't gotten right since.`,
 	],
 };

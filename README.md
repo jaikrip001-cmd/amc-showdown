@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.7.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.8.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -75,8 +75,8 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   damage a right answer does and the less a miss costs (see [Skills](#skills)).
 - **Team Raid (beta)**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
   questions together (or MATHCOUNTS Team questions), with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
-- **My stats**: `/mystats` opens a tab with every question you got right or wrong and its solution, and it opens by itself after a
-  battle (see [My stats](#my-stats)).
+- **My stats**: `/mystats` opens a tab with your ratings, how often you're right, and every question you got right or wrong with
+  its solution. It opens by itself after a battle (see [My stats](#my-stats)).
 - **Study mode**: `/study` goes over the questions you missed, by set, with no clock.
 - **Review after every battle**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
@@ -226,9 +226,13 @@ competition, then to the whole division.
 
 ## My stats
 
-`/mystats`, or the **📊 My stats** button on the `/amchome` card, opens a tab with every question you've answered in a battle or
-a Team Raid, right or wrong. Only you can see yours.
+`/mystats`, or the **📊 My stats** button on the `/amchome` card, opens a tab with how you've been doing and every question
+you've answered in a battle or a Team Raid, right or wrong. Only you can see yours.
 
+- **Stats** comes first: your math and battle ratings, how often you're right, how many you still have missed, and a chart of your
+  math rating over your last 200 rated questions. Below that is how often you're right and your usual time, for each set (AMC split
+  into 8, 10 and 12, and FAMAT into its divisions) and for the last 7 days, the last 30 days and all time. Skips and timeouts
+  count as not right. Study mode is counted on its own, since those are all repeats.
 - **After a battle** the tab opens by itself a few seconds later, with that battle's questions, and the first few you missed
   already showing their solutions. It stays away if you've already started another battle or left this one. Turn it off at
   the bottom of the tab (or `/mystats auto off`); the battle chat always has a button for it too.
@@ -353,6 +357,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.8.0: Player stats
+- **Stats** is a new first page in the **My stats** tab: your ratings, a chart of your math rating, how often you're right and your
+  usual time for each set, and how the last 7 and 30 days compare. It already includes every answer saved so far.
+- After a battle the tab still opens on that battle's questions. See [My stats](#my-stats).
 
 ### 2.7.0: Study mode
 - **Study** practices only the questions you missed: AMC, FAMAT, MATHCOUNTS Target, MATHCOUNTS Blitz, Team Raid, or everything. Start it
@@ -866,7 +875,7 @@ The next big one. Ratings have started (2.0.0); the rest isn't in the game yet, 
 - **Skills**: the questions matter more than the move you pick. How much depends on how hard the question is for your math
   rating: a harder one gives a bigger boost when you're right and a smaller penalty when you're wrong, and an easier one
   does the reverse. *Added in 2.3.0, see [Skills](#skills).*
-- **Player stats**: see how you've been doing.
+- **Player stats**: see how you've been doing. *Added in 2.8.0, see [My stats](#my-stats).*
 - **Missed questions**: look back at the questions you got wrong, even after the battle is over. *Added in 2.6.0, see
   [My stats](#my-stats).*
 - **Study mode**: practice only the questions you got wrong, by game mode. *Added in 2.7.0, see [My stats](#my-stats).*

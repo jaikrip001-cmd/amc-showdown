@@ -31,8 +31,8 @@ Every problem card has clickable buttons for these (A-E and Skip, plus a click-t
 - `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest); `famat` and `target` switch to those contests
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
   It also appears automatically when a battle ends.
-- `/mystats` opens a tab with every question you've answered, and `/missed` only the ones you got wrong. It opens by itself after a
-  battle (`/mystats auto off` stops that).
+- `/mystats` opens a tab with your ratings, how often you're right in each set, and every question you've answered.
+  `/missed` shows only the ones you got wrong. It opens by itself after a battle (`/mystats auto off` stops that).
 - `/study` goes over the questions you missed, by set, with no clock and no rating changes.
 
 ## Playing alone: Mr. Commuting

@@ -341,7 +341,7 @@ function inputForm(cmd: string, field: string, placeholder: string, label: strin
 		`<input name="${field}" class="textbox" placeholder="${esc(placeholder)}" style="width:110px" /> ` +
 		`<button class="button" type="submit" style="${SMALL_STYLE}">${esc(label)}</button></form>`;
 }
-const STATS_COMMANDS = 'every question you\'ve answered with its solution, or only the ones you missed.';
+const STATS_COMMANDS = 'your stats and every question you\'ve answered, or only the ones you missed.';
 const STUDY_COMMANDS = 'practice the questions you missed, with no clock.';
 function commandsView(mode: Mode) {
 	const small = { small: true };

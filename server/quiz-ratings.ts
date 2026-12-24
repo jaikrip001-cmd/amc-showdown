@@ -109,6 +109,8 @@ function median(sorted: number[]) {
 
 export class RatingBook {
 	readonly players = new Map<string, PlayerRatings>();
+	/** every math rating a player has had, oldest first, for the chart in My stats */
+	readonly mathHistory = new Map<string, number[]>();
 	readonly questions = new Map<string, QuestionRating>();
 	private readonly checker = new QuizAnswers.AnswerChecker();
 	private index: Map<string, QuizGate.QuizQuestion> | null = null;
@@ -186,6 +188,9 @@ export class RatingBook {
 		player.answers++;
 		player.mathAt = answer.time;
 		this.players.set(answer.userid, player);
+		const history = this.mathHistory.get(answer.userid);
+		if (history) history.push(player.math.rating);
+		else this.mathHistory.set(answer.userid, [player.math.rating]);
 		return {
 			before: math.rating, after: player.math.rating, bonus,
 			questionBefore, questionAfter: question.rating.rating,
