@@ -74,11 +74,11 @@ describe('My stats', () => {
 		const text = [
 			['amc10a-2020-05', '1v1'], ['famat-geometry-1', 'bot'], ['mathcounts-2024-state-target-1', '1v1'],
 			['mathcounts-2024-state-sprint-1', 'blitz'], ['famatteam-1', 'raid', 'A'], ['famatteam-1', 'raid', 'B'],
-			['mathcounts-2024-state-team-1', 'raid'],
+			['mathcounts-2024-state-team-1', 'raid'], ['aime1-2020-05', '1v1'], ['aime-1983-15', 'study'],
 		].map(([qid, mode, part]) => JSON.stringify({ userid: 'rk', qid, mode, part, picked: '1', result: 'wrong', ms: 1, time: 1 }))
 			.join('\n');
 		const sets = [...History.buildHistories(text).get('rk').entries.values()].map(e => e.set);
-		assert.deepEqual(sets, ['amc', 'famat', 'target', 'blitz', 'raid', 'raid', 'raid']);
+		assert.deepEqual(sets, ['amc', 'famat', 'target', 'blitz', 'raid', 'raid', 'raid', 'aime', 'aime']);
 	});
 
 	it('names a battle the same with and without the password of a hidden room', () => {

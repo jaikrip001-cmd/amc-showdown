@@ -26,14 +26,14 @@ can't pick again and get a fresh problem. After a right answer, Cancel works as 
   click a choice, and it applies at once (no Go/Apply button). In Team Raid mode the set is the host's choice for the whole party: hosting a lobby, it applies to the lobby
   at once; in someone else's lobby the card shows their set instead.
 
-Every problem card has clickable buttons for these (A-E and Skip, plus a click-to-pick menu for AMC 8 / 10 / 12 / Mix / FAMAT / MATHCOUNTS Target); typing works too.
+Every problem card has clickable buttons for these (A-E and Skip, plus a click-to-pick menu for AMC 8 / 10 / 12 / Mix / FAMAT / MATHCOUNTS Target / AIME); typing works too.
 - `/answer A-E`, `/skip`
-- `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest); `famat` and `target` switch to those contests
+- `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest); `famat`, `target` and `aime` switch to those contests
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
   It also appears automatically when a battle ends.
 - `/mystats` opens a tab with your ratings, how often you're right in each set, and every question you've answered.
   `/missed` shows only the ones you got wrong. It opens by itself after a battle (`/mystats auto off` stops that).
-- `/study` goes over the questions you missed, by set, with no clock and no rating changes.
+- `/study` goes over the questions you missed, by set, with no clock and no rating changes. `/study aime` practices every AIME problem.
 
 ## Playing alone: Mr. Commuting
 The `/amchome` card's **Pick format & team** button opens the client's challenge window for him (`/challenge Mr.
@@ -72,6 +72,19 @@ active Pokémon one stage in the random stat instead of boosting the foe ("X's D
 rules are the usual ones, but answers are typed, exactly as in Blitz below. Time: 90s for #1 rising to 150s for #8 (the real
 round gives 6 minutes for each pair; `TARGET_TIME_RANGE` in `server/quiz-gate.ts`), and `quizseconds` and `quiztimescale` apply. If
 the battle timer is on, a Target problem still gets its full time. Answers move the math rating and the question's rating.
+
+## AIME
+`/quizlevel aime` uses #1 to #5 of every AIME from 1983 to 2026 (355 problems) in any normal battle and against Mr. Commuting. It's off
+unless a player picks it. Later problems take too long for a turn, so only Study mode has them (all 1,065, with no clock).
+- **Time:** 180s for #1 rising to 240s for #5 (`AIME_BATTLE_LAST` and `AIME_TIME_RANGE` in `server/quiz-gate.ts`). `quizseconds` and
+  `quiztimescale` apply. If the battle timer is on, a problem still gets its full time.
+- **Answers** are typed whole numbers from 0 to 999. `042` and `42` are the same.
+- **Ratings:** battle answers move the math rating and the question's rating. Study mode ones don't.
+
+Data: unzip `aime-data.zip` into `data/aime/`, so `data/aime/problems.idx` and `data/aime/images/` exist. `exports.aimedata` sets another
+folder. To build it from the Toomates AIME compendium PDF (or to add a year), then copy the output there:
+`python3 tools/amc-importer/build_aime.py CompendiumAIME.pdf OUTDIR`. `accept` in `problems.idx` lists other answers that count (2022
+AIME II #8 takes 80 or 81).
 
 ## MATHCOUNTS Blitz
 **[Gen 9] MATHCOUNTS Blitz** is a 1v1 format of its own: random teams, and every move takes a MATHCOUNTS Sprint or Countdown
@@ -233,6 +246,8 @@ to the ID, never inside it. AMC and FAMAT work the same way.
 | FAMAT Individual | `famat-<division>-<test>-<number>`, e.g. `famat-algebrai-t163-01` |
 | FAMAT Team | `famatteam-<division>-<test>-<number>` |
 | MATHCOUNTS | `mathcounts-<year>-<level>-<round>-<number>`, e.g. `mathcounts-2024-state-sprint-18` |
+| 2022 AIME II #8 | `aime2-2022-08` |
+| 1983 AIME #5 | `aime-1983-05` (one AIME a year until 1999) |
 
 **IDs**
 - Save the ID, never a picture name or a position in `problems.idx`, for anything about a question (reports, stats,
@@ -247,13 +262,15 @@ to the ID, never inside it. AMC and FAMAT work the same way.
   Individual and Team): `{"amc10a-2020-05": 17, "famat-algebrai-t163-01": 12}`. The file is optional, is read when the
   server loads the questions, and survives a rebuild of the data.
 - An AMC question that isn't in the file gets a starting estimate from its place on the test: 10 times the AoPS Wiki's
-  competition rating. A FAMAT question that isn't in the file has no difficulty yet.
+  competition rating. AIME ones work the same way. A FAMAT question that isn't in the file has no difficulty yet.
 
 | Starting difficulty | #1 | #10 | #12 | #20 | #25 |
 |---|---|---|---|---|---|
 | AMC 8 | 10 | 14 | 15 | 21 | 25 |
 | AMC 10 | 10 | 20 | 21 | 25 | 40 |
 | AMC 12 | 10 | 20 | 23 | 35 | 50 |
+
+The AIME goes 15 (#1), 25 (#3), 35 (#6), 45 (#9), 55 (#12), 65 (#15).
 
 `node build && node tools/question-ids.js > question-ids.csv` lists every question with its ID and difficulty, easiest
 first, and reports AMC questions that couldn't get an ID and exams with missing questions.
@@ -294,7 +311,7 @@ volatility. Each answer or ranked battle is its own rating period, so ratings mo
 |---|---|---|
 | Math rating | each player, 1500 to start | 1v1, Blitz and Mr. Commuting answers: right is a win, and wrong, skip, timeout or too fast is a loss, against the question's rating. A right answer faster than the question's expected time adds up to 6 points. Switch questions count too, except a skip or timeout there, which is choosing to stay in. |
 | Battle rating | each player, 1500 to start | ranked (rated) battles: wins and losses only. Kept apart, so Pokemon skill doesn't get anyone harder questions. |
-| Question rating | each AMC, FAMAT Individual, Target and Blitz question | right or wrong answers only, never speed: a strong player missing it pushes it up, a weaker player getting it pulls it down |
+| Question rating | each AMC, FAMAT Individual, Target, AIME and Blitz question | right or wrong answers only, never speed: a strong player missing it pushes it up, a weaker player getting it pulls it down |
 
 - **Starting question ratings** come from `difficulty.json`: difficulty 30 = 1500, and each point is 25 rating points
   (10 = 1000, 50 = 2000). An entry can say where it came from, `{"difficulty": 24, "from": "results"}`, and that sets
@@ -322,10 +339,10 @@ lists them all.
 | In the backup | Not in it |
 |---|---|
 | `config/` (settings, ranks, rooms, bans, ladders) | Files that come with the repo |
-| `databases/*.db`, copied safely while the server runs | The question data (`data/amc`, `data/famat`, `data/mathcounts`): keep the zips |
+| `databases/*.db`, copied safely while the server runs | The question data (`data/amc`, `data/famat`, `data/mathcounts`, `data/aime`): keep the zips |
 | `logs/*.jsonl` (saved answers, reports), `logs/modlog`, `logs/tickets` | Battle logs and the server's other logs |
 | `logs/chat` from the last 60 days, if `exports.logchat = true` | The Google sign-in |
-| `difficulty.json` from `data/amc`, `data/famat` and `data/mathcounts`, and the systemd service file | |
+| `difficulty.json` from `data/amc`, `data/famat`, `data/mathcounts` and `data/aime`, and the systemd service file | |
 
 Drive keeps the last backup of each of the newest 30 days that have one. Older ones are deleted for good, but only after
 the new one has arrived, so chat is gone from Drive after 90 days. Nothing is ever deleted on the server. Backups hold

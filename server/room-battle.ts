@@ -371,7 +371,7 @@ export class RoomBattleTimer {
 		this.timer = setTimeout(() => this.nextTick(), TICK_TIME * SECONDS);
 	}
 	/**
-	 * Typed questions (Blitz, Target, MATHCOUNTS in raids): one gets its whole time, however long the player took to pick a move (plus 2 ticks, for
+	 * Typed questions (Blitz, Target, AIME, MATHCOUNTS in raids): one gets its whole time, however long the player took to pick a move (plus 2 ticks, for
 	 * rounding), and never runs their total down so far that the next turn or switch-in is cut short.
 	 */
 	allow(player: RoomBattlePlayer, seconds: number) {
@@ -835,7 +835,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				player.sendRoom(`|error|This server has no MATHCOUNTS problems (data/mathcounts), so your ${forSwitch ? 'switch' : 'move'} goes through. Tell the host.`);
 				return false;
 			}
-			player.sendRoom(`|error|Quiz data is missing on this server (data/amc, data/famat or data/mathcounts), or no problems match your /famatdivision and /famattest, so your ${forSwitch ? 'switch' : 'move'} goes through.`);
+			player.sendRoom(`|error|Quiz data is missing on this server (data/amc, data/famat, data/mathcounts or data/aime), or no problems match your /famatdivision and /famattest, so your ${forSwitch ? 'switch' : 'move'} goes through.`);
 			if (QuizGate.getLevel(player.id) !== 'famat') player.sendRoom(`|error|Tell the host.`);
 			return false;
 		}
@@ -966,10 +966,10 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		}
 		this.resolveQuiz(player, letter);
 	}
-	/** Typed questions (Blitz and Target): "/answer 1 1/4", or "/answer 1 1/4 <questionId>" from the card. */
+	/** Typed questions (Blitz, Target and AIME): "/answer 1 1/4", or "/answer 1 1/4 <questionId>" from the card. */
 	answerTyped(player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz, data: string) {
 		const q = quiz.question;
-		const [, text, qid] = /^(.*?)\s*(mathcounts-[\w-]+)?$/.exec(data.trim().replace(/\s+/g, ' ')) || [null, '', ''];
+		const [, text, qid] = /^(.*?)\s*((?:mathcounts|aime[12]?)-[\w-]+)?$/.exec(data.trim().replace(/\s+/g, ' ')) || [null, '', ''];
 		if (qid && q.id !== qid) {
 			player.sendRoom(`|error|That question is already over. Answer the current one!`);
 			return;

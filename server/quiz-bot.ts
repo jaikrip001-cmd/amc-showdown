@@ -37,6 +37,8 @@ const THINK_MAX_MS = 15000;
 
 /** easier levels and divisions: the bot is right more often */
 const LEVEL_SHIFT: Record<string, number> = { '8': 0.1, '10': 0, '12': -0.1 };
+/** on top of the shift for a problem's place, which is high for all the battle ones */
+const AIME_SHIFT = -0.15;
 const DIVISION_SHIFT: Record<string, number> = {
 	'Algebra I': 0.05, 'Geometry': 0.05, 'Theta': 0, 'Algebra II': 0,
 	'Precalculus': -0.05, 'Statistics': -0.05, 'Calculus': -0.1,
@@ -68,7 +70,8 @@ export function correctChance(difficulty: Difficulty, q: QuizGate.QuizQuestion |
 		const total = q.of || (famat ? 30 : 25);
 		const position = Math.min(Math.max((q.num - 1) / (total - 1), 0), 1);
 		chance += 0.1 - 0.2 * position;
-		if (q.contest !== 'mathcounts') chance += famat ? DIVISION_SHIFT[q.division || ''] || 0 : LEVEL_SHIFT[String(q.level)] || 0;
+		if (q.contest === 'aime') chance += AIME_SHIFT;
+		else if (q.contest !== 'mathcounts') chance += famat ? DIVISION_SHIFT[q.division || ''] || 0 : LEVEL_SHIFT[String(q.level)] || 0;
 	}
 	return Math.min(Math.max(chance, 0.05), 0.97);
 }

@@ -110,8 +110,8 @@ export class AnswerChecker {
 		const answered = answer.result === 'right' || answer.result === 'wrong';
 		const readTime = answer.readMs || 0;
 		const tooFast = answered && answer.ms < readTime;
-		// Team Raid and MATHCOUNTS answers are typed in, so luck doesn't get anyone to 1 in 5 there
-		const typed = answer.qid.startsWith('mathcounts-');
+		// Team Raid, MATHCOUNTS and AIME answers are typed in, so luck doesn't get anyone to 1 in 5 there
+		const typed = /^(?:mathcounts-|aime)/.test(answer.qid);
 		if (answered && !seenBefore && !typed && (answer.mode === '1v1' || answer.mode === 'bot')) {
 			player.latest.push({ quick: answer.ms < readTime * QUICK_FACTOR, right: answer.result === 'right' });
 			if (player.latest.length > WINDOW) player.latest.shift();

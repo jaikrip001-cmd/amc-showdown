@@ -15,10 +15,10 @@ import * as TeamRaid from './team-raid';
 import type { Grade } from './typed-answers';
 
 /** The question sets, which are also how the game modes differ: Blitz and Team Raid have their own. */
-export type QuestionSet = 'amc' | 'famat' | 'target' | 'blitz' | 'raid';
-export const SETS: QuestionSet[] = ['amc', 'famat', 'target', 'blitz', 'raid'];
+export type QuestionSet = 'amc' | 'famat' | 'target' | 'aime' | 'blitz' | 'raid';
+export const SETS: QuestionSet[] = ['amc', 'famat', 'target', 'aime', 'blitz', 'raid'];
 export const SET_NAMES: Record<QuestionSet, string> = {
-	amc: 'AMC', famat: 'FAMAT', target: 'MATHCOUNTS Target', blitz: 'MATHCOUNTS Blitz', raid: 'Team Raid',
+	amc: 'AMC', famat: 'FAMAT', target: 'MATHCOUNTS Target', aime: 'AIME', blitz: 'MATHCOUNTS Blitz', raid: 'Team Raid',
 };
 
 /** One question (or one part of a Team question) in a player's history. */
@@ -44,6 +44,7 @@ export function setOf(answer: { qid: string, mode: QuizAnswers.AnswerMode }): Qu
 	if (answer.mode === 'raid' || answer.mode === 'meteor' || answer.qid.startsWith('famatteam-')) return 'raid';
 	if (answer.mode === 'blitz') return 'blitz';
 	if (answer.qid.startsWith('famat-')) return 'famat';
+	if (answer.qid.startsWith('aime')) return 'aime';
 	return answer.qid.startsWith('mathcounts-') ? 'target' : 'amc';
 }
 
@@ -202,7 +203,7 @@ function partOf(answer: QuizAnswers.SavedAnswer, set: QuestionSet) {
 const PART_ORDER = ['AMC 8', 'AMC 10', 'AMC 12', ...QuizGate.FAMAT_DIVISIONS];
 const DAY = 24 * 60 * 60 * 1000;
 
-/** How a player has been doing in battles and raids. Study mode is counted on its own: those are all repeats. */
+/** How a player has been doing in battles and raids. Study mode is counted on its own: it's repeats, or practice with no clock. */
 export function totals(history: PlayerHistory, now = Date.now()) {
 	const played = history.answers.filter(a => a.mode !== 'study');
 	const sets = SETS.map(set => {
@@ -225,13 +226,28 @@ export interface StudyItem { qid: string; part?: string; set: QuestionSet }
 export interface StudySource {
 	id: string;
 	name: string;
+	/** it asks questions the player may never have seen, rather than ones they missed */
+	fresh?: boolean;
 	items: (userid: string) => StudyItem[];
 }
-/** The choices in Study mode: the missed questions of each set, and of all of them. */
+/** AIME problems by their number, first to last, that the player hasn't gotten right yet. */
+function aimeItems(userid: string, first: number, last: number): StudyItem[] {
+	const { entries } = historyOf(userid);
+	return QuizGate.aimeBank().filter(q => {
+		const entry = entries.get(keyOf({ qid: q.id }));
+		return q.num >= first && q.num <= last && (!entry || entry.missed);
+	}).map(q => ({ qid: q.id, set: 'aime' }));
+}
+
+/** The choices in Study mode: the missed questions of each set, and of all of them, then every AIME problem. */
 export const STUDY_SOURCES: StudySource[] = [
 	{ id: 'all', name: 'Everything', items: userid => historyOf(userid).list({ missed: true }) },
 	...SETS.map(set => ({
 		id: set, name: SET_NAMES[set], items: (userid: string) => historyOf(userid).list({ missed: true, set }),
+	})),
+	...([['aimeall', 'All AIME', 1, 15], ['aimeeasy', 'AIME #1-5', 1, 5], ['aimemedium', 'AIME #6-10', 6, 10],
+		['aimehard', 'AIME #11-15', 11, 15]] as const).map(([id, name, first, last]) => ({
+		id, name, fresh: true, items: (userid: string) => aimeItems(userid, first, last),
 	})),
 ];
 

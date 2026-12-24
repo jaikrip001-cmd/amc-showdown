@@ -1175,12 +1175,12 @@ export const commands: Chat.ChatCommands = {
 	answerhelp: [
 		`/answer [A-E] - Answer the quiz question blocking your move. /skip (or an empty /answer) gives up: random move, no penalty boost for the opponent.`,
 		`In a Team Raid, /answer [your answer] answers your FAMAT Team part (free response, e.g. /answer 3/4).`,
-		`For MATHCOUNTS problems (Target, Blitz, Team Raid), type the answer too: /answer 3/4, /answer 1 1/4, /answer 2sqrt3.`,
+		`For MATHCOUNTS problems (Target, Blitz, Team Raid), type the answer too: /answer 3/4, /answer 1 1/4, /answer 2sqrt3. For AIME ones it's a whole number: /answer 42.`,
 	],
 	quizlevel(target, room, user) {
 		const level = QuizGate.parseLevel(target);
 		if (!level) {
-			return this.sendReply(`Your quiz problems come from ${QuizGate.levelName(QuizGate.getLevel(user.id), user.id)}. Usage: /quizlevel 8, 10, 12, mix, famat or target`);
+			return this.sendReply(`Your quiz problems come from ${QuizGate.levelName(QuizGate.getLevel(user.id), user.id)}. Usage: /quizlevel 8, 10, 12, mix, famat, target or aime`);
 		}
 		let n = 0;
 		try {
@@ -1192,7 +1192,7 @@ export const commands: Chat.ChatCommands = {
 		room?.battle?.refreshQuizSetup(user);
 	},
 	quizlevelhelp: [
-		`/quizlevel [8|10|12|mix|famat|target] - Choose which contest your battle questions come from. AMC 8 is the easiest, AMC 12 the hardest. FAMAT uses Florida Mu Alpha Theta Individual tests; see /famatdivision and /famattest. Target uses MATHCOUNTS Target rounds, with typed answers.`,
+		`/quizlevel [8|10|12|mix|famat|target|aime] - Choose which contest your battle questions come from. AMC 8 is the easiest, AMC 12 the hardest. FAMAT uses Florida Mu Alpha Theta Individual tests; see /famatdivision and /famattest. Target uses MATHCOUNTS Target rounds, with typed answers. AIME uses #1 to #${QuizGate.AIME_BATTLE_LAST} of each AIME, with typed answers and 3 to 4 minutes each.`,
 	],
 	rating: 'elo',
 	mathrating: 'elo',

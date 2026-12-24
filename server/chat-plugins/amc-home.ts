@@ -78,8 +78,7 @@ function shortTest(test: string, any = 'Any test') {
 	return m ? `${m[1]} ${m[2] === 'Regional' ? 'Reg' : 'Inv'}` : test;
 }
 function levelLabel(level: QuizGate.Level) {
-	if (level === 'target') return 'MATHCOUNTS Target';
-	return level === 'mix' ? 'AMC Mix' : level === 'famat' ? 'FAMAT' : `AMC ${level}`;
+	return level === 'mix' ? 'AMC Mix' : QuizGate.levelLabel(level);
 }
 
 /** Competition options: "Any", the umbrella "All Regionals/Invitationals", then each test that has questions. */
@@ -122,6 +121,8 @@ const BATTLE_RULES = [
 	`Harder problems get more time.`,
 	`<b>MATHCOUNTS Target</b>: you type the answer, with 90 to 150 seconds. Any finished form counts, like <code>3/4</code> ` +
 	`or <code>0.75</code>, and one that can't be read is sent back so you can fix it. Calculators are allowed.`,
+	`<b>AIME</b>: only #1 to #${QuizGate.AIME_BATTLE_LAST} of each test, with 3 to 4 minutes, so turns are slow. You type a whole number from 0 to 999. ` +
+	`<b>Study</b> has all 15, with no clock.`,
 ];
 /** "?" next to Solo vs. Mr. Commuting */
 const BOT_RULES = [
@@ -129,7 +130,7 @@ const BOT_RULES = [
 	`with the same rules (his misses give you a boost). Easy gets about half right, Hard most of them. ` +
 	`<b>Pick format &amp; team</b> opens the usual challenge window: any format, with your own team.`,
 	`Every battle opens with a card to change the level, FAMAT division and test before your first move.`,
-	`After the battle you get a review: AoPS solution links for AMC, worked solutions for FAMAT and MATHCOUNTS.`,
+	`After the battle you get a review: AoPS solution links for AMC and AIME, worked solutions for FAMAT and MATHCOUNTS.`,
 ];
 /** "?" after the mode buttons, Skills */
 const SKILLS_RULES = [
@@ -342,7 +343,7 @@ function inputForm(cmd: string, field: string, placeholder: string, label: strin
 		`<button class="button" type="submit" style="${SMALL_STYLE}">${esc(label)}</button></form>`;
 }
 const STATS_COMMANDS = 'your stats and every question you\'ve answered, or only the ones you missed.';
-const STUDY_COMMANDS = 'practice the questions you missed, with no clock.';
+const STUDY_COMMANDS = 'practice the questions you missed, or any AIME problem, with no clock.';
 function commandsView(mode: Mode) {
 	const small = { small: true };
 	if (mode === 'raid') {
@@ -381,10 +382,10 @@ function commandsView(mode: Mode) {
 		return `<p style="margin:4px 0"><b>Blitz commands</b></p>${rows.join('')}`;
 	}
 	const rows = [
-		commandRow(`<code>/answer A-E</code> (or <code>/answer 3/4</code> for Target), <code>/skip</code>`,
+		commandRow(`<code>/answer A-E</code> (or <code>/answer 3/4</code> for Target, <code>/answer 42</code> for AIME), <code>/skip</code>`,
 			'answer or skip the problem blocking your move or switch (the buttons do the same).'),
 		commandRow(button('/join view-amcquiz', 'Big problem view', small), 'opens the current problem in a wide tab.'),
-		commandRow(`<code>/quizlevel 8|10|12|mix|famat|target</code>`, 'same as the Problems buttons.'),
+		commandRow(`<code>/quizlevel 8|10|12|mix|famat|target|aime</code>`, 'same as the Problems buttons.'),
 		commandRow(`<code>/famatdivision [name]</code>, <code>/famattest [name]</code>`,
 			'same as the FAMAT buttons; short forms like "alg 2" or "feb reg" work.'),
 		commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),

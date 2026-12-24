@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.8.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.9.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -60,7 +60,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   `/answer C` still works). Once answered, the card collapses into a one-line result.
 - **Scaled timer with a live countdown**: more time for later, harder problems, and a bar that goes green, yellow, then red.
 - **Fullscreen questions**: a **Fullscreen** button on each card opens a wide tab with a much bigger problem and large answer buttons.
-- **Pick your difficulty**: `/quizlevel 8|10|12|mix|famat|target`, per player, so a friend on AMC 8 can battle you on AMC 12.
+- **Pick your difficulty**: `/quizlevel 8|10|12|mix|famat|target|aime`, per player, so a friend on AMC 8 can battle you on AMC 12.
 - **FAMAT mode (beta)**: `/quizlevel famat` swaps in FAMAT Individual test problems instead, narrowed by division
   (`/famatdivision`) and test (`/famattest`). Every battle opens with a card to pick these before your first move.
 - **FAMAT solutions**: in FAMAT mode the end-of-battle review shows the worked solution under every problem you missed,
@@ -69,6 +69,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   bot that plays by the same rules: it answers a problem from your own setting before each move, and its misses give
   you the boost. Any singles or doubles format works, with your own team too (see [Mr. Commuting](#mr-commuting)).
 - **MATHCOUNTS Target**: `/quizlevel target` uses MATHCOUNTS Target problems (2000 to 2025) in any battle. You type the answer.
+- **AIME**: `/quizlevel aime` uses #1 to #5 of every AIME (1983 to 2026) in any battle, with 3 to 4 minutes each. Study mode has all 15.
 - **MATHCOUNTS Blitz**: a fast 1v1 format with random teams, using MATHCOUNTS Sprint and Countdown problems. You type the
   answer, with 45 seconds for each one. Play a friend or Mr. Commuting.
 - **Skills**: a 1v1 format where the question matters more than the move. The harder it is for your math rating, the more
@@ -77,7 +78,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   questions together (or MATHCOUNTS Team questions), with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
 - **My stats**: `/mystats` opens a tab with your ratings, how often you're right, and every question you got right or wrong with
   its solution. It opens by itself after a battle (see [My stats](#my-stats)).
-- **Study mode**: `/study` goes over the questions you missed, by set, with no clock.
+- **Study mode**: `/study` goes over the questions you missed, by set, with no clock. It also has every AIME problem.
 - **Review after every battle**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
@@ -232,16 +233,19 @@ you've answered in a battle or a Team Raid, right or wrong. Only you can see you
 - **Stats** comes first: your math and battle ratings, how often you're right, how many you still have missed, and a chart of your
   math rating over your last 200 rated questions. Below that is how often you're right and your usual time, for each set (AMC split
   into 8, 10 and 12, and FAMAT into its divisions) and for the last 7 days, the last 30 days and all time. Skips and timeouts
-  count as not right. Study mode is counted on its own, since those are all repeats.
+  count as not right. Study mode is counted on its own, since it's repeats and practice.
 - **After a battle** the tab opens by itself a few seconds later, with that battle's questions, and the first few you missed
   already showing their solutions. It stays away if you've already started another battle or left this one. Turn it off at
   the bottom of the tab (or `/mystats auto off`); the battle chat always has a button for it too.
 - **All questions** lists everything, 25 at a time, newest first. Narrow it to **Missed** or **Right**, and to one set: AMC, FAMAT,
-  MATHCOUNTS Target, MATHCOUNTS Blitz or Team Raid. **Show** opens the picture and the worked solution.
+  MATHCOUNTS Target, AIME, MATHCOUNTS Blitz or Team Raid. **Show** opens the picture and the worked solution.
 - **Missed** (`/missed` goes straight there) means wrong, skipped or out of time. A question leaves it once you get it right.
 - **Study** (`/study`, or **📖 Study** on the card) asks the questions you missed again, one at a time and in random order. Pick one
   set or everything. There's no clock, and it doesn't change your ratings. You see the solution after each answer; get one right and
   it's off your Missed list. **Study these** on the Missed list starts with the set you're looking at.
+- **Practice the AIME**, also under **Study** (or `/study aime`), has all 1,065 AIME problems from 1983 to 2026, whether you've seen them or
+  not: all of them, #1-5, #6-10 or #11-15. You type a whole number from 0 to 999, and each answer links to its AoPS solution. A
+  problem stops coming up once you get it right.
 - It goes back to your first saved answer (Update 1.4.15). Guests don't have one, since guest names are reused.
 
 ## Timer
@@ -255,8 +259,9 @@ Each problem gets a time limit that rises steadily from problem 1 to problem 25 
 | AMC 12 | 60s        | 150s        |
 | FAMAT  | 45s        | 150s (#30)  |
 | MATHCOUNTS Target | 90s | 150s (#8)  |
+| AIME   | 180s       | 240s (#5)   |
 
-FAMAT tests have 30 problems, so their range is spread over 30 instead of 25, and Target rounds have 8. In `mix` mode each problem uses its own exam's range. The AMC 12 maximum matches Showdown's 150-second cap on a ladder
+FAMAT tests have 30 problems, so their range is spread over 30 instead of 25, and Target rounds have 8. Battles only use the first 5 of the AIME's 15. In `mix` mode each problem uses its own exam's range. The AMC 12 maximum matches Showdown's 150-second cap on a ladder
 turn. Hosts can change this in `config/config.js`:
 
 - `quizseconds`: leave it out for the scaled timer, or set a number for one flat limit on every problem.
@@ -296,7 +301,7 @@ Settings in `config/config-example.js`:
 | Setting         | What it does                                                                  |
 |-----------------|-------------------------------------------------------------------------------|
 | `quizgate`      | Set to `false` to turn the whole mod off                                       |
-| `quizlevel`     | Default difficulty: `'8'`, `'10'`, `'12'`, `'mix'` or `'famat'`                |
+| `quizlevel`     | Default difficulty: `'8'`, `'10'`, `'12'`, `'mix'`, `'famat'`, `'target'` or `'aime'` |
 | `quizseconds`   | Optional flat time limit per problem (omit it for the scaled timer)            |
 | `quiztimescale` | Optional multiplier for the scaled timer                                       |
 | `quizdata`      | Optional path to the problem data folder (defaults to `data/amc`)              |
@@ -304,6 +309,7 @@ Settings in `config/config-example.js`:
 | `famattest`     | Optional default FAMAT test, for example `'February Regional'`                 |
 | `famatdata`     | Optional path to the FAMAT data folder (defaults to `data/famat`)              |
 | `mathcountsdata` | Optional path to the MATHCOUNTS data folder (defaults to `data/mathcounts`)   |
+| `aimedata`      | Optional path to the AIME data folder (defaults to `data/aime`)                |
 
 After updating a server (`git am`, `git pull`), restart it and check `/amcversion`: it reads the update from git when
 the server starts, so it names the code that's actually running, and says **Restart needed** if the checkout has moved on
@@ -330,6 +336,7 @@ files land where the server looks:
 | `famat-team-data.zip`                 | `data/famat/team.idx` and `data/famat/images/famatteam-*.png`  | Team Raid                |
 | `famat-team-solutions.zip`            | `data/famat/solutions/famatteam-*.png`                         | Team Raid recap          |
 | `mathcounts-<years>.zip`              | `data/mathcounts/` (make the folder; this one goes inside it)  | MATHCOUNTS Blitz, Target and Team Raid |
+| `aime-data.zip`                       | `data/aime/` (make the folder; `problems.idx` and `images/` go inside it) | AIME in battles and Study mode |
 
 PowerShell, from the repo folder: `Expand-Archive $HOME\Downloads\famat-team-data.zip -DestinationPath data -Force`
 (same for the others). Then copy `data\famat` to the server and restart it. Missing data never breaks a battle: moves
@@ -357,6 +364,14 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.9.0: AIME
+- **Study** now has every AIME problem from 1983 to 2026, 1,065 of them, with no clock. Practice all of them, or only #1-5, #6-10 or
+  #11-15. Each one links to its AoPS solution.
+- **AIME** is also a question set for battles, off unless you pick it: `/quizlevel aime`, or **AIME #1-5** on any difficulty menu. It
+  only uses #1 to #5, with 3 minutes for #1 up to 4 minutes for #5.
+- You type the answer, a whole number from 0 to 999.
+- New download: `aime-data.zip`, which goes in `data/aime/` (see [Installing the data zips](#installing-the-data-zips)).
 
 ### 2.8.0: Player stats
 - **Stats** is a new first page in the **My stats** tab: your ratings, a chart of your math rating, how often you're right and your
@@ -879,6 +894,7 @@ The next big one. Ratings have started (2.0.0); the rest isn't in the game yet, 
 - **Missed questions**: look back at the questions you got wrong, even after the battle is over. *Added in 2.6.0, see
   [My stats](#my-stats).*
 - **Study mode**: practice only the questions you got wrong, by game mode. *Added in 2.7.0, see [My stats](#my-stats).*
+- **AIME**: all of it in Study mode, and #1 to #5 in battles. *Added in 2.9.0, see [My stats](#my-stats).*
 
 How question difficulty will work:
 - **Every question gets its own Elo**, which moves only on right or wrong answers. If a strong player misses it, it goes
@@ -892,7 +908,7 @@ How question difficulty will work:
 Updates that may come, organized from most to least likely
 1. Last Second Warning, allows you to toggle a warning before your timer runs out.
 2. Custom Time Settings, pick your own time limit or multiplier before a match instead of relying on the host's settings.
-3. Different Competitions, contrary to the namesake, the plan is to expand to MATHCOUNTS and maybe AIME (FAMAT arrived
+3. Different Competitions, contrary to the namesake, the plan is to expand to MATHCOUNTS and AIME, both added now (FAMAT arrived
    in 1.2.1--beta).
 4. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
    FAMAT team.

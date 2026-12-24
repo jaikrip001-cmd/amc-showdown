@@ -78,6 +78,7 @@ pip-log.txt
 /data/amc/
 /data/famat/
 /data/mathcounts/
+/data/aime/
 /famat-data.zip
 /amc-data.zip
 /*.patch

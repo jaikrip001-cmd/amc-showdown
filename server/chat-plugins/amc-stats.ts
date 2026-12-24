@@ -9,7 +9,7 @@
  *
  * Study mode (/study) asks the questions a player missed again, one at a time and with no clock, until they get them right.
  * Answers there are saved like any other (mode 'study'), so a right one takes the question off the Missed list, but no
- * rating changes. What it can ask is in QuizHistory.STUDY_SOURCES.
+ * rating changes. It also has every AIME problem, seen before or not. What it can ask is in QuizHistory.STUDY_SOURCES.
  *
  * What a player has answered comes from quiz-history.
  */
@@ -321,12 +321,16 @@ function answerStudy(userid: string, round: StudyRound, text: string, giveUp = f
 }
 
 function renderStudyMenu(userid: string) {
-	const rows = QuizHistory.STUDY_SOURCES.map(source => ({ source, count: studyItems(source, userid).length }))
+	const rows = (fresh: boolean) => QuizHistory.STUDY_SOURCES.filter(source => !!source.fresh === fresh)
+		.map(source => ({ source, count: studyItems(source, userid).length }))
 		.filter(({ count }) => count)
 		.map(({ source, count }) => button(`study ${source.id}`, `${esc(source.name)} (${count})`));
+	const [missed, practice] = [rows(false), rows(true)];
+	const aime = practice.length ? `<p><b>Practice the AIME:</b> ${practice.join(' ')}<br />` +
+		`<small>Every AIME problem you haven't gotten right yet, new ones too. Answers are whole numbers from 0 to 999.</small></p>` : ``;
 	return `<p>Go over the questions you missed, one at a time. No clock, and your ratings don't change. ` +
 		`Get one right and it's off your Missed list.</p>` +
-		(rows.length ? `<p><b>Study:</b> ${rows.join(' ')}</p>` : `<p>You have no missed questions right now. Nice!</p>`);
+		(missed.length ? `<p><b>Study:</b> ${missed.join(' ')}</p>` : `<p>You have no missed questions right now. Nice!</p>`) + aime;
 }
 
 function renderStudy(userid: string, state: StatsState) {
@@ -460,13 +464,15 @@ export const commands: Chat.ChatCommands = {
 			await openTab(user, connection);
 			return;
 		}
-		const source = QuizHistory.STUDY_SOURCES.find(s => s.id === toID(target) || toID(s.name).endsWith(toID(target)));
+		// the AIME set is for practice, so it's all of them and not only the missed ones
+		const id = toID(target) === 'aime' ? 'aimeall' : toID(target);
+		const source = QuizHistory.STUDY_SOURCES.find(s => s.id === id || toID(s.name).endsWith(id));
 		if (!source) return this.parse('/help study');
 		return this.parse(`/mystats study ${source.id}`);
 	},
 	studyhelp: [
 		`/study - Study mode: go over the questions you missed one at a time, with no clock. Ratings don't change.`,
-		`/study [${QuizHistory.STUDY_SOURCES.map(s => s.id).join(' | ')}] - Start with one set.`,
+		`/study [${QuizHistory.STUDY_SOURCES.filter(s => !s.fresh).map(s => s.id).join(' | ')}] - Start with one set. AIME is every AIME problem you haven't gotten right yet; aimeeasy, aimemedium and aimehard are #1-5, #6-10 and #11-15.`,
 	],
 	myquestions: 'mystats',
 	async mystats(target, room, user, connection) {
@@ -532,7 +538,9 @@ export const commands: Chat.ChatCommands = {
 			break;
 		case 'report': {
 			const [key, reason = '', ...note] = arg.split(',').map(part => part.trim());
-			const entry = QuizHistory.historyOf(user.id).entries.get(key);
+			// a Study mode question may not be in their history yet
+			const asked = state.study?.item;
+			const entry = QuizHistory.historyOf(user.id).entries.get(key) || (asked && QuizHistory.keyOf(asked) === key ? asked : null);
 			const q = entry && QuizHistory.findQuestion(entry);
 			const found = q && Feedback.findQuestion(q.reportId);
 			if (!found) return this.parse('/help mystats');

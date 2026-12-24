@@ -25,6 +25,9 @@ import type { SkillTier } from './quiz-skills';
  * MATHCOUNTS Target (/quizlevel target) uses the Target rounds from data/mathcounts/, with typed answers. The Team
  * rounds are Team Raid's (see team-raid).
  *
+ * AIME (/quizlevel aime) uses only #1 to #5 of each AIME in battles, from data/aime/, with typed answers (whole numbers
+ * from 0 to 999). The later ones take too long for a turn; Study mode has all of them, with no clock.
+ *
  * MATHCOUNTS Blitz (the [Gen 9] MATHCOUNTS Blitz format) has its own problems: MATHCOUNTS Sprint and Countdown, from
  * data/mathcounts/, which no other format uses. Answers are typed (see typed-answers) and every problem gets BLITZ_SECONDS.
  */
@@ -53,13 +56,19 @@ export const BLITZ_SECONDS = 45;
  * so the last ones get Showdown's 150s ladder turn cap.
  */
 export const TARGET_TIME_RANGE: [number, number] = [90, 150];
+/** AIME: the battle problems, #1 to AIME_BATTLE_LAST. The real test gives 12 minutes each, but these are the easiest ones. */
+export const AIME_BATTLE_LAST = 5;
+export const AIME_TIME_RANGE: [number, number] = [180, 240];
 /** Seconds for this problem: scales with exam level and problem number, rounded to 5s. `scale` is a host multiplier. */
 export function secondsFor(q: QuizQuestion, scale = 1): number {
 	const target = isTarget(q);
 	if (q.contest === 'mathcounts' && !target) return BLITZ_SECONDS;
 	const famat = q.contest === 'famat';
-	const [lo, hi] = target ? TARGET_TIME_RANGE : famat ? FAMAT_TIME_RANGE : TIME_RANGES[q.level] || [QUIZ_SECONDS, QUIZ_SECONDS];
-	const t = Math.min(Math.max((q.num - 1) / ((target ? 8 : famat ? q.of || 30 : 25) - 1), 0), 1);
+	const aime = q.contest === 'aime';
+	const [lo, hi] = target ? TARGET_TIME_RANGE : aime ? AIME_TIME_RANGE : famat ? FAMAT_TIME_RANGE :
+		TIME_RANGES[q.level] || [QUIZ_SECONDS, QUIZ_SECONDS];
+	const last = target ? 8 : aime ? AIME_BATTLE_LAST : famat ? q.of || 30 : 25;
+	const t = Math.min(Math.max((q.num - 1) / (last - 1), 0), 1);
 	const secs = (lo + (hi - lo) * t) * (scale > 0 ? scale : 1);
 	return Math.max(10, Math.round(secs / 5) * 5);
 }
@@ -70,8 +79,8 @@ export const STAT_NAMES: Record<BoostStat, string> = {
 };
 export const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
-export type Level = '8' | '10' | '12' | 'mix' | 'famat' | 'target';
-export const LEVELS: Level[] = ['8', '10', '12', 'mix', 'famat', 'target'];
+export type Level = '8' | '10' | '12' | 'mix' | 'famat' | 'target' | 'aime';
+export const LEVELS: Level[] = ['8', '10', '12', 'mix', 'famat', 'target', 'aime'];
 
 export interface QuizQuestion {
 	/** permanent question ID, e.g. "amc10a-2020-05" (see questionId); anything saved about a question uses this */
@@ -83,7 +92,7 @@ export interface QuizQuestion {
 	/**
 	 * where the starting difficulty came from, which says how sure it is (see quiz-ratings): 'results' = real students'
 	 * scores on it, 'same test' = from results on other problems of its test, 'estimate' = a guess, 'position' = its
-	 * number on the test (AMC). Missing = not rated yet.
+	 * number on the test (AMC and AIME). Missing = not rated yet.
 	 */
 	difficultyFrom?: DifficultyFrom;
 	level: number;
@@ -95,7 +104,7 @@ export interface QuizQuestion {
 	/** link to the worked solutions on the AoPS Wiki ('' when there is none, as for FAMAT) */
 	sol: string;
 	/** 'famat' for FAMAT problems; AMC problems leave it out */
-	contest?: 'amc' | 'famat' | 'mathcounts';
+	contest?: 'amc' | 'famat' | 'mathcounts' | 'aime';
 	/** the answer is typed instead of picked from A-E: `ans` is then the whole answer, like "3/4" (see typed-answers) */
 	typed?: boolean;
 	/** typed answers: what the answer is in, like "cm^2" or "$" ('' = nothing) */
@@ -150,6 +159,7 @@ const prefs = new Map<string, Level>();
 export function parseLevel(text: string): Level | null {
 	const t = text.trim().toLowerCase().replace(/^amc\s*/, '');
 	if (['target', 'mathcounts', 'mathcounts target'].includes(t)) return 'target';
+	if (t === 'aime') return 'aime';
 	if (t === 'famat' || t === 'mat' || t === 'mu alpha theta') return 'famat';
 	if (t === 'mix' || t === 'mixed' || t === 'all' || t === 'random') return 'mix';
 	return (t === '8' || t === '10' || t === '12') ? t : null;
@@ -164,10 +174,12 @@ export function setLevel(userid: string, level: Level) {
 export function levelName(level: Level, userid?: string): string {
 	if (level === 'famat') return `FAMAT (${famatFilterName(userid ? getFamat(userid) : defaultFamat())})`;
 	if (level === 'target') return 'MATHCOUNTS Target';
+	if (level === 'aime') return AIME_LEVEL_NAME;
 	return level === 'mix' ? 'a mix of AMC 8, 10 and 12' : `AMC ${level}`;
 }
-function levelLabel(l: Level) {
-	return l === 'target' ? 'MATHCOUNTS Target' : l === 'mix' ? 'Mix' : l === 'famat' ? 'FAMAT' : 'AMC ' + l;
+const AIME_LEVEL_NAME = `AIME #1-${AIME_BATTLE_LAST}`;
+export function levelLabel(l: Level) {
+	return l === 'aime' ? AIME_LEVEL_NAME : l === 'target' ? 'MATHCOUNTS Target' : l === 'mix' ? 'Mix' : l === 'famat' ? 'FAMAT' : 'AMC ' + l;
 }
 
 // ---- FAMAT filters (per user, in memory): division and test type -------------------------------
@@ -255,8 +267,8 @@ let fbank: QuizQuestion[] | null = null;
 /** the folder fbank was read from, so pointing Config.famatdata elsewhere reloads it */
 let fbankDir = '';
 
-const DATA_SETTING = { amc: 'quizdata', famat: 'famatdata', mathcounts: 'mathcountsdata' };
-export function dataDir(contest: 'amc' | 'famat' | 'mathcounts' = 'amc'): string {
+const DATA_SETTING = { amc: 'quizdata', famat: 'famatdata', mathcounts: 'mathcountsdata', aime: 'aimedata' };
+export function dataDir(contest: 'amc' | 'famat' | 'mathcounts' | 'aime' = 'amc'): string {
 	const configured = (globalThis as any).Config?.[DATA_SETTING[contest]];
 	if (configured) return configured;
 	// the server may run from dist/server or straight from source; find data/<contest> relative to either
@@ -390,21 +402,69 @@ export function mathcountsTeamBank(): QuizQuestion[] {
 	return mathcountsBank().filter(q => q.round === 'Team' && q.use?.includes('team-raid'));
 }
 
+// ---- AIME -------------------------------------------------------------------
+
+let abank: Map<string, QuizQuestion> | null = null;
+let abankDir = '';
+
+/** AIME problems from a data folder's problems.idx (made by tools/amc-importer/build_aime.py). */
+export function loadAime(dir = dataDir('aime')): QuizQuestion[] {
+	const raw = JSON.parse(fs.readFileSync(path.join(dir, 'problems.idx'), 'utf8')).problems as QuizQuestion[];
+	const saved = savedDifficultyEntries(dir);
+	return raw.filter(q => /^aime[12]?-\d{4}-\d\d$/.test(q.id) && /^\d{1,3}$/.test(q.ans) &&
+		fs.existsSync(path.join(dir, 'images', `${q.id}.png`))).map(q => {
+		const entry = saved.get(q.id);
+		return {
+			id: q.id, contest: 'aime', typed: true, level: 0, exam: q.exam, year: q.year, num: q.num, of: 15,
+			ans: q.ans, accept: q.accept, sol: q.sol || '',
+			difficulty: entry?.difficulty ?? byPlace(AIME_DIFFICULTY, q.num), difficultyFrom: entry?.from ?? 'position',
+		};
+	});
+}
+function aimeById() {
+	const dir = dataDir('aime');
+	if (!abank || abankDir !== dir) {
+		abankDir = dir;
+		try {
+			abank = new Map(loadAime(dir).map(q => [q.id, q]));
+		} catch {
+			abank = new Map();
+		}
+	}
+	return abank;
+}
+/** Every AIME problem (empty if data/aime is missing). */
+export function aimeBank(): QuizQuestion[] {
+	return [...aimeById().values()];
+}
+/** The ones for battles: the first few of each test. */
+export function aimeBattleBank(): QuizQuestion[] {
+	return aimeBank().filter(q => q.num <= AIME_BATTLE_LAST);
+}
+
+/** Difficulty by place on the test: [problem number, difficulty] points, straight lines in between. */
+type DifficultyPoints = [num: number, difficulty: number][];
+function byPlace(points: DifficultyPoints, num: number): number | undefined {
+	if (!Number.isInteger(num) || num < 1 || num > points[points.length - 1][0]) return undefined;
+	const next = Math.max(1, points.findIndex(([n]) => num <= n));
+	const [[n0, d0], [n1, d1]] = [points[next - 1], points[next]];
+	return Math.round(d0 + (d1 - d0) * (num - n0) / (n1 - n0));
+}
+/** The same for the AIME, from the same AoPS scale. */
+const AIME_DIFFICULTY: DifficultyPoints = [[1, 15], [3, 25], [6, 35], [9, 45], [12, 55], [15, 65]];
+
 /**
  * Starting difficulty of an AMC question by its place on the test, in tenths of the AoPS Wiki's competition rating scale
- * (10 = beginner ... 50 = hardest AMC 12 problems): [problem number, difficulty] points, straight lines in between.
+ * (10 = beginner ... 50 = hardest AMC 12 problems).
  */
-const AMC_DIFFICULTY: Record<string, [num: number, difficulty: number][]> = {
+const AMC_DIFFICULTY: Record<string, DifficultyPoints> = {
 	8: [[1, 10], [12, 15], [25, 25]],
 	10: [[1, 10], [10, 20], [20, 25], [25, 40]],
 	12: [[1, 10], [10, 20], [20, 35], [25, 50]],
 };
 export function startingDifficulty(level: number, num: number): number | undefined {
 	const points = AMC_DIFFICULTY[level];
-	if (!points || !Number.isInteger(num) || num < 1 || num > 25) return undefined;
-	const next = Math.max(1, points.findIndex(([n]) => num <= n));
-	const [[n0, d0], [n1, d1]] = [points[next - 1], points[next]];
-	return Math.round(d0 + (d1 - d0) * (num - n0) / (n1 - n0));
+	return points && byPlace(points, num);
 }
 
 export type DifficultyFrom = 'results' | 'same test' | 'estimate' | 'position';
@@ -464,10 +524,11 @@ export function questionId(exam: string, num: number): string | null {
 }
 
 /**
- * Any AMC, FAMAT Individual or MATHCOUNTS problem by its ID, or null. Older AMC ids still work: the ones with the difficulty in
+ * Any AMC, FAMAT Individual, MATHCOUNTS or AIME problem by its ID, or null. Older AMC ids still work: the ones with the difficulty in
  * front (d14-amc10a-2020-05, Update 1.4.13) and the ones the pictures are named after (10-2020AMC10A-05).
  */
 export function findQuestion(id: string): QuizQuestion | null {
+	if (id.startsWith('aime')) return aimeById().get(id) || null;
 	try {
 		if (!bank) bank = loadQuestions();
 	} catch {
@@ -478,14 +539,14 @@ export function findQuestion(id: string): QuizQuestion | null {
 		famatBank().find(q => q.id === id) || mathcountsBank().find(q => q.id === id) || null;
 }
 
-/** Every AMC, FAMAT Individual and MATHCOUNTS problem (empty for data that is missing). */
+/** Every AMC, FAMAT Individual, MATHCOUNTS and AIME problem (empty for data that is missing). */
 export function allQuestions(): QuizQuestion[] {
 	try {
 		if (!bank) bank = loadQuestions();
 	} catch {
 		bank = [];
 	}
-	return [...bank, ...famatBank(), ...mathcountsBank()];
+	return [...bank, ...famatBank(), ...mathcountsBank(), ...aimeBank()];
 }
 
 export function loadQuestions(dir = dataDir()): QuizQuestion[] {
@@ -511,6 +572,7 @@ export function loadQuestions(dir = dataDir()): QuizQuestion[] {
 export function questionCount(level: Level, userid?: string): number {
 	if (level === 'famat') return famatCount(userid ? getFamat(userid) : defaultFamat());
 	if (level === 'target') return targetBank().length;
+	if (level === 'aime') return aimeBattleBank().length;
 	if (!bank) bank = loadQuestions();
 	return bank.filter(q => level === 'mix' || String(q.level) === level).length;
 }
@@ -562,6 +624,9 @@ export function pickQuestion(
 	} else if (level === 'target') {
 		pool = targetBank();
 		if (!pool.length) throw new Error(`No MATHCOUNTS Target questions in ${dataDir('mathcounts')}`);
+	} else if (level === 'aime') {
+		pool = aimeBattleBank();
+		if (!pool.length) throw new Error(`No AIME questions in ${dataDir('aime')}`);
 	} else {
 		if (!bank) bank = loadQuestions();
 		pool = bank.filter(q => level === 'mix' || String(q.level) === level);
@@ -860,7 +925,7 @@ function typedNote(note: string) {
 }
 
 /**
- * The problem card for a typed question (Blitz and Target). `note`: why the answer they just typed was sent back.
+ * The problem card for a typed question (Blitz, Target and AIME). `note`: why the answer they just typed was sent back.
  * `level`: the player's level, for the menu to change it; left out in Blitz, where levels don't apply.
  * `rulesHtml`: see renderQuestion.
  */
@@ -878,8 +943,10 @@ export function renderTypedQuestion(
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		typedNote(note) + typedForm(q, roomid) +
 		`<div style="margin:4px 0">${full} ${reportButton(q.id)}</div>${levelMenu}` +
-		`<small>${rules}${calculator}Any finished form counts, like <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, ` +
-		`<code>2sqrt3</code>, <code>3pi</code>. You can also type <code>/answer 3/4</code>.</small></div>`;
+		`<small>${rules}${calculator}` + (q.contest === 'aime' ?
+			`The answer is a whole number from 0 to 999. You can also type <code>/answer 42</code>.` :
+			`Any finished form counts, like <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, ` +
+			`<code>2sqrt3</code>, <code>3pi</code>. You can also type <code>/answer 3/4</code>.`) + `</small></div>`;
 }
 
 /** Blitz: the card at the start of a battle, instead of the one for picking a level. */
@@ -969,6 +1036,6 @@ export function renderReview(log: QuizLogEntry[], maxImages = 6): string {
 	const famat = log.some(e => e.q.contest === 'famat' || e.q.contest === 'mathcounts');
 	return `<div class="infobox"><b>📚 Quiz review: ${right}/${log.length} correct</b>` +
 		`<div><small>Problems you missed are shown below` + (famat ? ` with their worked solutions, where the test has them` : ``) +
-		(log.every(e => e.q.contest === 'mathcounts') ? `` : `; AMC entries link to the AoPS solutions`) + `. Something wrong with a problem? Press its &#128681; Report.</small></div>` +
+		(log.every(e => e.q.contest === 'mathcounts') ? `` : `; AMC and AIME entries link to the AoPS solutions`) + `. Something wrong with a problem? Press its &#128681; Report.</small></div>` +
 		`${rows.join('')}</div>`;
 }

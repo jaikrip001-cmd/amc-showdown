@@ -784,8 +784,9 @@ exports.grouplist = [
 exports.quizgate = true;      // set false to turn the whole mod off
 // exports.quizseconds = 45;  // uncomment for one flat limit per problem; by default time scales with level and problem number
 // exports.quiztimescale = 1; // multiplier for the automatic timer (1.5 = 50% more time)
-exports.quizlevel = '10';     // default difficulty: '8', '10', '12', 'mix', 'famat' or 'target' (players change theirs with /quizlevel)
+exports.quizlevel = '10';     // default difficulty: '8', '10', '12', 'mix', 'famat', 'target' or 'aime' (players change theirs with /quizlevel)
 // exports.famatdivision = 'Algebra II'; // default FAMAT division for /quizlevel famat ('' = all; players use /famatdivision)
 // exports.famattest = 'February Regional'; // default FAMAT test type ('' = any; players use /famattest)
 // exports.mathcountsdata = '/other/folder'; // MATHCOUNTS problems for Blitz, Target and Team Raid (default data/mathcounts)
+// exports.aimedata = '/other/folder'; // AIME problems for /quizlevel aime and Study mode (default data/aime)
 // exports.quizmatching = false; // pick questions at random instead of near each player's math rating (see /elo)
