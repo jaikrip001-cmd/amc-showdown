@@ -151,7 +151,7 @@ export const LINES: Record<Moment, string[]> = {
 		`My phone says I sat for eleven hours yesterday.`,
 		`I looked at a convertible this weekend. Just looked.`,
 		`Somebody microwaved fish at work again.`,
-		`Do these glasses make me look like my father?`,
+		`Does this suit make me look like my father?`,
 		`Stay in school, kid. The train will still be here.`,
 		`They moved my desk again. It's by the printer now.`,
 	],

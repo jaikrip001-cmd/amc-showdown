@@ -186,6 +186,7 @@ describe('What Mr. Commuting says', () => {
 		it('has something to say when the player forfeits', async () => {
 			const battle = start('gen9randombattle');
 			await sleep(50);
+			assert(room.log.log.some(line => line.startsWith('|player|p2|Mr. Commuting|larry|')), 'with his sprite');
 			battle.forfeit(user);
 			await sleep(100);
 			assert(battle.ended);

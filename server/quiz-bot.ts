@@ -24,8 +24,8 @@ import type { RoomBattle, RoomBattlePlayer } from './room-battle';
 export const BOT_NAME = 'Mr. Commuting';
 /** toID(BOT_NAME), written out: this module also loads in child processes where toID isn't a global yet */
 export const BOT_ID = 'mrcommuting';
-/** trainer sprite on his user card */
-export const BOT_AVATAR = 'bugcatcher';
+/** trainer sprite, in battle and on his user card: Larry, the salaryman from Scarlet and Violet */
+export const BOT_AVATAR = 'larry';
 export const DEFAULT_FORMAT = 'gen9randombattle';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
