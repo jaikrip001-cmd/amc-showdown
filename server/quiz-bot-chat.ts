@@ -1,7 +1,8 @@
 /**
  * What Mr. Commuting (server/quiz-bot.ts) says in the battle chat: a tired man in the middle of a midlife crisis who is
- * just trying to commute. QuizBotChat reads the public battle log as it comes in, like the raid bots' BotChat
- * (server/raid-bot-chat.ts), so his lines appear right after what they're about and never give away hidden information.
+ * just trying to commute. His full name is Tired O. Commuting (the O is for "Of"). QuizBotChat reads the public battle
+ * log as it comes in, like the raid bots' BotChat (server/raid-bot-chat.ts), so his lines appear right after what they're
+ * about and never give away hidden information.
  *
  * To add a line, put it in LINES. {mon} is his own Pokemon. CHANCE is how often he bothers to comment on something.
  * He says at most 2 lines a turn, and only 1 about small things, so that the chat stays readable. His signature Pokemon
@@ -39,6 +40,7 @@ export const LINES: Record<Moment, string[]> = {
 		`Oh, a battle. Sure. My train's delayed anyway.`,
 		`I had dreams once. Now I have a 7:42 train.`,
 		`Hold on, let me put my briefcase down. Okay. Go.`,
+		`The name's Commuting. Tired O. Commuting. The O stands for "Of". My parents knew.`,
 	],
 	right: [
 		`Got it. See? I was somebody in high school.`,
@@ -154,6 +156,7 @@ export const LINES: Record<Moment, string[]> = {
 		`Does this suit make me look like my father?`,
 		`Stay in school, kid. The train will still be here.`,
 		`They moved my desk again. It's by the printer now.`,
+		`HR thought "Tired O. Commuting" was a complaint. It's my full name.`,
 	],
 	late: [
 		`That was my train. There's another one in 40 minutes.`,
