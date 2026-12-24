@@ -113,11 +113,11 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 		const bossMon = boss.active[0];
 		if (bossMon && !bossMon.fainted) return bossMon;
 	},
-	// Perish Song would only knock out its own party, so it fails.
+	// Perish Song would only knock out its own party, and Destiny Bond would take the boss down from any HP, so both fail.
 	onTryMove(source, target, move) {
-		if (move.id !== 'perishsong') return;
+		if (!['perishsong', 'destinybond'].includes(move.id)) return;
 		this.add('-fail', source);
-		this.hint(`Perish Song doesn't work in a raid.`);
+		this.hint(`${move.name} doesn't work in a raid.`);
 		return null;
 	},
 	onTryHitPriority: 99,

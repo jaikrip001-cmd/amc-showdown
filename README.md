@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.4.2** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.4.3** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -333,6 +333,9 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.4.3: No Destiny Bond in raids
+- **Destiny Bond** fails in a raid. It used to knock out the boss from any HP when the boss knocked out the Pokémon that used it.
 
 ### 2.4.2: More percentage moves off the raid boss
 - **Curse** from a Ghost type, **Salt Cure**'s salt and the damage each turn from trapping moves (Magma Storm, Whirlpool,

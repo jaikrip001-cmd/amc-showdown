@@ -300,6 +300,16 @@ describe('Team Raid', () => {
 			assert(battle.sides.every(side => side.active[0].hp === side.active[0].maxhp));
 		});
 
+		it('Destiny Bond fails, so the boss survives knocking out its user', () => {
+			const battle = make('Gengar', 'destinybond', 'shellarmor', 'crunch');
+			const [mon, boss] = [battle.p1.active[0], battle.p4.active[0]];
+			mon.hp = 1;
+			battle.makeChoices('move destinybond', 'move splash', 'move splash', `move crunch ${boss.getLocOf(mon)}`);
+			assert(mon.fainted);
+			assert.equal(boss.hp, boss.maxhp);
+			assert(!battle.ended);
+		});
+
 		it('leaves the boss\'s own moves alone', () => {
 			const battle = make('Blissey', 'splash', 'shellarmor', 'saltcure');
 			const loc = battle.p4.active[0].getLocOf(battle.p2.active[0]);
