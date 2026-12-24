@@ -217,6 +217,61 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('support moves without a target, like a random move after a wrong answer', () => {
+		const make = (move, seed) => common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID, seed }, [
+			[{ species: 'Snorlax', moves: [move] }],
+			[{ species: 'Blissey', moves: ['splash'] }],
+			[{ species: 'Chansey', moves: ['splash'] }],
+			[{ species: 'Snorlax', moves: ['splash'] }],
+		]);
+		const helped = (battle, choice, slot = 'p1') => {
+			const choices = ['p1', 'p2', 'p3', 'p4'].map(id => (id === slot ? choice : 'move 1'));
+			battle.makeChoices(...choices);
+			return battle.log.filter(line => /^\|(-singleturn|-boost)\|p[1-4]/.test(line) && !line.includes('Raid')).at(-1).split('|')[2].slice(0, 2);
+		};
+
+		for (const move of ['helpinghand', 'coaching', 'aromaticmist']) {
+			it(`${move} goes to either teammate, never to nobody`, () => {
+				const seen = new Set();
+				for (let i = 1; i <= 12; i++) {
+					const battle = make(move, [i, 2, 3, 4]);
+					seen.add(helped(battle, 'move 1'));
+					assert(!battle.log.some(line => line.startsWith('|-fail|')));
+				}
+				assert(seen.has('p2') && seen.has('p3'));
+			});
+		}
+
+		it('goes to the teammate who is left when the other one is out', () => {
+			for (let i = 1; i <= 6; i++) {
+				const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID, seed: [i, 2, 3, 4] }, [
+					[{ species: 'Snorlax', moves: ['splash', 'helpinghand'] }],
+					[{ species: 'Blissey', moves: ['memento'] }],
+					[{ species: 'Chansey', moves: ['splash'] }],
+					[{ species: 'Snorlax', moves: ['splash'] }],
+				]);
+				battle.makeChoices('move 1', 'move 1 2', 'move 1', 'move 1');
+				assert(battle.p2.active[0].fainted);
+				battle.choose('p1', 'move 2');
+				battle.choose('p3', 'move 1');
+				battle.choose('p4', 'move 1');
+				assert(battle.log.some(line => line.startsWith('|-singleturn|p3')));
+			}
+		});
+
+		it('lets every player aim Helping Hand at either teammate', () => {
+			for (const [slot, others] of [['p1', ['p2', 'p3']], ['p2', ['p1', 'p3']], ['p3', ['p1', 'p2']]]) {
+				for (const other of others) {
+					const set = move => [{ species: 'Snorlax', moves: [move] }];
+					const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID },
+						['p1', 'p2', 'p3', 'p4'].map(id => set(id === slot ? 'helpinghand' : 'splash')));
+					const loc = battle[slot].active[0].getLocOf(battle[other].active[0]);
+					assert.equal(helped(battle, `move 1 ${loc}`, slot), other);
+				}
+			}
+		});
+	});
+
 	describe('Leech Seed', () => {
 		const make = (moves, bossMoves) => common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
 			[{ species: 'Ferrothorn', ability: 'noguard', moves }],

@@ -39,6 +39,13 @@ const RAID_SUPPORT_MOVES = ['healpulse', 'floralhealing', 'decorate', 'instruct'
 function isRaidSupportMove(move: { id: string, target: string }) {
 	return ['adjacentAlly', 'adjacentAllyOrSelf'].includes(move.target) || RAID_SUPPORT_MOVES.includes(move.id);
 }
+/** the teammates that a support move without a usable target can go to, best the ones Helping Hand can still help */
+function raidTeammates(battle: Battle, source: Pokemon, move: { id: string }) {
+	const teammates = battle.sides.slice(0, 3).map(side => side.active[0])
+		.filter(mon => mon && mon !== source && !mon.fainted);
+	const waiting = teammates.filter(mon => battle.queue.willMove(mon));
+	return move.id === 'helpinghand' && waiting.length ? waiting : teammates;
+}
 const RAID_PARTY_TEAM_SIZE = 3;
 const RAID_BOSS_HP_MULT = 5;
 /** extra boss HP for each Restricted Legendary the party brings in, as a part of its normal HP (0.1 = +10% each) */
@@ -92,6 +99,13 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 			this.boost({ atk: 1, def: 1, spa: 1, spd: 1, spe: 1 }, pokemon, pokemon, null, true);
 		}
 	},
+	// A random move (wrong answer, skip or timeout) is picked without a target. Helping Hand, Coaching and Aromatic Mist
+	// only look for allies then, and in a 4-side battle nobody counts as one, so they would always fail.
+	onModifyTarget(targetRelayVar, source, target, move) {
+		if (targetRelayVar.target || source.side === this.sides[3] || move.target !== 'adjacentAlly') return;
+		const teammates = raidTeammates(this, source, move);
+		if (teammates.length) targetRelayVar.target = this.sample(teammates);
+	},
 	// The party's single-target attacks always go to the boss, never to a teammate.
 	onRedirectTargetPriority: 99,
 	onRedirectTarget(target, source, source2, move) {
@@ -102,8 +116,7 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 			if (target && target.side !== boss && !target.fainted && (target !== source || move.target === 'adjacentAllyOrSelf')) {
 				return;
 			}
-			const teammates = this.sides.slice(0, 3).map(side => side.active[0])
-				.filter(mon => mon && mon !== source && !mon.fainted);
+			const teammates = raidTeammates(this, source, move);
 			if (teammates.length) return this.sample(teammates);
 			if (move.target === 'adjacentAllyOrSelf') return source;
 			return;

@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.10.1** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.10.2** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -393,6 +393,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.10.2: Random Helping Hand works in raids
+- When a wrong answer, a skip or a timeout picked **Helping Hand**, **Coaching** or **Aromatic Mist** as the random move in a
+  Team Raid, it always failed. Now it goes to a random teammate.
 
 ### 2.10.1: Same layout on every tab
 - **Start** has a button on every tab of the `/amchome` card. On **1v1 Battle**, **Find an opponent** searches for a Random Battle.
