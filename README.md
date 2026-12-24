@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.9.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.9.1** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -364,6 +364,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.9.1: My stats looks like Showdown
+- The **My stats** tab uses Showdown's own look: your trainer and name color at the top, ladder tables, HP bars for how often
+  you're right, tags like the status ones, and a Pokémon for each question set. It follows light and dark mode.
 
 ### 2.9.0: AIME
 - **Study** now has every AIME problem from 1983 to 2026, 1,065 of them, with no clock. Practice all of them, or only #1-5, #6-10 or

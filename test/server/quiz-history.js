@@ -114,13 +114,13 @@ describe('My stats', () => {
 			let page = await run('/mystats filter missed');
 			assert(page.includes('Missed (27)') && page.includes('Right (3)') && page.includes('Page 1 of 2'));
 			assert(page.includes('Geometry #25<') && !page.includes('Geometry #26<') && !page.includes('FRIEND'));
-			assert(!page.includes('<img'));
+			assert(!page.includes('data:image'));
 			page = await run('/mystats page 2');
 			assert(page.includes('Geometry #27<') && !page.includes('Geometry #25<'));
 			await run('/mystats page 1');
 			page = await run(`/mystats show ${id(1)}:`);
-			assert.equal(page.split('<img').length, 3, 'the question and its solution');
-			assert(!(await run(`/mystats hide ${id(1)}:`)).includes('<img'));
+			assert.equal(page.split('<img src="data:image').length, 3, 'the question and its solution');
+			assert(!(await run(`/mystats hide ${id(1)}:`)).includes('data:image'));
 			assert(!(await run('/mystats filter right')).includes('Geometry #1<'));
 		});
 
@@ -170,9 +170,10 @@ describe('My stats', () => {
 
 	it('draws the math rating, flat or not', () => {
 		for (const ratings of [[1500, 1500, 1500, 1500, 1500], [1500, 1700, 1300, 1900, 1604.4]]) {
-			const svg = Buffer.from(/base64,([^"]+)/.exec(Stats.ratingChart(ratings))[1], 'base64').toString();
-			assert(!/NaN|Infinity|undefined/.test(svg), svg);
-			assert(svg.includes(`>${Math.round(ratings[4])}</text></svg>`));
+			const chart = Stats.ratingChart(ratings);
+			const svg = Buffer.from(/base64,([^"]+)/.exec(chart)[1], 'base64').toString();
+			assert(!/NaN|Infinity|undefined/.test(svg + chart), svg);
+			assert(chart.includes(`<b>${Math.round(ratings[4])}</b>`));
 		}
 	});
 
@@ -298,7 +299,7 @@ describe('My stats', () => {
 			assert.equal(tabs().length, 0, 'not right away');
 			await sleep(150);
 			assert.equal(tabs().length, 1);
-			assert(tabs()[0].includes('0/1 right') && tabs()[0].includes('<img'));
+			assert(tabs()[0].includes('0/1 right') && tabs()[0].includes('data:image'));
 		});
 		it('finds the battle again when its room was hidden', async () => {
 			room.battle.forfeit(users[1]);
