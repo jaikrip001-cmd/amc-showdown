@@ -173,9 +173,12 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 		return false;
 	},
 	onTryAddVolatile(status, target) {
+		if (target.side !== this.sides[3]) return;
 		const blocked = ['confusion', 'yawn', 'attract', 'taunt', 'encore', 'torment', 'disable'];
-		if (target.side === this.sides[3] && blocked.includes(status.id)) {
+		// Leech Seed (and Sappy Seed's seeds) would drain 1/8 of the boss's huge HP every turn
+		if (blocked.includes(status.id) || status.id === 'leechseed') {
 			this.add('-immune', target);
+			if (status.id === 'leechseed') this.hint(`Percentage-based moves don't work on the raid boss.`);
 			return null;
 		}
 	},

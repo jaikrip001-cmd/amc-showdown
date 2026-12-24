@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.4.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.4.1** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -168,7 +168,7 @@ up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Tea
   or Eternamax Eternatus. It has 5x HP (plus 10% for each restricted legendary the
   party brings in) and +1 in every stat, picks its moves with a real damage estimate (it goes for
   KOs, uses Protect when it's low, sets up and heals when it makes sense).
-  Status conditions and percentage moves (Super Fang, Ruination, Endeavor, Pain Split, ...) don't work on it.
+  Status conditions and percentage moves (Super Fang, Ruination, Endeavor, Pain Split, Leech Seed, ...) don't work on it.
 - **Your moves**: attacks always go to the boss, support moves (Helping Hand, Heal Pulse, Coaching, ...) only work on
   teammates, and side moves (Reflect, Tailwind, Life Dew, Heal Bell, ...) cover the whole party and never the boss.
 - **Each turn is one FAMAT Team question**: every player answers their own part (A, B or C, rotating each round) by
@@ -333,6 +333,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.4.1: No Leech Seed on the raid boss
+- **Leech Seed** no longer works on the raid boss. It drained 1/8 of the boss's HP every turn, like the other percentage moves
+  that were already blocked. The boss can still use it on the party.
 
 ### 2.4.0: Teammate bots Jim Bot and Crackers
 - **Team Raid without 3 people**: teammate bots can take the empty seats. **Jim Bot** brings robot Pokémon that shred the

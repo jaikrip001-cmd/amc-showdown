@@ -217,6 +217,41 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('Leech Seed', () => {
+		const make = (moves, bossMoves) => common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
+			[{ species: 'Ferrothorn', ability: 'noguard', moves }],
+			[{ species: 'Blissey', ability: 'shellarmor', moves: ['splash'] }],
+			[{ species: 'Chansey', ability: 'shellarmor', moves: ['splash'] }],
+			[{ species: 'Snorlax', ability: 'noguard', moves: bossMoves }],
+		]);
+
+		it('does nothing to the boss', () => {
+			const battle = make(['leechseed'], ['splash']);
+			const boss = battle.p4.active[0];
+			battle.makeChoices('move leechseed -2', 'move splash', 'move splash', 'move splash');
+			assert(!boss.volatiles['leechseed']);
+			assert.equal(boss.hp, boss.maxhp);
+			assert(battle.log.some(line => line.startsWith('|-immune|p4')));
+		});
+
+		it('takes the seeds off Sappy Seed, not its damage', () => {
+			const battle = make(['sappyseed'], ['splash']);
+			const boss = battle.p4.active[0];
+			battle.makeChoices('move sappyseed -2', 'move splash', 'move splash', 'move splash');
+			assert(!boss.volatiles['leechseed']);
+			assert(boss.hp < boss.maxhp);
+		});
+
+		it('still works for the boss', () => {
+			const battle = make(['splash'], ['leechseed']);
+			const mon = battle.p2.active[0];
+			const loc = battle.p4.active[0].getLocOf(mon);
+			battle.makeChoices('move splash', 'move splash', 'move splash', `move leechseed ${loc}`);
+			assert(mon.volatiles['leechseed']);
+			assert(mon.hp < mon.maxhp);
+		});
+	});
+
 	describe('abilities', () => {
 		it('lets a party Intimidate lower only the boss, and the boss\'s Intimidate the whole party', () => {
 			const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
