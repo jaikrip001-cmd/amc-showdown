@@ -7,6 +7,8 @@
  * Changed from the original lists, because the Pokemon can't learn the move: Iron Treads has Metal Sound for Screech,
  * Iron Jugulis Work Up for Nasty Plot, Hisuian Electrode Screech for Eerie Impulse, and Hydrapple Earth Power for Apple
  * Acid. Castform keeps Snowscape, which it can't learn either: its other option, Hail, would hurt the whole party.
+ * Status moves the boss is immune to (Spore, Toxic, Leech Seed, Taunt, Encore...) were swapped for attacks, Helping Hand
+ * and Swords Dance.
  */
 export interface BotTeamText {
 	name: string;
@@ -192,7 +194,7 @@ Impish Nature
 - Screech
 - Knock Off
 - Shadow Claw
-- Taunt
+- Helping Hand
 
 Mewtwo @ Mewtwonite Y
 Ability: Pressure
@@ -539,7 +541,7 @@ Tera Type: Water
 EVs: 252 HP / 164 Def / 92 SpD
 Relaxed Nature
 IVs: 0 Atk / 0 Spe
-- Spore
+- Giga Drain
 - Rage Powder
 - Pollen Puff
 - Clear Smog
@@ -613,7 +615,7 @@ Bold Nature
 IVs: 0 Atk
 - Decorate
 - Dazzling Gleam
-- Encore
+- Helping Hand
 - Protect
 
 Polteageist-Antique @ Focus Sash
@@ -634,7 +636,7 @@ EVs: 252 HP / 164 Def / 92 SpD
 Relaxed Nature
 IVs: 0 Atk / 0 Spe
 - Rage Powder
-- Spore
+- Giga Drain
 - Pollen Puff
 - Protect`,
 	},
@@ -685,7 +687,7 @@ Relaxed Nature
 IVs: 0 SpA / 0 Spe
 - Trick Room
 - Poltergeist
-- Will-O-Wisp
+- Power Whip
 - Pain Split
 
 Exeggutor-Alola @ Choice Specs
@@ -707,7 +709,7 @@ Quiet Nature
 IVs: 0 Atk / 0 Spe
 - Apple Acid
 - Dragon Pulse
-- Leech Seed
+- Draco Meteor
 - Recover`,
 	},
 	{
@@ -721,7 +723,7 @@ Jolly Nature
 IVs: 0 SpA
 - Bullet Seed
 - Mach Punch
-- Spore
+- Swords Dance
 - Rock Tomb
 
 Toedscruel @ Covert Cloak
@@ -758,7 +760,7 @@ IVs: 0 Atk
 - Aurora Veil
 - Blizzard
 - Freeze-Dry
-- Taunt
+- Flash Cannon
 
 Arboliva @ Leftovers
 Ability: Seed Sower
@@ -768,7 +770,7 @@ Bold Nature
 IVs: 0 Atk
 - Giga Drain
 - Earth Power
-- Leech Seed
+- Helping Hand
 - Strength Sap
 
 Sirfetch’d @ Leek
@@ -794,7 +796,7 @@ IVs: 0 Atk
 - Sludge Bomb
 - Giga Drain
 - Strength Sap
-- Sleep Powder
+- Moonblast
 
 Shiftry @ Focus Sash
 Ability: Wind Rider
@@ -851,7 +853,7 @@ Bold Nature
 IVs: 0 Atk
 - Sunny Day
 - Air Slash
-- Leech Seed
+- Solar Beam
 - Protect`,
 	},
 	{
@@ -887,7 +889,7 @@ Bold Nature
 IVs: 0 Atk
 - Attack Order
 - Defend Order
-- Toxic
+- Helping Hand
 - Roost`,
 	},
 ];

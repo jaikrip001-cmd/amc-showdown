@@ -49,6 +49,20 @@ describe('Team Raid teammate bots', () => {
 			assert(rotom.moves.includes('Overheat') || rotom.moves.includes('overheat'));
 		});
 
+		it('has no status moves that the boss is immune to', () => {
+			const conditions = ['confusion', 'yawn', 'attract', 'taunt', 'encore', 'torment', 'disable', 'leechseed'];
+			for (const id of RaidBots.BOT_IDS) {
+				for (const { name, team } of RaidBots.RAID_BOTS[id].teams) {
+					for (const set of Teams.import(team)) {
+						for (const move of set.moves.map(m => Dex.moves.get(m))) {
+							if (move.category !== 'Status') continue;
+							assert(!move.status && !conditions.includes(move.volatileStatus), `${name}: ${set.species} has ${move.name}`);
+						}
+					}
+				}
+			}
+		});
+
 		it('picks among all of its teams', () => {
 			for (const id of RaidBots.BOT_IDS) {
 				const { teams } = RaidBots.RAID_BOTS[id];
