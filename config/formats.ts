@@ -364,6 +364,17 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 		],
 	},
 	{
+		name: "[Gen 9] MATHCOUNTS Blitz (Chosen Teams)",
+		desc: `MATHCOUNTS Blitz with your own team (OU rules): every move takes a Sprint or Countdown problem, typed within 45 seconds.`,
+		mod: 'gen9',
+		ruleset: [
+			'[Gen 9] OU',
+			// the same clock as Blitz with random teams, and 30 seconds more for Team Preview
+			'Timer Starting = 120', 'Timer Add Per Turn = 30',
+			'Timer Max Per Turn = 35', 'Timer Max First Turn = 90', 'Timeout Auto Choose',
+		],
+	},
+	{
 		name: "[Gen 9] AMC Skills",
 		desc: `The question matters more than the move: the harder it is for your math rating, the more damage a right answer does and the less a miss costs. OU rules, your own team.`,
 		mod: 'gen9',

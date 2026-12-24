@@ -361,15 +361,15 @@ class Ladder extends LadderStore {
 
 	/**
 	 * Validates a user's team and fetches their rating for a given format
-	 * before creating a search for a battle.
+	 * before creating a search for a battle. Returns false if it couldn't be.
 	 */
 	async searchBattle(user: User, connection: Connection) {
-		if (!user.connected) return;
+		if (!user.connected) return false;
 
 		const format = Dex.formats.get(this.formatid);
 		if (!format.searchShow) {
 			connection.popup(`Error: Your format ${format.id} is not ladderable.`);
-			return;
+			return false;
 		}
 
 		const oldUserid = user.id;
@@ -377,10 +377,11 @@ class Ladder extends LadderStore {
 			connection, format.rated ? 'rated' : 'unrated', null, format.rated !== false
 		);
 
-		if (oldUserid !== user.id) return;
-		if (!search) return;
+		if (oldUserid !== user.id) return false;
+		if (!search) return false;
 
 		this.addSearch(search, user);
+		return true;
 	}
 
 	/**

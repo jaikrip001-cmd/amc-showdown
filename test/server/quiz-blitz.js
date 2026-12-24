@@ -201,4 +201,24 @@ describe('MATHCOUNTS Blitz', () => {
 		assert.equal(answer.result, 'right');
 		assert.match(answer.qid, /^mathcounts-/);
 	});
+	it('plays the same with chosen teams', async () => {
+		for (const player of battle.players) battle.clearQuiz(player);
+		room.destroy();
+		const team = 'Garchomp||leftovers|roughskin|earthquake,dragonclaw|Adamant|252,252,,,4,|||||';
+		room = Rooms.createBattle({
+			format: QuizGate.BLITZ_CHOSEN_FORMAT_ID, players: users.map(user => ({ user, team })), challengeType: 'challenge',
+		});
+		battle = room.battle;
+		assert(battle.blitz);
+		assert(battle.timer.timerRequesters.size);
+		await sleep(100);
+		for (const user of users) battle.choose(user, 'team 1');
+		await sleep(100);
+		assert.equal(battle.turn, 1);
+		battle.choose(users[0], 'move 1');
+		assert(['Sprint', 'Countdown'].includes(battle.p1.quiz.question.round));
+		assert.equal(battle.p1.quiz.total, 45);
+		battle.answer(users[0], '3/4');
+		assert.equal(battle.p1.request.choice, 'move 1');
+	});
 });

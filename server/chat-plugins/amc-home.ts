@@ -12,6 +12,7 @@
  */
 import * as QuizGate from '../quiz-gate';
 import { RAID_BOTS } from '../raid-bots';
+import * as TeamPicker from '../team-picker';
 import * as TeamRaid from '../team-raid';
 import * as QuizBot from '../quiz-bot';
 import * as QuizSkills from '../quiz-skills';
@@ -19,7 +20,7 @@ import * as AmcVersion from '../amc-version';
 
 type Mode = 'battle' | 'skills' | 'blitz' | 'raid';
 const MODE_NAMES: Record<Mode, string> = { battle: '1v1 Battle', skills: 'Skills', blitz: 'Blitz', raid: 'Team Raid' };
-type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules';
+type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules' | 'chosenrules';
 type View = 'main' | 'commands' | HelpView;
 /** roomid: the room the card was last shown in */
 interface HomeState {
@@ -30,8 +31,28 @@ interface HomeState {
 	versionOpen?: boolean;
 }
 
+/** What 1v1 Battle offers with chosen teams, first = default. Every other format is in Find a battle. */
+const CHOSEN_FORMATS = [
+	'gen9ou', 'gen9ubers', 'gen9uu', 'gen9lc', 'gen9monotype', 'gen9nationaldex', 'gen9doublesou',
+	'gen9championsou', 'gen9championsvgc2026regmd',
+];
+
 const UHTML_ID = 'amchome';
 const states = new Map<string, HomeState>();
+
+/** Random or chosen teams on the 1v1 tabs (1v1 Battle, Skills, Blitz). Team Raid keeps its own: it's the host's choice. */
+const teamModes = new Map<string, TeamRaid.TeamMode>();
+/** the format each player picked on 1v1 Battle for chosen teams */
+const chosenFormats = new Map<string, string>();
+/** CHOSEN_FORMATS that players can search for here, so one that's renamed or removed drops out of the menu */
+function chosenFormatList() {
+	return CHOSEN_FORMATS.map(id => Dex.formats.get(id)).filter(f => f.exists && f.searchShow && !f.team);
+}
+function chosenFormat(userid: string, mode: Mode): string {
+	if (mode === 'skills') return QuizSkills.SKILLS_CHOSEN_FORMAT_ID;
+	if (mode === 'blitz') return QuizGate.BLITZ_CHOSEN_FORMAT_ID;
+	return chosenFormats.get(userid) || CHOSEN_FORMATS[0];
+}
 
 function getState(userid: string): HomeState {
 	let state = states.get(userid);
@@ -120,6 +141,23 @@ function soloRows(userid: string, launch: (difficulty: QuizBot.Difficulty) => st
 	return `<div><b>&#129302; Solo vs. ${QuizBot.BOT_NAME}</b> ${helpIcon('botrules', BOT_RULES)} ${group(levels)}</div>` +
 		`<div style="margin-top:4px">${launch(difficulty).join(' ')}</div>`;
 }
+/** The Teams row of the 1v1 tabs, like Team Raid's. Skills and Blitz have one format for chosen teams, so no menu. */
+function teamsRow(userid: string, mode: Mode) {
+	const chosen = teamModes.get(userid) === 'chosen';
+	let html = `<div><b>Teams:</b> ${TeamRaid.renderTeamToggle(chosen ? 'chosen' : 'random', '/amchome teams')} ` +
+		`${helpIcon('chosenrules', CHOSEN_RULES)}</div>`;
+	if (chosen && mode === 'battle') {
+		const options = chosenFormatList().map(f => [f.id, f.name.replace('[Gen 9] ', '')] as [string, string]);
+		html += `<div style="margin-top:4px">` +
+			`${QuizGate.picker('Format', options, chosenFormat(userid, mode), id => `/amchome format ${id}`)}</div>`;
+	}
+	return section(html);
+}
+/** "Find an opponent": straight into the search with random teams, through the team window with chosen ones. */
+function findButton(userid: string, mode: Mode, randomFormat: string) {
+	const cmd = teamModes.get(userid) === 'chosen' ? `/findopponent ${chosenFormat(userid, mode)}` : `/search ${randomFormat}`;
+	return button(cmd, 'Find an opponent');
+}
 function warning(note: string) {
 	return note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
 }
@@ -133,8 +171,8 @@ const BATTLE_RULES = [
 	`Switching needs an easy problem from your setting. Right = you switch. Anything else = you stay in and use a random ` +
 	`move, no boost. Replacing a fainted Pok&eacute;mon and moves like U-turn are free.`,
 	`Harder problems get more time.`,
-	`<b>Find an opponent</b> searches for a [Gen 9] Random Battle. For any other format, use Find a battle on Showdown's home ` +
-	`page. To play a friend, challenge them in any format.`,
+	`<b>Find an opponent</b> searches for a [Gen 9] Random Battle, or the format you pick with <b>Chosen teams</b>. Every other ` +
+	`format is in Find a battle on Showdown's home page. To play a friend, challenge them in any format.`,
 	`<b>MATHCOUNTS</b> is the Target round: you type the answer, with 90 to 150 seconds. Any finished form counts, like <code>3/4</code> ` +
 	`or <code>0.75</code>, and one that can't be read is sent back so you can fix it. Calculators are allowed.`,
 	`<b>AIME</b>: only #1 to #${QuizGate.AIME_BATTLE_LAST} of each test, with 3 to 4 minutes, so turns are slow. You type a whole number from 0 to 999. ` +
@@ -159,7 +197,7 @@ const SKILLS_RULES = [
 ];
 /** "?" after the mode buttons, Blitz */
 const BLITZ_RULES = [
-	`Random teams, 1v1. Pick a move, then <b>type</b> the answer to a MATHCOUNTS Sprint or Countdown problem.`,
+	`1v1, with random teams or your own (OU rules). Pick a move, then <b>type</b> the answer to a MATHCOUNTS Sprint or Countdown problem.`,
 	`You have ${QuizGate.BLITZ_SECONDS} seconds for every problem, and about 30 to pick a move.`,
 	`Right = your move goes through. Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random ` +
 	`move, no boost. Switching takes an easier problem, as usual.`,
@@ -167,7 +205,8 @@ const BLITZ_RULES = [
 	`<code>3pi</code>. Units are optional.`,
 	`An answer that isn't finished (<code>6/8</code>, <code>17*23</code>) or can't be read is sent back so you can fix it. ` +
 	`The clock keeps running.`,
-	`To play a friend, challenge them in <b>[Gen 9] MATHCOUNTS Blitz</b>.`,
+	`To play a friend, challenge them in <b>[Gen 9] MATHCOUNTS Blitz</b>, or ` +
+	`<b>[Gen 9] MATHCOUNTS Blitz (Chosen Teams)</b> with your own teams.`,
 ];
 /** "?" after the mode buttons, Team Raid */
 const RAID_RULES = [
@@ -200,11 +239,20 @@ const TEAM_RULES = [
 	`The boss gets 10% more HP for each restricted legendary the party brings in, random teams included.`,
 	`The host's choice counts for the whole party.`,
 ];
+/** "?" next to Teams, on the 1v1 tabs */
+const CHOSEN_RULES = [
+	`<b>Random teams</b>: you both get a random team.`,
+	`<b>Chosen teams</b>: you both bring your own. A window opens to pick one of your saved teams. ` +
+	`Build them in the Teambuilder first.`,
+	`On 1v1 Battle you also pick the format. Skills and Blitz use OU rules.`,
+	`You only meet players searching with the same choice.`,
+];
 /** The page each "?" opens on a tap: its title and its own lines, and which side of the card it's on. */
 const HELP_PAGES: Record<Exclude<HelpView, 'rules'>, { title: string, rules: string[], mode: Mode }> = {
 	botrules: { title: `Solo vs. ${QuizBot.BOT_NAME}`, rules: BOT_RULES, mode: 'battle' },
 	setrules: { title: 'Question set for the whole party', rules: SET_RULES, mode: 'raid' },
 	teamrules: { title: 'Random or chosen teams', rules: TEAM_RULES, mode: 'raid' },
+	chosenrules: { title: 'Random or chosen teams', rules: CHOSEN_RULES, mode: 'battle' },
 };
 
 /**
@@ -246,13 +294,17 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 			QuizGate.picker('Test', testOptions(tests, 'Any test', famat.test), t, v => `/amchome famat ${d}|${v}`) +
 			`</div>`;
 	}
-	const start = `<b>Start:</b> ` + (skills ? button(`/search ${QuizSkills.SKILLS_FORMAT_ID}`, 'Find an opponent') :
-		`${button('/search gen9randombattle', 'Find an opponent')} <small>in Random Battle</small>`);
-	const solo = soloRows(userid, difficulty => skills ? [
-		button(`/quizbot ${difficulty}, ${QuizSkills.SKILLS_FORMAT_ID}`, 'Play Skills'), challengeButton('Pick team', 'gen9amcskills'),
-	] : [button('/quizbot', 'Random Battle'), challengeButton('Pick format &amp; team')]);
+	const chosen = teamModes.get(userid) === 'chosen';
+	const format = chosenFormat(userid, mode);
+	const formatName = chosen ? Dex.formats.get(format).name.replace('[Gen 9] ', '') : 'Random Battle';
+	const start = `<b>Start:</b> ${findButton(userid, mode, skills ? QuizSkills.SKILLS_FORMAT_ID : 'gen9randombattle')}` +
+		(skills ? `` : ` <small>in ${esc(formatName)}</small>`);
+	// the challenge window opens on a format that takes your own team: on a random one its team menu is locked
+	const solo = soloRows(userid, difficulty => chosen ? [challengeButton('Pick team', format)] : skills ? [
+		button(`/quizbot ${difficulty}, ${QuizSkills.SKILLS_FORMAT_ID}`, 'Play Skills'),
+	] : [button('/quizbot', 'Random Battle'), challengeButton('Pick format &amp; team', format)]);
 	return (skills ? `<div>The harder a question is for you, the more damage a right answer does.</div>` : ``) +
-		section(problems + warning(note)) + section(start) + section(solo);
+		section(problems + warning(note)) + teamsRow(userid, mode) + section(start) + section(solo);
 }
 
 function blitzSettings(userid: string) {
@@ -260,10 +312,11 @@ function blitzSettings(userid: string) {
 	const note = count ? '' : 'MATHCOUNTS problems are missing on this server (data/mathcounts).';
 	const format = QuizGate.BLITZ_FORMAT_ID;
 	const problems = `${problemsLabel(count)} MATHCOUNTS Sprint and Countdown, ${QuizGate.BLITZ_SECONDS} seconds each`;
-	const start = `<b>Start:</b> ${button(`/search ${format}`, 'Find an opponent')}`;
-	const solo = soloRows(userid, difficulty => [button(`/quizbot ${difficulty}, ${format}`, 'Play Blitz')]);
-	return `<div>Fast 1v1 with random teams: type the answer to land your move.</div>` +
-		section(problems + warning(note)) + section(start) + section(solo);
+	const start = `<b>Start:</b> ${findButton(userid, 'blitz', format)}`;
+	const solo = soloRows(userid, difficulty => [teamModes.get(userid) === 'chosen' ?
+		challengeButton('Pick team', chosenFormat(userid, 'blitz')) : button(`/quizbot ${difficulty}, ${format}`, 'Play Blitz')]);
+	return `<div>Fast 1v1: type the answer to land your move.</div>` +
+		section(problems + warning(note)) + teamsRow(userid, 'blitz') + section(start) + section(solo);
 }
 
 function raidSettings(userid: ID) {
@@ -507,11 +560,25 @@ export const commands: Chat.ChatCommands = {
 				const view: string = toID(arg);
 				if (Object.hasOwn(HELP_PAGES, view)) {
 					state.view = view as keyof typeof HELP_PAGES;
-					// Mr. Commuting's rules are on both 1v1 sides, so Back returns to the one you came from
-					if (view !== 'botrules' || state.mode === 'raid') state.mode = HELP_PAGES[state.view].mode;
+					// these two are on every 1v1 tab, so Back returns to the one you came from
+					if (!['botrules', 'chosenrules'].includes(view) || state.mode === 'raid') state.mode = HELP_PAGES[state.view].mode;
 				} else {
 					state.view = view === 'rules' || view === 'commands' ? view : 'main';
 				}
+				break;
+			}
+			case 'teams': {
+				const mode = TeamRaid.parseTeamMode(arg);
+				if (!mode) throw new Chat.ErrorMessage(`Usage: /amchome teams random, or /amchome teams chosen`);
+				teamModes.set(user.id, mode);
+				TeamPicker.close(user);
+				break;
+			}
+			case 'format': {
+				const format = chosenFormatList().find(f => f.id === toID(arg));
+				if (!format) throw new Chat.ErrorMessage(`"${arg}" isn't on this menu. Find a battle has every format.`);
+				chosenFormats.set(user.id, format.id);
+				TeamPicker.close(user);
 				break;
 			}
 			case 'raidteams': {
@@ -629,6 +696,30 @@ export const commands: Chat.ChatCommands = {
 		}
 		this.sendReply(`|uhtmlchange|${UHTML_ID}|${renderHome(user.id, note)}`);
 	},
+	/** Search with one of your own teams. The team window's buttons come back here (see /accept and /reject). */
+	async findopponent(target, room, user, connection) {
+		if (target === 'noteam') {
+			TeamPicker.close(user);
+			return;
+		}
+		if (target === 'useteam') {
+			const formatid = TeamPicker.close(user);
+			if (!formatid) throw new Chat.ErrorMessage(`Pick a format first, like /findopponent gen9ou`);
+			const userid = user.id;
+			const result = await this.parse(`/search ${formatid}`);
+			// a popup has said what's wrong with the team: open the window again to pick another
+			if (result === false && user.id === userid) TeamPicker.openForSearch(user, Dex.formats.get(formatid));
+			return;
+		}
+		const format = Dex.formats.get(target);
+		if (!format.exists || format.effectType !== 'Format' || !format.searchShow) {
+			throw new Chat.ErrorMessage(target ? `You can't search for "${target}".` : `Usage: /findopponent [format]`);
+		}
+		if (format.team) return this.parse(`/search ${format.id}`);
+		if (!user.named) throw new Chat.ErrorMessage(`Choose a name first.`);
+		TeamPicker.openForSearch(user, format);
+	},
+	findopponenthelp: [`/findopponent [format] - Search for a battle. If the format takes your own team, a window opens to pick it.`],
 	serverversion: 'amcversion',
 	amcversion(target, room, user) {
 		if (!this.runBroadcast()) return;

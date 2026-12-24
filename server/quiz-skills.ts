@@ -39,6 +39,8 @@ export const SKILL_TIERS: SkillTier[] = [
 export const SWITCH_MISS_DAMAGE = 0.5;
 
 export const SKILLS_FORMAT_ID = 'gen9amcrandomskills';
+/** Skills with your own team */
+export const SKILLS_CHOSEN_FORMAT_ID = 'gen9amcskills';
 /** Any format can be a Skills one, with the rule: `/challenge name, gen9ou@@@Skills Mod` */
 export function isSkillsFormat(formatid: string): boolean {
 	return Dex.formats.getRuleTable(Dex.formats.get(formatid, true)).has('skillsmod');

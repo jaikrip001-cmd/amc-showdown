@@ -59,6 +59,63 @@ describe('/amchome card', () => {
 		}
 	});
 
+	it('has a Teams toggle on every 1v1 tab, which changes what Start and Solo open', async () => {
+		const formats = { battle: 'gen9ou', skills: 'gen9amcskills', blitz: 'gen9mathcountsblitzchosenteams' };
+		for (const mode in formats) {
+			await run(`/amchome mode ${mode}`);
+			await run(`/amchome teams chosen`);
+			const card = sent.at(-1);
+			assert(card.includes(`value="/findopponent ${formats[mode]}">`), mode);
+			assert(card.includes(`data-cmd="/challenge Mr. Commuting, ${formats[mode]}"`), mode);
+			assert(!card.includes('value="/search'), mode);
+			await run(`/amchome view chosenrules`);
+			await run(`/amchome view main`);
+			assert(sent.at(-1).includes(`value="/findopponent ${formats[mode]}">`), `Back goes to ${mode}`);
+			await run(`/amchome teams random`);
+			assert(!sent.at(-1).includes('/findopponent'), mode);
+		}
+		await run(`/amchome mode battle`);
+		await run(`/amchome teams chosen`);
+		await run(`/amchome format gen9doublesou`);
+		assert(sent.at(-1).includes(`value="/findopponent gen9doublesou">`));
+		await run(`/amchome format gen9randombattle`);
+		assert(sent.at(-1).includes(`value="/findopponent gen9doublesou">`), 'only formats on the menu');
+	});
+
+	it('picks a team in the team window, then searches with it', async () => {
+		const windows = [], popups = [];
+		user.send = msg => { if (msg.startsWith('|pm| Team Picker|')) windows.push(msg.split('|/challenge')[1]); };
+		user.connections[0].popup = msg => popups.push(msg);
+		Users.users.set(user.id, user);
+		const format = 'gen9mathcountsblitzchosenteams';
+		const accept = async team => {
+			await run(`/utm ${team}`);
+			await run(`/accept teampicker`);
+		};
+		const garchomp = moves => `Garchomp||leftovers|roughskin|${moves}|Adamant|252,252,,,4,|||||`;
+		await run(`/findopponent ${format}`);
+		assert(windows.at(-1).startsWith(` ${format}|${format}|`));
+		await accept(garchomp('spore'));
+		assert.match(popups.at(-1), /rejected/);
+		assert(!Ladders(format).hasSearch(user));
+		assert(windows.at(-1).startsWith(` ${format}|`), 'the window comes back to try again');
+		await accept(garchomp('earthquake'));
+		assert.equal(windows.at(-1), '', 'the window closes');
+		assert(Ladders(format).hasSearch(user), popups.at(-1));
+		await run(`/cancelsearch`);
+
+		// a team sent for one search doesn't end up in a random-teams one
+		await run(`/search gen9randombattle`);
+		assert(Ladders('gen9randombattle').hasSearch(user), popups.at(-1));
+		const search = Ladders.searches.get('gen9randombattle').searches.get(user.id);
+		assert.equal(search.settings.team, '');
+		await run(`/cancelsearch`);
+
+		await run(`/findopponent ${format}`);
+		await run(`/reject teampicker`);
+		assert.equal(windows.at(-1), '');
+	});
+
 	it('takes the place of the room intro in rooms that show it on joining', () => {
 		room.settings.introMessage = 'Banner';
 		const old = Config.amchomerooms;

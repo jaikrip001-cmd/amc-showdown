@@ -17,6 +17,7 @@ import * as QuizGate from '../quiz-gate';
 import * as QuizRanks from '../quiz-ranks';
 import * as QuizRatings from '../quiz-ratings';
 import * as QuizBot from '../quiz-bot';
+import * as TeamPicker from '../team-picker';
 import * as TeamRaid from '../team-raid';
 import { Utils, ProcessManager } from '../../lib';
 import type { UserSettings } from '../users';
@@ -1634,6 +1635,8 @@ export const commands: Chat.ChatCommands = {
 				return false;
 			}
 			const ladder = Ladders(target);
+			// buttons search without sending a team, so one from an earlier battle would get a random-teams search rejected
+			if (Dex.formats.get(ladder.formatid).team) user.battleSettings.team = '';
 			if (!user.registered && Config.forceregisterelo && await ladder.getRating(user.id) >= Config.forceregisterelo) {
 				user.send(
 					Utils.html`|popup||html|${this.TL`Since you have reached ${Config.forceregisterelo} ELO in ${target}, you must register your account to continue playing that format on ladder.`}<p style="text-align: center"><button name="register" value="${user.id}"><b>${this.TL`Register`}</b></button></p>`
@@ -1759,6 +1762,8 @@ export const commands: Chat.ChatCommands = {
 		const { targetUser, targetUsername, rest } = this.splitUser(target);
 		// the team window of a Team Raid lobby (see TeamRaid.openTeamPicker): the client just sent the team
 		if (toID(targetUsername) === TeamRaid.PICKER_ID && TeamRaid.findLobby(user.id)) return this.parse('/raid useteam');
+		// the team window for a search (see team-picker.ts)
+		if (toID(targetUsername) === TeamPicker.PICKER_ID && TeamPicker.isOpen(user.id)) return this.parse('/findopponent useteam');
 		if (rest) return this.popupReply(this.TL`This command does not support specifying multiple users`);
 		this.pmTarget = targetUser || this.pmTarget;
 		this.pmTargetName = targetUsername || this.pmTargetName;
@@ -1782,6 +1787,7 @@ export const commands: Chat.ChatCommands = {
 	reject(target, room, user, connection) {
 		const { targetUser, targetUsername, rest } = this.splitUser(target);
 		if (toID(targetUsername) === TeamRaid.PICKER_ID && TeamRaid.findLobby(user.id)) return this.parse('/raid noteam');
+		if (toID(targetUsername) === TeamPicker.PICKER_ID && TeamPicker.isOpen(user.id)) return this.parse('/findopponent noteam');
 		if (rest) return this.popupReply(this.TL`This command does not support specifying multiple users`);
 		this.pmTarget = targetUser || this.pmTarget;
 		this.pmTargetName = targetUsername || this.pmTargetName;

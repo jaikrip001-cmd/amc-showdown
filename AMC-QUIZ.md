@@ -91,6 +91,7 @@ AIME II #8 takes 80 or 81).
 problem. No other format uses those two rounds. The rules for right, wrong, skip and switching are the usual ones.
 - **Start:** pick the format in Find a battle, or use the **Blitz** tab of the `/amchome` card. `/quizbot hard,
   gen9mathcountsblitz` plays it against Mr. Commuting.
+- **Chosen teams:** **[Gen 9] MATHCOUNTS Blitz (Chosen Teams)** (`gen9mathcountsblitzchosenteams`) is the same with your own team, OU rules.
 - **Time:** 45 seconds for every problem (`BLITZ_SECONDS` in `server/quiz-gate.ts`), whatever `quizseconds` says. The battle
   timer is always on, with about 30 seconds to pick a move, and a problem always gets its full 45. Running out of time to pick means a
   random move, not a loss.
@@ -108,6 +109,12 @@ level, round, use, number, answer, unit, image}`; `image` is the picture's path 
 picture of the worked solution, shown in the review for problems you missed), so a new year is only one
 more zip and a restart. `difficulty.json` is optional and takes the ids in those files; without it a problem gets an estimate from its level, round
 and number. The same files hold the Target and Team problems. `exports.mathcountsdata` sets another folder.
+
+## Random or chosen teams on the card
+The **Teams** toggle on the 1v1 Battle, Skills and Blitz tabs (`/amchome teams random|chosen`) picks which format the buttons use. With
+chosen teams, **Find an opponent** runs `/findopponent [format]`, which opens the client's own team window (`server/team-picker.ts`)
+and searches with the team picked there. The formats on 1v1 Battle's menu are `CHOSEN_FORMATS` in `server/chat-plugins/amc-home.ts`.
+Team Raid has its own toggle, because there the host picks for everyone.
 
 ## Skills
 **[Gen 9] AMC Random Skills** and **[Gen 9] AMC Skills** (own team, OU rules) are normal quiz battles with the `Skills Mod` rule, which

@@ -4,6 +4,7 @@ import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
 import { BotChat } from './raid-bot-chat';
 import * as RaidBots from './raid-bots';
+import * as TeamPicker from './team-picker';
 import { showAnswer } from './typed-answers';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
 
@@ -1660,16 +1661,12 @@ export function findLobby(userid: ID) {
 // ---- chosen teams: each player picks theirs in the client's own team window --------------
 
 /**
- * Only the client knows a player's saved teams, and it only offers them in its own windows. So the server sends each
- * player a challenge in the own-teams format from "Team Raid" (not a real user): the client shows its usual team menu,
- * and the accept button sends the team, then "/accept teamraid" (see /accept, which hands it to /raid useteam).
+ * The server sends each player a challenge in the own-teams format from "Team Raid" (see team-picker.ts). The accept
+ * button sends the team, then "/accept teamraid" (see /accept, which hands it to /raid useteam).
  */
 export const PICKER_NAME = 'Team Raid';
 export const PICKER_ID = 'teamraid';
 
-function sendPicker(user: User, challenge: string) {
-	user.send(`|pm| ${PICKER_NAME}|${user.getIdentity()}|/challenge${challenge}`);
-}
 /** Open (or redraw) the team window for a member of a chosen-teams lobby. */
 export function openTeamPicker(lobby: RaidLobby, userid: ID) {
 	const user = Users.get(userid);
@@ -1678,13 +1675,13 @@ export function openTeamPicker(lobby: RaidLobby, userid: ID) {
 	const host = (Users.get(lobby.host)?.name || lobby.host).replace(/\|/g, '');
 	const whose = lobby.host === userid ? 'your raid' : `${host}'s raid`;
 	const message = `Pick your team for ${whose}: ${OWN_TEAM_RULES}.`;
-	sendPicker(user, ` ${FORMAT_ID}|${FORMAT_ID}|${message}|Use this team|Not now`);
+	TeamPicker.sendWindow(user, PICKER_NAME, ` ${FORMAT_ID}|${FORMAT_ID}|${message}|Use this team|Not now`);
 }
 /** Close the team window, if it's open: an update to someone without one would only pop up an empty PM. */
 export function closeTeamPicker(lobby: RaidLobby, userid: ID) {
 	if (!lobby.picking?.delete(userid)) return;
 	const user = Users.get(userid);
-	if (user) sendPicker(user, '');
+	if (user) TeamPicker.sendWindow(user, PICKER_NAME, '');
 }
 /** Someone left the lobby: their team goes with them. */
 export function removeMember(lobby: RaidLobby, userid: ID) {

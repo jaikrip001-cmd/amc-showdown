@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.10.3** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.11.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -71,7 +71,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   you the boost. Any singles or doubles format works, with your own team too (see [Mr. Commuting](#mr-commuting)).
 - **MATHCOUNTS Target**: `/quizlevel target` uses MATHCOUNTS Target problems (2000 to 2025) in any battle. You type the answer.
 - **AIME**: `/quizlevel aime` uses #1 to #5 of every AIME (1983 to 2026) in any battle, with 3 to 4 minutes each. Study mode has all 15.
-- **MATHCOUNTS Blitz**: a fast 1v1 format with random teams, using MATHCOUNTS Sprint and Countdown problems. You type the
+- **MATHCOUNTS Blitz**: a fast 1v1 format with random teams or your own, using MATHCOUNTS Sprint and Countdown problems. You type the
   answer, with 45 seconds for each one. Play a friend or Mr. Commuting.
 - **Skills**: a 1v1 format where the question matters more than the move. The harder it is for your math rating, the more
   damage a right answer does and the less a miss costs (see [Skills](#skills)).
@@ -397,6 +397,14 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.11.0: Your own team in every mode
+- **1v1 Battle**, **Skills** and **Blitz** on the `/amchome` card have the same **Teams** toggle as Team Raid: Random teams (default)
+  or Chosen teams. With chosen teams, **Find an opponent** opens a window to pick one of your saved teams, then searches.
+- With chosen teams, 1v1 Battle also has a **Format** menu: OU, Ubers, Doubles OU, VGC and more. Skills and Blitz use OU rules.
+- New format **[Gen 9] MATHCOUNTS Blitz (Chosen Teams)**, also in Find a battle and in challenges.
+- **Pick format & team** opens on OU instead of a random format, where the team menu is locked.
+- Fixed: after a battle with your own team, **Find an opponent** in a random-teams format could be rejected.
 
 ### 2.10.3: Tank your rating
 - Admins can really set a rating: `/setrating sunkern`, or any rank or number. `/setrating off` brings the real one back.
@@ -1016,6 +1024,6 @@ A few other things you might notice:
 | `server/raid-bot-teams.ts` | New: the teams they pick from |
 | `server/raid-bot-chat.ts` | New: what they say during the battle |
 | `sim/raid-teammate-ai.ts` | New: how the teammate bots pick their moves |
-| `config/formats.ts` | The two Team Raid formats and their rules, MATHCOUNTS Blitz and the two Skills formats |
+| `config/formats.ts` | The two Team Raid formats and their rules, the two MATHCOUNTS Blitz formats and the two Skills formats |
 
 Showdown's original README is kept as [README-showdown.md](README-showdown.md).

@@ -46,8 +46,10 @@ export const TIME_RANGES: Record<number, [number, number]> = {
 export const FAMAT_TIME_RANGE: [number, number] = [45, 150];
 
 export const BLITZ_FORMAT_ID = 'gen9mathcountsblitz';
+/** Blitz with your own team */
+export const BLITZ_CHOSEN_FORMAT_ID = 'gen9mathcountsblitzchosenteams';
 export function isBlitzFormat(formatid: string) {
-	return formatid === BLITZ_FORMAT_ID;
+	return formatid === BLITZ_FORMAT_ID || formatid === BLITZ_CHOSEN_FORMAT_ID;
 }
 /** Blitz: every problem gets the time of a real Countdown round */
 export const BLITZ_SECONDS = 45;
