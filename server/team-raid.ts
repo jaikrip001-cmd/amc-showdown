@@ -515,6 +515,13 @@ function title(q: TeamQuestion) {
 	return `${esc(q.exam)} #${q.num}`;
 }
 
+/** Which part is yours, big, right of the answer box (it wraps below the box when the chat is narrow). */
+function yourPartOnly(label: Label) {
+	if (!label) return ``;
+	return `<div style="display:inline-block;vertical-align:middle;font-size:24px;line-height:30px;margin:4px 0">` +
+		`<b>Only part ${label} counts for you.</b></div>`;
+}
+
 export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomid: string, note = ''): string {
 	const [[fast], [medium]] = speedTiers(seconds);
 	const typing = q.mathcounts ? `Calculators are allowed, as in the real Team round. Any finished form counts, like ` +
@@ -523,11 +530,12 @@ export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomi
 		`<small>(your move is picked: answer to land it)</small> ` +
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		noteLine(note) + answerForm(roomid, q, label) + FULLSCREEN + report(q) + ' ' +
-		`<small>${label ? `Only part ${label} counts for you. ` : ``}` +
-		`Right within ${fast}s: 2x damage to the boss, within ${medium}s: 1x, after that: 0.5x. ` +
+		noteLine(note) +
+		`<div style="display:inline-block;vertical-align:middle;margin-right:20px">` +
+		answerForm(roomid, q, label) + FULLSCREEN + report(q) + `</div>` + yourPartOnly(label) +
+		`<div style="margin-top:4px"><small>Right within ${fast}s: 2x damage to the boss, within ${medium}s: 1x, after that: 0.5x. ` +
 		`Skip or time runs out: random move at 0.5x. Wrong: random move that does no damage to the boss. ` +
-		`${typing}You can also type <code>/answer 12</code>.</small></div>`;
+		`${typing}You can also type <code>/answer 12</code>.</small></div></div>`;
 }
 
 /**

@@ -1131,6 +1131,7 @@ describe('Team Raid', () => {
 			await sleep(50);
 			const round = battle.raid.round;
 			assert.match(TeamRaid.renderPart(round.q, 'A', 75, room.roomid), /view-amcraid/);
+			assert.match(TeamRaid.renderPart(round.q, 'A', 75, room.roomid), /font-size:24px[^>]*><b>Only part A counts for you\.<\/b>/);
 			const page = () => battle.raid.fullPage(battle.p1);
 			const label = round.assign.get('p1').label;
 			battle.choose(users[0], 'move 4');
