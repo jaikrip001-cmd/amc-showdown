@@ -358,7 +358,7 @@ about ranks is saved, so changing them applies to everybody after a rebuild and 
 |---|---|
 | `config/` (settings, ranks, rooms, bans, ladders) | Files that come with the repo |
 | `databases/*.db`, copied safely while the server runs | The question data (`data/amc`, `data/famat`, `data/mathcounts`, `data/aime`): keep the zips |
-| `logs/*.jsonl` (saved answers, reports), `logs/modlog`, `logs/tickets` | Battle logs and the server's other logs |
+| `logs/*.jsonl` (saved answers, reports), `logs/modlog`, `logs/tickets` | Battle logs and the server's other logs, including `logs/lobby-chat.json` (the lobby's recent chat, kept for restarts) |
 | `logs/chat` from the last 60 days, if `exports.logchat = true` | The Google sign-in |
 | `difficulty.json` from `data/amc`, `data/famat`, `data/mathcounts` and `data/aime`, and the systemd service file | |
 

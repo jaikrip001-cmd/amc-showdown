@@ -33,6 +33,11 @@ export const roomlogDB = (() => {
 })();
 export const roomlogTable = roomlogDB?.getTable<RoomlogRow>('roomlogs');
 
+/** The lobby's recent chat, so that it's still there after a server restart. In the logs folder. */
+const LOBBY_CHAT_FILE = 'lobby-chat.json';
+/** Chat messages, without the /uhtml ones: those are boxes whose buttons don't work anymore after a restart. */
+const SAVED_CHAT_LINE = /^\|c:\|\d+\|[^|]*\|(?!\/uhtml)/;
+
 /**
  * Most rooms have three logs:
  * - scrollback
@@ -41,7 +46,9 @@ export const roomlogTable = roomlogDB?.getTable<RoomlogRow>('roomlogs');
  * This class keeps track of all three.
  *
  * The scrollback is stored in memory, and is the log you get when you
- * join the room. It does not get moderator messages.
+ * join the room. It does not get moderator messages. The lobby's chat
+ * messages are also saved in `logs/lobby-chat.json`, and loaded again
+ * when the server starts.
  *
  * The modlog is stored in
  * `logs/modlog/modlog_<ROOMID>.txt`
@@ -103,6 +110,27 @@ export class Roomlog {
 		this.numTruncatedLines = 0;
 
 		this.setupRoomlogStream();
+		this.loadLobbyChat();
+	}
+	private loadLobbyChat() {
+		if (this.roomid !== 'lobby') return;
+		try {
+			const saved = JSON.parse(Monitor.logPath(LOBBY_CHAT_FILE).readIfExistsSync() || '[]');
+			this.log = saved.filter((line: unknown) => typeof line === 'string' && SAVED_CHAT_LINE.test(line));
+		} catch (e: any) {
+			// starting without the old chat is better than not starting
+			Monitor.warn(`Couldn't load the lobby chat: ${e.message}`);
+		}
+	}
+	/** Right away and not batched, because a restart can stop the server at any moment. It's at most about 100 lines. */
+	private saveLobbyChat() {
+		if (this.roomid !== 'lobby') return;
+		try {
+			const lines = this.log.filter(line => SAVED_CHAT_LINE.test(line));
+			Monitor.logPath(LOBBY_CHAT_FILE).safeWriteSync(JSON.stringify(lines));
+		} catch (e: any) {
+			Monitor.warn(`Couldn't save the lobby chat: ${e.message}`);
+		}
 	}
 	getScrollback(channel = 0) {
 		let log = this.log;
@@ -169,6 +197,7 @@ export class Roomlog {
 		message = this.withTimestamp(message);
 		this.log.push(message);
 		this.broadcastBuffer.push(message);
+		if (SAVED_CHAT_LINE.test(message)) this.saveLobbyChat();
 		return this;
 	}
 	private withTimestamp(message: string) {
@@ -201,7 +230,8 @@ export class Roomlog {
 				if (userids.includes(userid)) {
 					if (!cleared.includes(userid)) cleared.push(userid);
 					// Don't remove messages in battle rooms to preserve evidence
-					if (!this.roomlogStream && !this.roomlogTable) return true;
+					// (always do in the lobby, even without logchat, or hidden messages would be back after a restart)
+					if (!this.roomlogStream && !this.roomlogTable && this.roomid !== 'lobby') return true;
 					if (clearAll) return false;
 					if (lineCount > 0) {
 						lineCount--;
@@ -212,6 +242,7 @@ export class Roomlog {
 			}
 			return true;
 		}).reverse();
+		if (cleared.length) this.saveLobbyChat();
 		return cleared;
 	}
 	uhtmlchange(name: string, message: string) {
@@ -363,6 +394,7 @@ export class Roomlog {
 			promises.push(this.roomlogStream.writeEnd());
 			this.roomlogStream = null;
 		}
+		if (this.roomid === 'lobby') Monitor.logPath(LOBBY_CHAT_FILE).unlinkIfExistsSync();
 		Roomlogs.roomlogs.delete(this.roomid);
 		return Promise.all(promises);
 	}

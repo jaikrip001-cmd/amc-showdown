@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.3** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.4** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -437,6 +437,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.4: Lobby chat survives restarts
+- The lobby's recent chat (up to about 100 messages) is still there after the server restarts. Before, it was only kept in memory.
+- Boxes with buttons, such as raid invites, are not brought back, because their buttons wouldn't work anymore.
 
 ### 2.12.3: Mr. Commuting's full name
 - His full name is Tired O. Commuting (the O stands for "Of"). It comes up in two of his lines, one at the start of a battle and one
