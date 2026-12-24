@@ -341,6 +341,7 @@ function inputForm(cmd: string, field: string, placeholder: string, label: strin
 		`<input name="${field}" class="textbox" placeholder="${esc(placeholder)}" style="width:110px" /> ` +
 		`<button class="button" type="submit" style="${SMALL_STYLE}">${esc(label)}</button></form>`;
 }
+const STATS_COMMANDS = 'every question you\'ve answered with its solution, or only the ones you missed.';
 function commandsView(mode: Mode) {
 	const small = { small: true };
 	if (mode === 'raid') {
@@ -357,6 +358,7 @@ function commandsView(mode: Mode) {
 			commandRow(`${button('/raid leave', 'Leave lobby', small)} ${button('/raid cancel', 'Close my lobby', small)}`, ''),
 			commandRow(`${button('/raid divisions', 'List divisions', small)} ${button('/raid tests', 'List competitions', small)}`,
 				'shows how many Team questions each one has.'),
+			commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
 		];
 		return `<p style="margin:4px 0"><b>Team Raid commands</b></p>${rows.join('')}` +
 			`<div style="margin-top:4px"><small>With friends: challenge one of them in <b>[Gen 9] AMC Team Raid</b> ` +
@@ -370,6 +372,7 @@ function commandsView(mode: Mode) {
 			commandRow(button('/join view-amcquiz', 'Big problem view', small), 'opens the current problem in a wide tab.'),
 			commandRow(`<code>/quizbot [easy|normal|hard], ${QuizGate.BLITZ_FORMAT_ID}</code>`, `plays Blitz against ${QuizBot.BOT_NAME}.`),
 			commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
+			commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
 			commandRow(`<code>/rating [user]</code>`, 'math rating (picks your questions) and battle rating (ranked).'),
 		];
 		return `<p style="margin:4px 0"><b>Blitz commands</b></p>${rows.join('')}`;
@@ -382,6 +385,7 @@ function commandsView(mode: Mode) {
 		commandRow(`<code>/famatdivision [name]</code>, <code>/famattest [name]</code>`,
 			'same as the FAMAT buttons; short forms like "alg 2" or "feb reg" work.'),
 		commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
+		commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
 		commandRow(`<code>/rating [user]</code>`, 'math rating (picks your questions) and battle rating (ranked).'),
 		commandRow(`&#128681; Report`, 'on any problem card or review row: flag missing answer choices, a wrong answer key, a cut-off picture...'),
 		commandRow(button('/feedback', 'Send feedback', small), 'a bug, an idea, anything else, straight to the admins.'),
@@ -402,7 +406,7 @@ export function renderHome(userid: string, note = '') {
 		button('/amchome mode raid', '🛡️ Team Raid', { active: state.mode === 'raid' });
 	const modeRules = { battle: BATTLE_RULES, skills: SKILLS_RULES, blitz: BLITZ_RULES, raid: RAID_RULES }[state.mode];
 	// one small title line: the room intro above already has the big header and the tagline
-	const header = `<div><b>📐 Your AMC Showdown setup</b></div>`;
+	const header = `<div><b>📐 Your AMC Showdown setup</b> &nbsp;${button('/mystats', '📊 My stats', { small: true })}</div>`;
 	let body: string;
 	if (state.view === 'main') {
 		body = `<div style="margin:6px 0">${toggle} ${helpIcon('rules', modeRules)}</div>`;

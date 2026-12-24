@@ -23,6 +23,7 @@ import type { GameTimerSettings } from '../sim/dex-formats';
 import type { LadderRating } from './ladders';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
+import * as QuizHistory from './quiz-history';
 import * as QuizRatings from './quiz-ratings';
 import * as QuizSkills from './quiz-skills';
 import * as RaidBots from './raid-bots';
@@ -919,7 +920,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		QuizAnswers.saveAnswer({
 			userid: quiz.userid, qid: quiz.question.id, picked, result, ms: Date.now() - quiz.startAt,
 			readMs: QuizAnswers.readMs(QuizGate.imageBytes(quiz.question)), mode: this.blitz ? 'blitz' : this.quizBot ? 'bot' : '1v1',
-			...(quiz.forSwitch ? { forSwitch: true } : {}),
+			...(quiz.forSwitch ? { forSwitch: true } : {}), battle: QuizAnswers.battleId(this.roomid),
 		});
 	}
 	clearQuiz(player: RoomBattlePlayer) {
@@ -1064,13 +1065,20 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		return true;
 	}
 	sendQuizReviews() {
-		if (this.raid) return this.raid.end();
+		if (this.raid) {
+			this.raid.end();
+			for (const player of this.raid.party()) {
+				if (player.id && this.raid.log(player).length) QuizHistory.events.onBattleEnd?.(player.id as ID, this.roomid);
+			}
+			return;
+		}
 		this.quizBot?.end();
 		if (!this.quizEnabled()) return;
 		for (const player of this.players) {
 			this.expireQuiz(player);
 			if (player.quizLog.length) player.sendRoom(`|html|${QuizGate.renderReview(player.quizLog)}`);
 			this.showMathRating(player);
+			if (player.quizLog.length && player.id) QuizHistory.events.onBattleEnd?.(player.id as ID, this.roomid);
 		}
 	}
 	/** End of battle: this player's math rating, and how much this battle moved it (guests have none). */

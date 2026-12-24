@@ -126,7 +126,7 @@ function cleanText(text: string, max: number) {
 
 // ---- problems ------------------------------------------------------------------
 
-interface FoundQuestion {
+export interface FoundQuestion {
 	tag: string;
 	title: string;
 	answer: string;
@@ -204,6 +204,23 @@ function addEntry(entry: Omit<FeedbackEntry, 'id' | 'time'>) {
 	write(full);
 	notifyAdmins(full);
 	return full;
+}
+
+/** Save a player's report of a problem and tell the admins. Throws an error message for them if it can't be sent. */
+export function reportQuestion(user: User, q: FoundQuestion, reason: string, text: string, roomid?: RoomID) {
+	if (!QUESTION_REASONS[reason]) {
+		throw new Chat.ErrorMessage(`Reasons: ${Object.keys(QUESTION_REASONS).join(', ')}.`);
+	}
+	const note = cleanText(text, NOTE_MAX);
+	if (reason === 'other' && !note) throw new Chat.ErrorMessage(`Type a few words about what's wrong, then press Send.`);
+	const dupe = entries.some(e => !e.done && e.userid === user.id && e.qid === q.tag && e.reason === reason && !note);
+	if (!dupe) {
+		checkSender(user);
+		addEntry({
+			user: user.name, userid: user.id, kind: 'question', qid: q.tag, title: q.title, answer: q.answer,
+			reason, note, room: roomid,
+		});
+	}
 }
 
 function setDone(ids: number[], by: User, done: boolean) {
@@ -364,19 +381,7 @@ export const commands: Chat.ChatCommands = {
 			if (room) return this.sendReply(`|uhtml|${name}|${renderReportBox(q)}`);
 			return this.sendReply(`|html|${renderReportBox(q)}`);
 		}
-		if (!QUESTION_REASONS[reason]) {
-			throw new Chat.ErrorMessage(`Reasons: ${Object.keys(QUESTION_REASONS).join(', ')}.`);
-		}
-		const note = cleanText(noteParts.join(','), NOTE_MAX);
-		if (reason === 'other' && !note) throw new Chat.ErrorMessage(`Type a few words about what's wrong, then press Send.`);
-		const dupe = entries.some(e => !e.done && e.userid === user.id && e.qid === q.tag && e.reason === reason && !note);
-		if (!dupe) {
-			checkSender(user);
-			addEntry({
-				user: user.name, userid: user.id, kind: 'question', qid: q.tag, title: q.title, answer: q.answer,
-				reason, note, room: room?.roomid,
-			});
-		}
+		reportQuestion(user, q, reason, noteParts.join(','), room?.roomid);
 		const thanks = `<div class="infobox">&#128681; <small>Thanks! You reported <b>${Utils.escapeHTML(q.title)}</b> ` +
 			`(${Utils.escapeHTML(QUESTION_REASONS[reason])}). The admins will take a look.</small></div>`;
 		if (room) return this.sendReply(`|uhtmlchange|${name}|${thanks}`);

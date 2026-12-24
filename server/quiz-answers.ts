@@ -39,6 +39,13 @@ export interface SavedAnswer {
 	mode: AnswerMode;
 	/** an easy question for switching out (Update 1.4.27), rather than one for a move */
 	forSwitch?: boolean;
+	/** the battle it was asked in (Update 2.6.0; missing on older answers), see battleId */
+	battle?: string;
+}
+
+/** A battle's room ID without the password that hiding the room puts at the end, so it's the same before and after. */
+export function battleId(roomid: string) {
+	return roomid.replace(/-[a-z0-9]+pw$/, '');
 }
 
 // ---- too fast ------------------------------------------------------------------

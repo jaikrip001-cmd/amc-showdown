@@ -146,7 +146,7 @@ export function answerKey(q: TeamQuestion, label: Label) {
 	return (label ? q.parts?.[label] : q.ans) || '';
 }
 /** The answer to a part or the whole question, for people to read. */
-function answerText(q: TeamQuestion, label: Label) {
+export function answerText(q: TeamQuestion, label: Label) {
 	if (q.mathcounts) return showAnswer(q.mathcounts.ans, q.mathcounts.unit);
 	return (answerKey(q, label) || '?').split('|')[0];
 }
@@ -1248,6 +1248,7 @@ export class RaidController {
 		QuizAnswers.saveAnswer({
 			userid, qid: q.id, part: label, picked: picked.slice(0, 60), result, ms,
 			readMs: meteor ? undefined : QuizAnswers.readMs(bytes), mode: meteor ? 'meteor' : 'raid',
+			battle: QuizAnswers.battleId(this.battle.roomid),
 		});
 	}
 

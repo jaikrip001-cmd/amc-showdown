@@ -31,6 +31,8 @@ Every problem card has clickable buttons for these (A-E and Skip, plus a click-t
 - `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest); `famat` and `target` switch to those contests
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
   It also appears automatically when a battle ends.
+- `/mystats` opens a tab with every question you've answered, and `/missed` only the ones you got wrong. It opens by itself after a
+  battle (`/mystats auto off` stops that).
 
 ## Playing alone: Mr. Commuting
 The `/amchome` card's **Pick format & team** button opens the client's challenge window for him (`/challenge Mr.
@@ -268,6 +270,7 @@ out from them.
 | `ms`, `readMs` | How long the question was up, and the shortest time it takes to read it |
 | `mode` | `1v1`, `bot`, `blitz`, `raid` or `meteor` (Team Meteor) |
 | `forSwitch` | `true` for an easy question for switching out (missing otherwise) |
+| `battle` | The battle it was asked in (missing before Update 2.6.0) |
 
 Two checks decide which answers say something about a question. They are worked out from the saved lines, never saved
 themselves, so changing a limit in `server/quiz-answers.ts` also applies to old answers.
@@ -390,6 +393,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `server/quiz-gate.ts` (new): problem bank, levels, picking, answer parsing, random-legal-move builder, rendering
 - `server/typed-answers.ts` (new): checks typed answers (Blitz)
 - `server/quiz-answers.ts` (new): saved answers, and the too-fast and guessing checks
+- `server/quiz-history.ts`, `server/chat-plugins/amc-stats.ts` (new): the My stats tab, worked out from the saved answers
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
 - `sim/battle-stream.ts`: `>quizresult` command (public battle-log message + the boost; replay-safe)
 - `server/quiz-skills.ts` (new), `Skills Mod` in `data/rulesets.ts` and `>quizskill` in `sim/battle-stream.ts`: Skills

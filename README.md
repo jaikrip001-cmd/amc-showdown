@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.5.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.6.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -18,6 +18,7 @@ surprisingly good way to practice contest math.
 - [Mr. Commuting](#mr-commuting)
 - [Dunce Cap](#dunce-cap)
 - [Team Raid](#team-raid)
+- [My stats](#my-stats)
 - [Timer](#timer)
 - [Feedback](#feedback)
 - [Quick start](#quick-start)
@@ -74,7 +75,9 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   damage a right answer does and the less a miss costs (see [Skills](#skills)).
 - **Team Raid (beta)**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
   questions together (or MATHCOUNTS Team questions), with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
-- **Study mode built in**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
+- **My stats**: `/mystats` opens a tab with every question you got right or wrong and its solution, and it opens by itself after a
+  battle (see [My stats](#my-stats)).
+- **Review after every battle**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
   supplies all the sprites.
@@ -220,6 +223,19 @@ host leaves, anyone can change it). A change before anyone has answered swaps th
 applies from the next round. If a pick has no Team questions, it stays set and rounds fall back to the same
 competition, then to the whole division.
 
+## My stats
+
+`/mystats`, or the **📊 My stats** button on the `/amchome` card, opens a tab with every question you've answered in a battle or
+a Team Raid, right or wrong. Only you can see yours.
+
+- **After a battle** the tab opens by itself a few seconds later, with that battle's questions, and the first few you missed
+  already showing their solutions. It stays away if you've already started another battle or left this one. Turn it off at
+  the bottom of the tab (or `/mystats auto off`); the battle chat always has a button for it too.
+- **All questions** lists everything, 25 at a time, newest first. Narrow it to **Missed** or **Right**, and to one set: AMC, FAMAT,
+  MATHCOUNTS Target, MATHCOUNTS Blitz or Team Raid. **Show** opens the picture and the worked solution.
+- **Missed** (`/missed` goes straight there) means wrong, skipped or out of time. A question leaves it once you get it right.
+- It goes back to your first saved answer (Update 1.4.15). Guests don't have one, since guest names are reused.
+
 ## Timer
 
 Each problem gets a time limit that rises steadily from problem 1 to problem 25 of its exam, rounded to 5 seconds.
@@ -333,6 +349,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.6.0: Every question you got right or wrong
+- New **My stats** tab: every question you've answered, with your answer, the right one, the picture and the worked solution. Open
+  it with the **📊 My stats** button on the `/amchome` card or `/mystats`. `/missed` shows only the ones you got wrong.
+- After a battle it opens by itself with that battle's questions. You can turn that off in the tab.
+- It already has your answers from before this update, back to 1.4.15.
 
 ### 2.5.0: Jim Bot and Crackers talk during raids
 - The teammate bots now comment on the battle, Jim Bot like a robot ("Beep Boop Bop. Damage doubled!") and Crackers like a
@@ -835,7 +857,8 @@ The next big one. Ratings have started (2.0.0); the rest isn't in the game yet, 
   rating: a harder one gives a bigger boost when you're right and a smaller penalty when you're wrong, and an easier one
   does the reverse. *Added in 2.3.0, see [Skills](#skills).*
 - **Player stats**: see how you've been doing.
-- **Missed questions**: look back at the questions you got wrong, even after the battle is over.
+- **Missed questions**: look back at the questions you got wrong, even after the battle is over. *Added in 2.6.0, see
+  [My stats](#my-stats).*
 - **Study mode**: practice only the questions you got wrong, by game mode.
 
 How question difficulty will work:
@@ -890,6 +913,8 @@ A few other things you might notice:
 | `server/team-raid.ts` | New: Team Raid rounds, Team Meteor, the boss, the division and competition filters, the recap |
 | `server/chat-plugins/team-raid.ts` | New: `/raid new`, `/raid invite`, `/raid division`, `/raid test`, `/raid year`, `/raid set` and the lobby |
 | `server/quiz-answers.ts` | New: saved answers, and the too-fast and guessing checks |
+| `server/quiz-history.ts` | New: every question each player has answered, worked out from the saved answers |
+| `server/chat-plugins/amc-stats.ts` | New: the My stats tab (`/mystats`, `/missed`) |
 | `tools/backup.py` | New: nightly backup to Google Drive |
 | `sim/raid-boss-ai.ts` | New: how the raid boss picks its moves |
 | `server/raid-bots.ts` | New: the teammate bots Jim Bot and Crackers, how often they're right and how long they think |
