@@ -14,6 +14,7 @@
  */
 
 import * as QuizGate from '../quiz-gate';
+import * as QuizRanks from '../quiz-ranks';
 import * as QuizRatings from '../quiz-ratings';
 import * as QuizBot from '../quiz-bot';
 import * as TeamRaid from '../team-raid';
@@ -1204,20 +1205,21 @@ export const commands: Chat.ChatCommands = {
 			throw new Chat.ErrorMessage(`Guests don't get ratings, since guest names are reused. Log in to start one.`);
 		}
 		const r = QuizRatings.ratings().current(userid);
-		const row = (label: string, rating: QuizRatings.PlayerRatings['math'], count: number, what: string, none: string) => {
+		const row = (label: string, kind: QuizRanks.RatingKind, what: string, none: string) => {
+			const [rating, count, rank] = [r[kind], QuizRanks.countOf(r, kind), QuizRanks.rankOf(r, kind)];
 			const shown = count ? `<strong>${QuizRatings.showRating(rating)}</strong> &plusmn;${Math.round(rating.rd)}` :
 				'not rated yet';
-			return `<tr><td><strong>${label}</strong></td><td>${shown}</td>` +
+			return `<tr><td><strong>${label}</strong></td><td>${shown}</td><td>${QuizRanks.renderRank(rank)}</td>` +
 				`<td><small>${count ? `${count} ${what}` : none}</small></td></tr>`;
 		};
 		this.sendReplyBox(`<strong>${Utils.escapeHTML(name)}</strong><table style="margin-top:4px">` +
-			row('Math rating', r.math, r.answers, 'questions', 'answer a question in a battle') +
-			row('Battle rating', r.battle, r.battles, 'ranked battles', 'play a ranked battle') +
-			`</table><small>Glicko-2, 1500 to start. ? = still settling in. Questions are picked near your math rating.` +
-			`</small>`);
+			row('Math rating', 'math', 'questions', 'answer a question in a battle') +
+			row('Battle rating', 'battle', 'ranked battles', 'play a ranked battle') +
+			`</table><small>Glicko-2, 1500 to start. ? = still settling in. Questions are picked near your math rating. ` +
+			`See everyone on the <code>/leaderboard</code>.</small>`);
 	},
 	elohelp: [
-		`/elo [user] - Shows a math rating (from right and wrong answers; questions are picked near it) and a battle rating (from ranked wins and losses). Both start at 1500 and use Glicko-2; ± is how sure the rating is. Also /rating.`,
+		`/elo [user] - Shows a math rating (from right and wrong answers; questions are picked near it) and a battle rating (from ranked wins and losses). Both start at 1500 and use Glicko-2; ± is how sure the rating is. Each one has a rank; see /leaderboard. Also /rating.`,
 	],
 	famatdiv: 'famatdivision',
 	famatdivision(target, room, user) {

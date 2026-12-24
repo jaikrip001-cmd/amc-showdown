@@ -333,6 +333,10 @@ a restart, and the nightly backup already covers both files. `/elo [user]` shows
 a battle shows how far it moved yours. `node build && node tools/ratings.js players > players.csv` (or `questions`)
 lists them all.
 
+**Ranks** (`server/quiz-ranks.ts`) are a name and Pokémon for a stretch of either rating, set in `RANKS`. A player has one from
+`PLACEMENT` on: 30 rated answers for math (`MIN_ANSWERS` above), 10 ranked battles for battle. Before that it's Unown. `/leaderboard [math|battle]` lists everyone. Nothing
+about ranks is saved, so changing them applies to everybody after a rebuild and restart.
+
 ## Backups
 `tools/backup.py` saves the server's own data to Google Drive every night at 04:00, so a dead SD card doesn't lose it.
 

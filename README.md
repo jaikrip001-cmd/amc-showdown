@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.9.1** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.10.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -19,6 +19,7 @@ surprisingly good way to practice contest math.
 - [Dunce Cap](#dunce-cap)
 - [Team Raid](#team-raid)
 - [My stats](#my-stats)
+- [Ranks](#ranks)
 - [Timer](#timer)
 - [Feedback](#feedback)
 - [Quick start](#quick-start)
@@ -78,6 +79,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   questions together (or MATHCOUNTS Team questions), with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
 - **My stats**: `/mystats` opens a tab with your ratings, how often you're right, and every question you got right or wrong with
   its solution. It opens by itself after a battle (see [My stats](#my-stats)).
+- **Ranks and a leaderboard**: every rating has a rank, from Sunkern up to Incineroar. `/leaderboard` has everyone (see [Ranks](#ranks)).
 - **Study mode**: `/study` goes over the questions you missed, by set, with no clock. It also has every AIME problem.
 - **Review after every battle**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
@@ -248,6 +250,33 @@ you've answered in a battle or a Team Raid, right or wrong. Only you can see you
   problem stops coming up once you get it right.
 - It goes back to your first saved answer (Update 1.4.15). Guests don't have one, since guest names are reused.
 
+## Ranks
+
+Your math rating and your battle rating each have a rank. Everyone starts at 1500.
+
+| Rank | Rating |
+|---|---|
+| Incineroar | 2500 and up |
+| Arceus | 2300 |
+| Mewtwo | 2100 |
+| Dragonite | 1900 |
+| Gyarados | 1700 |
+| Porygon | 1500 |
+| Slowpoke | 1300 |
+| Psyduck | 1100 |
+| Magikarp | 500 |
+| Luvdisc | 10 |
+| Sunkern | under 10 |
+| Unown (?) | not enough played yet |
+
+- **Unown** is everyone's rank until they've played 30 rated questions (math) or 10 ranked battles (battle), since the first few
+  move a rating a lot.
+- **Leaderboard:** `/leaderboard`, or **🏆 Ranks** on the `/amchome` card, lists everyone by math or battle rating, with
+  their rank. Unlike the rest of My stats, everyone can see it.
+- The end of a battle says when you rank up or down.
+
+To swap a Pokémon or move a cutoff, change `RANKS` (or `PLACEMENT`, for how long you're Unown) at the top of `server/quiz-ranks.ts` and rebuild.
+
 ## Timer
 
 Each problem gets a time limit that rises steadily from problem 1 to problem 25 of its exam, rounded to 5 seconds.
@@ -364,6 +393,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.10.0: Ranks and a leaderboard
+- **Ranks:** your math rating and your battle rating each have a rank: Sunkern, Luvdisc, Magikarp, Psyduck, Slowpoke, Porygon,
+  Gyarados, Dragonite, Mewtwo, Arceus, and Incineroar at 2500. You're Unown until you've played 30 rated questions, or 10 ranked battles.
+- **Leaderboard:** `/leaderboard`, or the **🏆 Ranks** button on the setup card, has everyone in order, by math or battle rating.
+- The end of a battle says when you rank up or down. Ranks are also in **My stats** and `/rating`.
 
 ### 2.9.1: My stats looks like Showdown
 - The **My stats** tab uses Showdown's own look: your trainer and name color at the top, ladder tables, HP bars for how often
@@ -947,6 +982,7 @@ A few other things you might notice:
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |
 | `data/rulesets.ts` | `Skills Mod`: the damage multipliers in battle |
 | `server/glicko2.ts` | New: Glicko-2, one game at a time |
+| `server/quiz-ranks.ts` | New: the ranks (Pokémon and cutoffs) and the leaderboard's order |
 | `server/quiz-ratings.ts` | New: math, battle and question ratings, worked out from the saved answers and ranked results; rating-matched picking |
 | `tools/famat-importer/` | New: crops FAMAT Individual and Team tests (text PDFs, and scans through Tesseract OCR), their worked solutions, and reads their keys |
 | `server/team-raid.ts` | New: Team Raid rounds, Team Meteor, the boss, the division and competition filters, the recap |

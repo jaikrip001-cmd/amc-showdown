@@ -5,7 +5,7 @@
  *   itself with that battle's questions, unless the player turned that off in the tab.
  * - Everything stays in one tab: its buttons run /mystats with a change (a filter, a page, show a question), which is
  *   kept per player in memory, and the tab is drawn again.
- * - Players only see their own.
+ * - Players only see their own, except for the leaderboard (/leaderboard), which has everyone's rank and rating.
  *
  * Study mode (/study) asks the questions a player missed again, one at a time and with no clock, until they get them right.
  * Answers there are saved like any other (mode 'study'), so a right one takes the question off the Missed list, but no
@@ -20,6 +20,7 @@ import { Utils } from '../../lib';
 import * as QuizAnswers from '../quiz-answers';
 import * as QuizGate from '../quiz-gate';
 import * as QuizHistory from '../quiz-history';
+import * as QuizRanks from '../quiz-ranks';
 import * as QuizRatings from '../quiz-ratings';
 import * as Feedback from './feedback';
 
@@ -30,10 +31,12 @@ const OPEN_AFTER_BATTLE = 4;
 /** After a battle, the tab waits this long: the client is still playing the last turn when the server is done. */
 export const autoOpen = { delay: 6000 };
 
-const VIEWS = { stats: 'Stats', battle: 'Last battle', questions: 'All questions', study: 'Study' };
+const VIEWS = { stats: 'Stats', battle: 'Last battle', questions: 'All questions', study: 'Study', ranks: 'Leaderboard' };
 type View = keyof typeof VIEWS;
 /** the client's (Font Awesome) icon on each tab */
-const VIEW_ICONS: Record<View, string> = { stats: 'bar-chart', battle: 'history', questions: 'list-ul', study: 'book' };
+const VIEW_ICONS: Record<View, string> = {
+	stats: 'bar-chart', battle: 'history', questions: 'list-ul', study: 'book', ranks: 'trophy',
+};
 /** the Pokemon next to each question set */
 const SET_POKEMON: Record<QuizHistory.QuestionSet, string> = {
 	amc: 'alakazam', famat: 'metagross', target: 'decidueye', aime: 'deoxys', blitz: 'jolteon', raid: 'terapagos',
@@ -70,6 +73,8 @@ interface StatsState {
 	/** what came of reporting a question (by key), shown where its Report button was */
 	reports: Map<string, string>;
 	study: StudyRound | null;
+	/** which leaderboard */
+	board: QuizRanks.RatingKind;
 }
 const states = new Map<string, StatsState>();
 /** players who don't want the tab to open by itself */
@@ -78,7 +83,9 @@ const autoOff = new Set<string>();
 function getState(userid: string): StatsState {
 	let state = states.get(userid);
 	if (!state) {
-		state = { view: 'stats', filter: 'all', set: '', page: 0, battle: '', open: new Set(), reports: new Map(), study: null };
+		state = {
+			view: 'stats', filter: 'all', set: '', page: 0, battle: '', open: new Set(), reports: new Map(), study: null, board: 'math',
+		};
 		states.set(userid, state);
 	}
 	return state;
@@ -243,6 +250,14 @@ function tallyTable(first: string, rows: string[]) {
 	return `<div class="ladder"><table style="width:100%"><tr>${heads.join('')}</tr>${rows.join('')}</table></div>`;
 }
 
+/** A player's rank, or how far off their first one is. */
+function rankLine(player: QuizRatings.PlayerRatings, kind: QuizRanks.RatingKind) {
+	const rank = QuizRanks.rankOf(player, kind);
+	if (rank) return QuizRanks.renderRank(rank);
+	const left = QuizRanks.PLACEMENT[kind] - QuizRanks.countOf(player, kind);
+	return `${QuizRanks.renderRank(null)}<br />${left} more ${UNITS[kind]}${left === 1 ? '' : 's'} for a rank`;
+}
+
 function renderStats(userid: string, history: QuizHistory.PlayerHistory) {
 	const totals = QuizHistory.totals(history);
 	const book = QuizRatings.ratings();
@@ -250,8 +265,8 @@ function renderStats(userid: string, history: QuizHistory.PlayerHistory) {
 	const settling = (rating: { rd: number }) => rating.rd > QuizRatings.PROVISIONAL_RD ? 'still settling in' : `&plusmn;${Math.round(rating.rd)}`;
 	const missed = history.list({ missed: true }).length;
 	const cells = [
-		['Math rating', ...(now.answers ? [QuizRatings.showRating(now.math), settling(now.math)] : ['&ndash;', 'answer one in a 1v1 battle'])],
-		['Battle rating', ...(now.battles ? [QuizRatings.showRating(now.battle), settling(now.battle)] : ['&ndash;', 'play a ranked battle'])],
+		['Math rating', ...(now.answers ? [QuizRatings.showRating(now.math), `${settling(now.math)}<div style="margin-top:8px">${rankLine(now, 'math')}</div>`] : ['&ndash;', 'answer one in a 1v1 battle'])],
+		['Battle rating', ...(now.battles ? [QuizRatings.showRating(now.battle), `${settling(now.battle)}<div style="margin-top:8px">${rankLine(now, 'battle')}</div>`] : ['&ndash;', 'play a ranked battle'])],
 		['Right', ...(totals.all.count ? [`${percent(totals.all)}%`, `${totals.all.right} of ${totals.all.count}`] : ['&ndash;', 'none yet'])],
 		['Still missed', `${missed}`, missed ? button('view study', 'Study them') : 'all caught up'],
 	];
@@ -272,6 +287,54 @@ function renderStats(userid: string, history: QuizHistory.PlayerHistory) {
 	}
 	return html + `<p><small>Skips and timeouts count as not right. Usual time is the middle one of your answers. ` +
 		`Team Raid doesn't change your math rating.</small></p>`;
+}
+
+// ---- leaderboard -----------------------------------------------------------------
+
+const BOARDS: Record<QuizRanks.RatingKind, string> = { math: 'Math rating', battle: 'Battle rating' };
+const UNITS: Record<QuizRanks.RatingKind, string> = { math: 'question', battle: 'ranked battle' };
+/** the leaderboard shows this many players, and yours under them if you're further down */
+const BOARD_SIZE = 50;
+
+function playerName(userid: string) {
+	return `<username name="${esc(userid)}">${esc(Users.get(userid)?.name || userid)}</username>`;
+}
+function renderLeaderboard(userid: string, state: StatsState) {
+	const kind = state.board;
+	const { standings, placing } = QuizRanks.leaderboard(kind);
+	const boards = (Object.keys(BOARDS) as QuizRanks.RatingKind[]).map(k => button(`board ${k}`, BOARDS[k], k === kind));
+	const row = (s: QuizRanks.Standing) => {
+		const mine = s.userid === userid;
+		return `<tr${mine ? ' style="background:rgba(74,134,232,0.25)"' : ''}><td><b>${s.place}</b></td>` +
+			`<td><b>${playerName(s.userid)}</b>${mine ? ' <small>(you)</small>' : ''}</td><td>${QuizRanks.renderRank(s.rank)}</td>` +
+			`<td><b>${QuizRatings.showRating(s.rating)}</b> <small>&plusmn;${Math.round(s.rating.rd)}</small></td><td>${s.count}</td></tr>`;
+	};
+	const rows = standings.slice(0, BOARD_SIZE).map(row);
+	const mine = standings.findIndex(s => s.userid === userid);
+	if (mine >= BOARD_SIZE) rows.push(row(standings[mine]));
+	const heads = [['40px', '#'], ['', 'Player'], ['150px', 'Rank'], ['110px', 'Rating'], ['110px', kind === 'math' ? 'Questions' : 'Ranked battles']]
+		.map(([width, name]) => `<th${width ? ` style="width:${width}"` : ''}>${name}</th>`);
+	let html = `<p>${boards.join(' ')}</p>`;
+	html += rows.length ? `<div class="ladder"><table style="width:100%"><tr>${heads.join('')}</tr>${rows.join('')}</table></div>` :
+		`<p>Nobody has a rank here yet. The first one takes ${QuizRanks.PLACEMENT[kind]} ${UNITS[kind]}s.</p>`;
+	if (placing.length) {
+		const names = placing.slice(0, BOARD_SIZE).map(p => `${playerName(p.userid)} (${p.count}/${QuizRanks.PLACEMENT[kind]})`);
+		html += `<p><small>${QuizRanks.renderRank(null)}: ${names.join(', ')}</small></p>`;
+	}
+	const own = QuizRanks.rankOf(QuizRatings.ratings().current(userid), kind);
+	const tiers = [...QuizRanks.RANKS].reverse().map(rank => {
+		const next = QuizRanks.nextRank(rank);
+		const range = !next ? `${rank.from} and up` : rank === QuizRanks.RANKS[0] ? `Under ${next.from}` : `${rank.from} to ${next.from - 1}`;
+		const players = standings.filter(s => s.rank === rank).length;
+		return `<tr${rank === own ? ' style="background:rgba(74,134,232,0.25)"' : ''}><td>${QuizRanks.renderRank(rank)}` +
+			`${rank === own ? ' <small>(you)</small>' : ''}</td><td>${range}</td><td>${players || '&ndash;'}</td></tr>`;
+	});
+	const unranked = `<tr${own ? '' : ' style="background:rgba(74,134,232,0.25)"'}><td>${QuizRanks.renderRank(null)}` +
+		`${own ? '' : ' <small>(you)</small>'}</td><td>Under ${QuizRanks.PLACEMENT[kind]} ${UNITS[kind]}s</td><td>${placing.length || '&ndash;'}</td></tr>`;
+	return html + header('Ranks') + `<div class="ladder"><table style="width:100%"><tr><th>Rank</th><th style="width:170px">Rating</th>` +
+		`<th style="width:110px">Players</th></tr>${tiers.join('')}${unranked}</table></div>` +
+		`<p><small>Everyone starts at 1500, as ${QuizRanks.UNRANKED}. You get a rank after ${QuizRanks.PLACEMENT.math} rated questions for math, ` +
+		`or ${QuizRanks.PLACEMENT.battle} ranked battles for battle. ? = still settling in.</small></p>`;
 }
 
 // ---- questions --------------------------------------------------------------------
@@ -425,14 +488,15 @@ export function renderPage(userid: string): string {
 	const user = Users.get(userid);
 	const avatar = user ? avatarUrl(user.avatar) : '';
 	const views = (Object.keys(VIEWS) as View[]).map(v => (
-		`<button class="button" name="send" value="/mystats view ${v}" style="min-width:104px;padding:5px 8px;margin:0 4px 0 0` +
+		`<button class="button" name="send" value="/mystats view ${v}" style="padding:5px 8px;margin:0 4px 4px 0` +
 		`${state.view === v ? `;${ACTIVE_STYLE}` : ''}"><i class="fa fa-${VIEW_ICONS[v]}" aria-hidden="true"></i> ${VIEWS[v]}</button>`));
 	const top = `<table style="border-spacing:0"><tr>${avatar ? `<td style="padding:0 10px 0 0"><img src="${esc(avatar)}" width="80" height="80" class="trainersprite"></td>` : ''}` +
 		`<td><h2 style="margin:0 0 10px"><username name="${userid}">${esc(user?.name || userid)}</username> <small>My stats</small></h2>${views.join('')}</td></tr></table>`;
 	const auto = !autoOff.has(userid);
 	return `<div class="readable-bg" style="min-height:100%"><div class="pad" style="max-width:900px;margin:0 auto">${top}` +
-		// Study mode can have questions for someone who hasn't answered any yet
+		// Study mode and the leaderboard can have something for someone who hasn't answered any yet
 		(state.view === 'study' ? renderStudy(userid, state) :
+		state.view === 'ranks' ? renderLeaderboard(userid, state) :
 		!history.answers.length ? `<p>Nothing here yet. Every question you answer in a battle or a Team Raid shows up here, right or wrong.</p>` :
 		state.view === 'stats' ? renderStats(userid, history) :
 		state.view === 'battle' ? renderBattle(history, state, openBattleRoom(Users.get(userid), state.battle)) :
@@ -520,6 +584,18 @@ export const commands: Chat.ChatCommands = {
 		`/study - Study mode: go over the questions you missed one at a time, with no clock. Ratings don't change.`,
 		`/study [${QuizHistory.STUDY_SOURCES.filter(s => !s.fresh).map(s => s.id).join(' | ')}] - Start with one set. AIME is every AIME problem you haven't gotten right yet; aimeeasy, aimemedium and aimehard are #1-5, #6-10 and #11-15.`,
 	],
+	ranks: 'leaderboard',
+	async leaderboard(target, room, user, connection) {
+		const kind = toID(target);
+		if (kind && !Object.hasOwn(BOARDS, kind)) return this.parse('/help leaderboard');
+		const state = getState(user.id);
+		state.view = 'ranks';
+		if (kind) state.board = kind as QuizRanks.RatingKind;
+		await openTab(user, connection);
+	},
+	leaderboardhelp: [
+		`/leaderboard [math | battle] - Opens the leaderboard, with everyone's rank by math rating or battle rating, and what each rank takes. Also /ranks.`,
+	],
 	myquestions: 'mystats',
 	async mystats(target, room, user, connection) {
 		const [action, ...rest] = target.trim().split(' ');
@@ -560,6 +636,11 @@ export const commands: Chat.ChatCommands = {
 		case 'view':
 			if (!Object.hasOwn(VIEWS, arg)) return this.parse('/help mystats');
 			state.view = arg as View;
+			break;
+		case 'board':
+			if (!Object.hasOwn(BOARDS, arg)) return this.parse('/help leaderboard');
+			state.view = 'ranks';
+			state.board = arg as QuizRanks.RatingKind;
 			break;
 		case 'filter':
 			if (!Object.hasOwn(FILTERS, arg)) return this.parse('/help mystats');

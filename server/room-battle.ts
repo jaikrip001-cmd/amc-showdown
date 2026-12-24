@@ -24,6 +24,7 @@ import type { LadderRating } from './ladders';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
 import * as QuizHistory from './quiz-history';
+import * as QuizRanks from './quiz-ranks';
 import * as QuizRatings from './quiz-ratings';
 import * as QuizSkills from './quiz-skills';
 import * as RaidBots from './raid-bots';
@@ -134,6 +135,8 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	quizSetup: '' | 'open' | 'done' = '';
 	/** Quiz Gate: this player's math rating when their first question came up, for the change shown at the end */
 	mathStart: number | null = null;
+	/** ...and their rank then (null = hadn't played enough) */
+	mathRankStart: QuizRanks.Rank | null = null;
 	/** Team Raid: this slot is the raid boss, played by the server */
 	isRaidBoss = false;
 	/** 1v1 quiz bot: this slot is the bot (Mr. Commuting), played by the server */
@@ -818,7 +821,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		let question, html, seconds;
 		let skill: QuizSkills.SkillTier | undefined;
 		try {
-			if (player.mathStart === null && player.id) player.mathStart = QuizRatings.ratings().player(player.id).math.rating;
+			if (player.mathStart === null && player.id) {
+				const rated = QuizRatings.ratings().player(player.id);
+				player.mathStart = rated.math.rating;
+				player.mathRankStart = QuizRanks.rankOf(rated, 'math');
+			}
 			const pick = this.blitz ? QuizGate.pickBlitzQuestion : QuizGate.pickQuestion;
 			question = pick(player.id, player.quizAsked, Math.random, forSwitch);
 			// A positive quizseconds is a flat limit for every problem; otherwise the time scales with level and problem number.
@@ -1084,11 +1091,17 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	/** End of battle: this player's math rating, and how much this battle moved it (guests have none). */
 	showMathRating(player: RoomBattlePlayer) {
 		if (player.mathStart === null || !player.id || player.id.startsWith('guest')) return;
-		const now = QuizRatings.ratings().current(player.id).math;
-		if (Math.round(now.rating) === Math.round(player.mathStart)) return;
+		const rated = QuizRatings.ratings().current(player.id);
+		const now = rated.math;
+		const [before, rank] = [player.mathRankStart, QuizRanks.rankOf(rated, 'math')];
+		if (Math.round(now.rating) === Math.round(player.mathStart) && before === rank) return;
+		const news = !rank || before === rank ? ` ${QuizRanks.renderRank(rank)}` :
+			`<br />${!before ? 'Your first rank' : rank.from > before.from ? 'You ranked up' : 'You ranked down'}: ` +
+			`${QuizRanks.renderRank(before)} &rarr; ${QuizRanks.renderRank(rank)}`;
 		player.sendRoom(`|html|<div class="infobox">Your math rating: ` +
 			`<strong>${QuizRatings.showChange(player.mathStart, now.rating)}</strong>` +
-			`${now.rd > QuizRatings.PROVISIONAL_RD ? ' (still settling in)' : ''}. See <code>/rating</code>.</div>`);
+			`${now.rd > QuizRatings.PROVISIONAL_RD ? ' (still settling in)' : ''}${news} ` +
+			`<button class="button" name="send" value="/leaderboard math">Leaderboard</button></div>`);
 	}
 	/** A ranked battle ended: save it, and show both players' new battle ratings. */
 	saveRankedResult(p1score: number) {
@@ -1097,9 +1110,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (p1.id.startsWith('guest') || p2.id.startsWith('guest')) return;
 		try {
 			const change = QuizRatings.saveRanked(p1.id, p2.id, p1score, this.format);
-			this.room.add(`|raw|<div class="infobox">Battle ratings: ${Utils.escapeHTML(p1.name)} ` +
-				`${QuizRatings.showChange(change.p1[0], change.p1[1])}, ${Utils.escapeHTML(p2.name)} ` +
-				`${QuizRatings.showChange(change.p2[0], change.p2[1])}</div>`).update();
+			const line = (player: RoomBattlePlayer, [before, after]: number[]) => {
+				const rank = QuizRanks.rankOf(QuizRatings.ratings().player(player.id), 'battle');
+				return `${Utils.escapeHTML(player.name)} ${QuizRatings.showChange(before, after)} ${QuizRanks.renderRank(rank)}`;
+			};
+			this.room.add(`|raw|<div class="infobox">Battle ratings: ${line(p1, change.p1)}, ${line(p2, change.p2)}</div>`).update();
 		} catch (e: any) {
 			Monitor.crashlog(e, 'Saving a ranked result');
 		}

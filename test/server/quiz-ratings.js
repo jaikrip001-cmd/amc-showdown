@@ -322,8 +322,12 @@ describe('Ratings: in a battle', () => {
 
 	it('moves the math rating with answers, shows the change, and saves the ranked result', async () => {
 		const [u1, u2] = users;
-		const before = Ratings.ratings().player(u1.id).math.rating;
-		const battlesBefore = Ratings.ratings().player(u1.id).battles;
+		const before = 1500;
+		const battlesBefore = 9;
+		// at the bottom of Porygon, and one battle short of a first battle rank
+		Ratings.ratings().players.set(u1.id, {
+			...Ratings.ratings().player(u1.id), math: require('../../dist/server/glicko2').newRating(1500, 200), answers: 50, battles: 9,
+		});
 		battle.choose(u1, 'move 1');
 		const quiz = battle.playerTable[u1.id].quiz;
 		assert(quiz, 'a question is up');
@@ -333,9 +337,12 @@ describe('Ratings: in a battle', () => {
 		battle.forfeit(u2);
 		await sleep(50);
 		assert(sent.get(u1.id).some(m => m.includes('Your math rating:')));
+		assert(sent.get(u1.id).some(m => m.includes('You ranked down:') && m.includes('Porygon') && m.includes('Slowpoke')));
+		const ranked = room.log.log.find(line => line.includes('Battle ratings:'));
+		assert(/Slowpoke|Porygon|Gyarados/.test(ranked) && ranked.includes('Unown'), 'a rank for the one with 10 battles only');
 		const r = Ratings.ratings().player(u1.id);
 		assert.equal(r.battles, battlesBefore + 1);
-		assert(r.battle.rating > 1500 || battlesBefore, 'the winner goes up');
-		assert(Ratings.ratings().player(u2.id).battle.rating < 1500 || battlesBefore);
+		assert(r.battle.rating > 1500, 'the winner goes up');
+		assert(Ratings.ratings().player(u2.id).battle.rating < 1500);
 	});
 });
