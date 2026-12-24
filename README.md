@@ -1,24 +1,26 @@
 # AMC Showdown
 
-**Pokémon Showdown, but every move has to be earned by solving a real AMC problem.**
+**Pokémon Showdown, but every move has to be earned by solving a real contest math problem.**
 
-Pick a move and a problem from the AMC 8, 10 or 12 appears. Get it right and your move goes through. Get it wrong and
-a random move is used instead, and your opponent gets a stat boost. It started as a dumb idea and turned into a
-surprisingly good way to practice contest math.
+Pick a move and a real problem appears: AMC 8, 10 or 12, or FAMAT, MATHCOUNTS or AIME if you pick those. Get it right and
+your move goes through. Get it wrong and a random move is used instead, and your opponent gets a stat
+boost. It started as a dumb idea and turned into a surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.11.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.11.1** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
 - [How a turn works](#how-a-turn-works)
 - [Features](#features)
 - [Skills](#skills)
+- [Blitz](#blitz)
 - [Mr. Commuting](#mr-commuting)
 - [Dunce Cap](#dunce-cap)
 - [Team Raid](#team-raid)
 - [My stats](#my-stats)
+- [Ratings](#ratings)
 - [Ranks](#ranks)
 - [Timer](#timer)
 - [Feedback](#feedback)
@@ -27,7 +29,6 @@ surprisingly good way to practice contest math.
 - [How the PDF cropper works](#how-the-pdf-cropper-works)
 - [Updates](#updates)
 - [Future Updates](#future-updates)
-  - [2.0.0: The big Elo update](#200-the-big-elo-update)
 - [Known gaps](#known-gaps)
 - [What the mod changes](#what-the-mod-changes)
 
@@ -42,9 +43,11 @@ install: the normal Showdown client works.
 
 | You...                                          | What happens                                                                              |
 |-------------------------------------------------|-------------------------------------------------------------------------------------------|
-| Answer right (`/answer C`)                      | Your move goes through                                                                    |
+| Answer right (`/answer C`, or `/answer 3/4` when you type it) | Your move goes through                                                                    |
 | Answer wrong                                    | A random legal move is used, and **your opponent** gets +1 to a random Atk / Def / SpA / SpD |
 | `/skip`, an empty `/answer`, or time runs out   | Random legal move, no boost                                                               |
+
+These are the 1v1 rules. [Skills](#skills) and [Team Raid](#team-raid) change what a right or wrong answer does.
 
 Switching (outside Team Raid) takes an **easy problem**, one of the easiest fifth of your level or FAMAT setting. Get it
 right and you switch; miss it, skip it or run out of time and you stay in and use a random move, with no boost for your
@@ -57,8 +60,8 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Your AMC Showdown card**: `/amchome` (or `/amc`) opens one card with a 1v1 Battle / Team Raid toggle, every
   setting as a click-to-pick menu, `?` tooltips with the rules, and a Commands view. Clicks redraw the same card instead of posting chat
   lines, and everyone who joins the lobby gets it automatically.
-- **Click to answer**: each problem card has A-E buttons, a Skip button and a click-to-pick difficulty menu (typing
-  `/answer C` still works). Once answered, the card collapses into a one-line result.
+- **Click to answer**: each problem card has A-E buttons (or a box to type in, for MATHCOUNTS and AIME), a Skip button and a
+  click-to-pick difficulty menu (typing `/answer C` still works). Once answered, the card collapses into a one-line result.
 - **Scaled timer with a live countdown**: more time for later, harder problems, and a bar that goes green, yellow, then red.
 - **Fullscreen questions**: a **Fullscreen** button on each card opens a wide tab with a much bigger problem and large answer buttons.
 - **Pick your difficulty**: `/quizlevel 8|10|12|mix|famat|target|aime`, per player, so a friend on AMC 8 can battle you on AMC 12.
@@ -72,13 +75,16 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **MATHCOUNTS Target**: `/quizlevel target` uses MATHCOUNTS Target problems (2000 to 2025) in any battle. You type the answer.
 - **AIME**: `/quizlevel aime` uses #1 to #5 of every AIME (1983 to 2026) in any battle, with 3 to 4 minutes each. Study mode has all 15.
 - **MATHCOUNTS Blitz**: a fast 1v1 format with random teams or your own, using MATHCOUNTS Sprint and Countdown problems. You type the
-  answer, with 45 seconds for each one. Play a friend or Mr. Commuting.
+  answer, with 45 seconds for each one. Play a friend or Mr. Commuting (see [Blitz](#blitz)).
 - **Skills**: a 1v1 format where the question matters more than the move. The harder it is for your math rating, the more
   damage a right answer does and the less a miss costs (see [Skills](#skills)).
 - **Team Raid (beta)**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team
   questions together (or MATHCOUNTS Team questions), with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
 - **My stats**: `/mystats` opens a tab with your ratings, how often you're right, and every question you got right or wrong with
   its solution. It opens by itself after a battle (see [My stats](#my-stats)).
+- **Your own team or a random one**: 1v1 Battle, Skills, Blitz and Team Raid all have a **Teams** toggle on the `/amchome` card.
+- **Ratings**: you get a math rating and a battle rating, every AMC, FAMAT Individual, MATHCOUNTS (not Team) and AIME question
+  has its own rating, and your questions are picked near your math rating (see [Ratings](#ratings)).
 - **Ranks and a leaderboard**: every rating has a rank, from Sunkern up to Incineroar. `/leaderboard` has everyone (see [Ranks](#ranks)).
 - **Study mode**: `/study` goes over the questions you missed, by set, with no clock. It also has every AIME problem.
 - **Review after every battle**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
@@ -117,12 +123,26 @@ what it's worth, before you answer.
 
 All the numbers are at the top of `server/quiz-skills.ts`; change them there and rebuild.
 
+## Blitz
+
+A fast 1v1 format with only MATHCOUNTS Sprint and Countdown problems, about 6,350 of them from 2000 to 2025.
+
+- You have 45 seconds for every problem, whatever your level setting is, and about 30 to pick a move.
+- You type the answer. Any finished form of the exact value counts: `3/4` or `0.75`, `1 1/4`, `2sqrt3`, `3pi`. Units are optional.
+- An answer that isn't finished (`6/8`, `17*23`) or can't be read is sent back so you can fix it, while the clock keeps running.
+- Right and wrong answers do the same as in any 1v1 battle, and switching takes an easier problem.
+- Your answers count toward your math rating.
+- **Start:** the **Blitz** tab of the `/amchome` card, or Find a battle: **[Gen 9] MATHCOUNTS Blitz** (random teams) or
+  **[Gen 9] MATHCOUNTS Blitz (Chosen Teams)** (your own team, OU rules). Mr. Commuting plays both.
+
 ## Mr. Commuting
 
 Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pick Easy / Normal / Hard on the
 `/amchome` card (or `/quizbot easy|normal|hard`), then:
 
-- **Random Battle**: `/quizbot` (or the **Random Battle** button) starts a [Gen 9] Random Battle at once.
+- **Random Battle**: `/quizbot` (or the **Random Battle** button) starts a [Gen 9] Random Battle at once. The Skills and Blitz tabs
+  have **Play Skills** and **Play Blitz** instead.
+- **Your own team**: with **Chosen teams** on the card, **Pick team** opens the challenge window on the format you picked.
 - **Any format**: **Pick format & team** on the card opens Showdown's usual challenge window for him: the normal
   format menu, grouped by section, and your team picker. Pick both and click Challenge; he accepts at once. Random
   formats need no team; for the others he brings a legal team of his own. Typing `/challenge Mr. Commuting` (or
@@ -250,9 +270,26 @@ you've answered in a battle or a Team Raid, right or wrong. Only you can see you
   problem stops coming up once you get it right.
 - It goes back to your first saved answer (Update 1.4.15). Guests don't have one, since guest names are reused.
 
+## Ratings
+
+`/rating` (or `/elo`) shows your two ratings, and `/rating name` shows someone else's. Both start at 1500 and run on Glicko-2, so
+each one comes with a ± for how sure it is, and a `?` while it's still settling in.
+
+- **Math rating**: goes up for right answers and down for misses, by how hard the question was for you. Skips, timeouts and answers
+  too fast to have read the question count as misses, except that skipping or running out of time on a switch question doesn't.
+  A right answer that beats the question's expected time adds a small bonus. The end of a battle shows how far yours moved.
+- **Battle rating**: from ranked wins and losses only. Being good at Pokémon won't get you harder questions.
+- **Your questions are picked near your math rating**, so you should get about 3 in 5 right, and more of the ones for switching.
+- **Every question has its own rating** too. If a strong player misses it, it goes up. If a weaker player gets it, it goes down.
+  Speed never changes it, and guesses, too-fast answers, repeats and answers from players with fewer than 30 don't count.
+- Team Raid and Study mode don't change any rating, and guests don't get one, since guest names are reused.
+
+To pick questions at random instead, set `quizmatching` to `false` (see [Quick start](#quick-start)). The details are in
+[AMC-QUIZ.md](AMC-QUIZ.md#ratings).
+
 ## Ranks
 
-Your math rating and your battle rating each have a rank. Everyone starts at 1500.
+Your math rating and your battle rating (see [Ratings](#ratings)) each have a rank. Everyone starts at 1500.
 
 | Rank | Rating |
 |---|---|
@@ -293,6 +330,7 @@ Each problem gets a time limit that rises steadily from problem 1 to problem 25 
 | FAMAT  | 45s        | 150s (#30)  |
 | MATHCOUNTS Target | 90s | 150s (#8)  |
 | AIME   | 180s       | 240s (#5)   |
+| MATHCOUNTS Blitz | 45s | 45s       |
 
 FAMAT tests have 30 problems, so their range is spread over 30 instead of 25, and Target rounds have 8. Battles only use the first 5 of the AIME's 15. In `mix` mode each problem uses its own exam's range. The AMC 12 maximum matches Showdown's 150-second cap on a ladder
 turn. Hosts can change this in `config/config.js`:
@@ -337,6 +375,7 @@ Settings in `config/config-example.js`:
 | `quizlevel`     | Default difficulty: `'8'`, `'10'`, `'12'`, `'mix'`, `'famat'`, `'target'` or `'aime'` |
 | `quizseconds`   | Optional flat time limit per problem (omit it for the scaled timer)            |
 | `quiztimescale` | Optional multiplier for the scaled timer                                       |
+| `quizmatching`  | Set to `false` to pick questions at random instead of near each player's math rating |
 | `quizdata`      | Optional path to the problem data folder (defaults to `data/amc`)              |
 | `famatdivision` | Optional default FAMAT division, for example `'Algebra II'`                    |
 | `famattest`     | Optional default FAMAT test, for example `'February Regional'`                 |
@@ -397,6 +436,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.11.1: README catch-up
+- New [Ratings](#ratings) and [Blitz](#blitz) sections, and the update list has 2.0.0 and 2.0.1, which were missing.
+- Everything planned for 2.0.0 is in the game, so those plans are gone from [Future Updates](#future-updates).
 
 ### 2.11.0: Your own team in every mode
 - **1v1 Battle**, **Skills** and **Blitz** on the `/amchome` card have the same **Teams** toggle as Team Raid: Random teams (default)
@@ -544,6 +587,15 @@ Newest first.
 - You type the answer. Any finished form of the exact value counts (`3/4` or `0.75`). Unfinished ones like `6/8` or `17*23` are
   sent back to fix.
 - Blitz answers count toward your math rating, and its questions get ratings too.
+
+### 2.0.1: Build fix
+- The server builds again with `difficulty.json` in `data/famat`. The problem data is no longer copied into `dist/`.
+
+### 2.0.0: Math and battle ratings
+- Everyone gets a **math rating**, from right and wrong answers, and a separate **battle rating**, from ranked wins and losses. Both
+  use Glicko-2 and start at 1500. `/elo` shows them.
+- Every AMC and FAMAT Individual question has a rating too, and your questions are picked near your math rating.
+- The end of a battle shows how far your math rating moved. See [Ratings](#ratings).
 
 ### 1.4.27: An easy problem before switching
 - Outside Team Raid, switching takes an easy problem first, from the easiest fifth of your level or FAMAT setting. Right:
@@ -705,7 +757,7 @@ Newest first.
 
 ### 1.4.1: Play vs. AMC Bot
 - **AMC Bot**, a 1v1 opponent run by the server, so you can play a quiz battle with no one else online:
-  `/quizbot easy|normal|hard`, or **Play vs. AMC Bot** on the `/amchome` card (renamed Mr. Commuting in 1.4.6, see [Mr. Commuting](#mr-commuting)).
+  `/quizbot easy|normal|hard`, or **Play vs. AMC Bot** on the `/amchome` card (renamed Mr. Commuting in 1.4.7, see [Mr. Commuting](#mr-commuting)).
 - The bot answers a problem from your own setting before each move: right, it picks a smart move with the raid boss AI
   from 1.2.8; wrong, it uses a random move and you get the boost. Easy is right about 45% of the time, Normal 65%,
   Hard 85%, less on late or harder problems.
@@ -946,44 +998,16 @@ Newest first.
 
 ## Future Updates
 
-### 2.0.0: The big Elo update
-The next big one. Ratings have started (2.0.0); the rest isn't in the game yet, and details can still change.
-- **Ranked Elo**: play ranked battles for a rating that goes up and down with your results. It runs on Glicko-2, and you
-  get two ratings: a **battle rating** from ranked wins and losses, and a **math rating** from right and wrong answers.
-  Being good at Pokémon won't get you harder questions.
-  *Started in 2.0.0: both ratings, a rating for every question, and questions picked near your math rating.
-  See `/elo`.*
-- **Blitz MathCounts**: a new, faster mode with MATHCOUNTS problems. *Added in 2.1.0.*
-- **Skills**: the questions matter more than the move you pick. How much depends on how hard the question is for your math
-  rating: a harder one gives a bigger boost when you're right and a smaller penalty when you're wrong, and an easier one
-  does the reverse. *Added in 2.3.0, see [Skills](#skills).*
-- **Player stats**: see how you've been doing. *Added in 2.8.0, see [My stats](#my-stats).*
-- **Missed questions**: look back at the questions you got wrong, even after the battle is over. *Added in 2.6.0, see
-  [My stats](#my-stats).*
-- **Study mode**: practice only the questions you got wrong, by game mode. *Added in 2.7.0, see [My stats](#my-stats).*
-- **AIME**: all of it in Study mode, and #1 to #5 in battles. *Added in 2.9.0, see [My stats](#my-stats).*
-
-How question difficulty will work:
-- **Every question gets its own Elo**, which moves only on right or wrong answers. If a strong player misses it, it goes
-  up. If a weaker player gets it, it goes down.
-- **Speed never changes difficulty**, since fast doesn't mean easy and slow doesn't mean hard. Each question gets a
-  separate expected time instead, and beating it gives you a small rating bonus.
-- **Not every answer counts**: an account has to answer a set number of questions before it can affect difficulty, and
-  guesses are left out.
-
-### Other ideas
 Updates that may come, organized from most to least likely
 1. Last Second Warning, allows you to toggle a warning before your timer runs out.
 2. Custom Time Settings, pick your own time limit or multiplier before a match instead of relying on the host's settings.
-3. Different Competitions, contrary to the namesake, the plan is to expand to MATHCOUNTS and AIME, both added now (FAMAT arrived
-   in 1.2.1--beta).
-4. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
+3. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
    FAMAT team.
-5. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or locking
+4. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or locking
    in the first move after a random roll but giving a larger stat boost to opponent on incorrect, TBD I guess.
-6. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
+5. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
    currently not a priority.
-7. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
+6. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
    so don't be surprised if it never comes. It would also allow a true click-the-question-to-fill-the-screen mode, since
    the current Fullscreen tab is a workaround within the official client.
 
@@ -1009,15 +1033,22 @@ A few other things you might notice:
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |
 | `data/rulesets.ts` | `Skills Mod`: the damage multipliers in battle |
+| `server/typed-answers.ts` | New: checks typed answers (MATHCOUNTS and AIME) |
+| `server/quiz-bot.ts` | New: Mr. Commuting, his signature Pokémon and his teams |
+| `server/team-picker.ts` | New: the window for picking a saved team before a search |
+| `server/chat-plugins/feedback.ts` | New: the Report buttons, `/feedback` and `/feedbacklist` |
+| `server/amc-version.ts` | New: which update the server is running, for `/amcversion` |
+| `data/items.ts`, `data/abilities.ts` | Dunce Cap, and Orbital Command for Mr. Commuting's Orbeetle |
 | `server/glicko2.ts` | New: Glicko-2, one game at a time |
 | `server/quiz-ranks.ts` | New: the ranks (Pokémon and cutoffs) and the leaderboard's order |
 | `server/quiz-ratings.ts` | New: math, battle and question ratings, worked out from the saved answers and ranked results; rating-matched picking |
+| `tools/amc-importer/` | New: crops the AMC and AIME problems and reads their keys |
 | `tools/famat-importer/` | New: crops FAMAT Individual and Team tests (text PDFs, and scans through Tesseract OCR), their worked solutions, and reads their keys |
 | `server/team-raid.ts` | New: Team Raid rounds, Team Meteor, the boss, the division and competition filters, the recap |
 | `server/chat-plugins/team-raid.ts` | New: `/raid new`, `/raid invite`, `/raid division`, `/raid test`, `/raid year`, `/raid set` and the lobby |
 | `server/quiz-answers.ts` | New: saved answers, and the too-fast and guessing checks |
 | `server/quiz-history.ts` | New: every question each player has answered, worked out from the saved answers |
-| `server/chat-plugins/amc-stats.ts` | New: the My stats tab with Study mode (`/mystats`, `/missed`, `/study`) |
+| `server/chat-plugins/amc-stats.ts` | New: the My stats tab with Study mode and the leaderboard (`/mystats`, `/missed`, `/study`, `/leaderboard`, `/setrating`) |
 | `tools/backup.py` | New: nightly backup to Google Drive |
 | `sim/raid-boss-ai.ts` | New: how the raid boss picks its moves |
 | `server/raid-bots.ts` | New: the teammate bots Jim Bot and Crackers, how often they're right and how long they think |
