@@ -151,7 +151,7 @@ export function answerText(q: TeamQuestion, label: Label) {
 	return (answerKey(q, label) || '?').split('|')[0];
 }
 /** Is a typed answer to this part (or the whole question) right? */
-function isRight(q: TeamQuestion, label: Label, typed: string) {
+export function isRight(q: TeamQuestion, label: Label, typed: string) {
 	if (q.mathcounts) return QuizGate.gradeTyped(q.mathcounts, typed).result === 'right';
 	return isCorrectAnswer(answerKey(q, label), typed);
 }

@@ -12,6 +12,7 @@ import { FS } from '../lib';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
 import * as TeamRaid from './team-raid';
+import type { Grade } from './typed-answers';
 
 /** The question sets, which are also how the game modes differ: Blitz and Team Raid have their own. */
 export type QuestionSet = 'amc' | 'famat' | 'target' | 'blitz' | 'raid';
@@ -40,7 +41,7 @@ export function keyOf(answer: { qid: string, part?: string }) {
 	return `${answer.qid}:${answer.part || ''}`;
 }
 export function setOf(answer: { qid: string, mode: QuizAnswers.AnswerMode }): QuestionSet {
-	if (answer.mode === 'raid' || answer.mode === 'meteor') return 'raid';
+	if (answer.mode === 'raid' || answer.mode === 'meteor' || answer.qid.startsWith('famatteam-')) return 'raid';
 	if (answer.mode === 'blitz') return 'blitz';
 	if (answer.qid.startsWith('famat-')) return 'famat';
 	return answer.qid.startsWith('mathcounts-') ? 'target' : 'amc';
@@ -103,6 +104,7 @@ export function historyOf(userid: string): PlayerHistory {
 /** Forget it all, so it's read again from the log (for tests, or after editing the log by hand). */
 export function reload() {
 	all = null;
+	found.clear();
 }
 // before the log has been read, the answer is already in it
 QuizAnswers.onSaved.push(answer => {
@@ -121,9 +123,23 @@ export interface ShownQuestion {
 	image: () => string;
 	/** picture of the worked solution ('' = none) */
 	solution: () => string;
+	/** answered with the A-E buttons; otherwise it's typed */
+	choices: boolean;
+	/** typed: what the answer is in, like "cm^2" ('' = nothing) */
+	unit: string;
+	/** 'retry' = sent back with a message, because it can't be read or isn't finished (6/8) */
+	grade: (text: string) => Grade;
 }
+/** questions found so far, since Study mode looks up every missed one each time it's drawn */
+const found = new Map<string, ShownQuestion>();
 /** The question behind an entry, or null if it's no longer in the question data. */
-export function findQuestion(entry: { qid: string, part?: string, set: QuestionSet }): ShownQuestion | null {
+export function findQuestion(entry: StudyItem): ShownQuestion | null {
+	const key = `${entry.set}:${keyOf(entry)}`;
+	const q = found.get(key) || lookUp(entry);
+	if (q) found.set(key, q);
+	return q;
+}
+function lookUp(entry: StudyItem): ShownQuestion | null {
 	if (entry.set === 'raid') {
 		const q = TeamRaid.findTeamQuestion(entry.qid);
 		if (!q) return null;
@@ -131,6 +147,11 @@ export function findQuestion(entry: { qid: string, part?: string, set: QuestionS
 		return {
 			title: `${q.exam} #${q.num}${label ? ` part ${label}` : ''}`, answer: TeamRaid.answerText(q, label), link: q.sol || '',
 			reportId: `team:${q.id}`, image: () => TeamRaid.imageDataUri(q), solution: () => TeamRaid.solutionDataUri(q),
+			choices: false, unit: q.mathcounts?.unit || '',
+			grade: text => {
+				if (q.mathcounts) return QuizGate.gradeTyped(q.mathcounts, text);
+				return { result: !text.trim() ? 'blank' : TeamRaid.isRight(q, label, text) ? 'right' : 'wrong' };
+			},
 		};
 	}
 	const q = QuizGate.findQuestion(entry.qid);
@@ -138,8 +159,31 @@ export function findQuestion(entry: { qid: string, part?: string, set: QuestionS
 	return {
 		title: `${q.exam} #${q.num}`, answer: QuizGate.answerText(q), link: q.sol,
 		reportId: q.id, image: () => QuizGate.imageDataUri(q), solution: () => QuizGate.solutionDataUri(q),
+		choices: !q.typed, unit: q.unit || '',
+		grade: text => {
+			if (q.typed) return QuizGate.gradeTyped(q, text);
+			const letter = QuizGate.parseAnswer(text);
+			if (letter === null) return { result: 'retry', message: `Pick a letter, A to E.` };
+			return { result: !letter ? 'blank' : QuizGate.isCorrect(q, letter) ? 'right' : 'wrong' };
+		},
 	};
 }
+
+/** What Study mode asks: a question, or one part of a Team question. */
+export interface StudyItem { qid: string; part?: string; set: QuestionSet }
+/** One choice in Study mode. Its questions don't have to be missed ones, or have been answered before. */
+export interface StudySource {
+	id: string;
+	name: string;
+	items: (userid: string) => StudyItem[];
+}
+/** The choices in Study mode: the missed questions of each set, and of all of them. */
+export const STUDY_SOURCES: StudySource[] = [
+	{ id: 'all', name: 'Everything', items: userid => historyOf(userid).list({ missed: true }) },
+	...SETS.map(set => ({
+		id: set, name: SET_NAMES[set], items: (userid: string) => historyOf(userid).list({ missed: true, set }),
+	})),
+];
 
 /** A battle ended for a player who was asked at least one question in it (the My stats tab opens itself on this). */
 export const events: { onBattleEnd: ((userid: ID, roomid: RoomID) => void) | null } = { onBattleEnd: null };

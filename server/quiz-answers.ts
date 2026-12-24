@@ -18,8 +18,9 @@ export const LOG_PATH = 'logs/answers.jsonl';
 
 /** skip = gave up; timeout = ran out of time; unanswered = the turn or battle ended while the question was open */
 export type AnswerResult = 'right' | 'wrong' | 'skip' | 'timeout' | 'unanswered';
-/** blitz = MATHCOUNTS Blitz, against a player or the bot; meteor = Team Meteor, the 15-second bonus part of a question the party has already been looking at */
-export type AnswerMode = '1v1' | 'bot' | 'raid' | 'meteor' | 'blitz';
+/** blitz = MATHCOUNTS Blitz, against a player or the bot; meteor = Team Meteor, the 15-second bonus part of a question the party has already been looking at;
+ * study = Study mode in the My stats tab, which has no clock and doesn't change any rating */
+export type AnswerMode = '1v1' | 'bot' | 'raid' | 'meteor' | 'blitz' | 'study';
 
 export interface SavedAnswer {
 	/** when it was over, ms since epoch */

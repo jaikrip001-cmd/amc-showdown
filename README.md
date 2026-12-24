@@ -8,7 +8,7 @@ surprisingly good way to practice contest math.
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.6.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.7.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -77,6 +77,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   questions together (or MATHCOUNTS Team questions), with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
 - **My stats**: `/mystats` opens a tab with every question you got right or wrong and its solution, and it opens by itself after a
   battle (see [My stats](#my-stats)).
+- **Study mode**: `/study` goes over the questions you missed, by set, with no clock.
 - **Review after every battle**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
@@ -234,6 +235,9 @@ a Team Raid, right or wrong. Only you can see yours.
 - **All questions** lists everything, 25 at a time, newest first. Narrow it to **Missed** or **Right**, and to one set: AMC, FAMAT,
   MATHCOUNTS Target, MATHCOUNTS Blitz or Team Raid. **Show** opens the picture and the worked solution.
 - **Missed** (`/missed` goes straight there) means wrong, skipped or out of time. A question leaves it once you get it right.
+- **Study** (`/study`, or **📖 Study** on the card) asks the questions you missed again, one at a time and in random order. Pick one
+  set or everything. There's no clock, and it doesn't change your ratings. You see the solution after each answer; get one right and
+  it's off your Missed list. **Study these** on the Missed list starts with the set you're looking at.
 - It goes back to your first saved answer (Update 1.4.15). Guests don't have one, since guest names are reused.
 
 ## Timer
@@ -349,6 +353,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.7.0: Study mode
+- **Study** practices only the questions you missed: AMC, FAMAT, MATHCOUNTS Target, MATHCOUNTS Blitz, Team Raid, or everything. Start it
+  with the **📖 Study** button on the `/amchome` card, `/study`, or **Study these** on your Missed list.
+- One question at a time, no clock, and your ratings don't change. After each answer you see the solution, and a right one takes
+  the question off your Missed list.
 
 ### 2.6.0: Every question you got right or wrong
 - New **My stats** tab: every question you've answered, with your answer, the right one, the picture and the worked solution. Open
@@ -859,7 +869,7 @@ The next big one. Ratings have started (2.0.0); the rest isn't in the game yet, 
 - **Player stats**: see how you've been doing.
 - **Missed questions**: look back at the questions you got wrong, even after the battle is over. *Added in 2.6.0, see
   [My stats](#my-stats).*
-- **Study mode**: practice only the questions you got wrong, by game mode.
+- **Study mode**: practice only the questions you got wrong, by game mode. *Added in 2.7.0, see [My stats](#my-stats).*
 
 How question difficulty will work:
 - **Every question gets its own Elo**, which moves only on right or wrong answers. If a strong player misses it, it goes
@@ -914,7 +924,7 @@ A few other things you might notice:
 | `server/chat-plugins/team-raid.ts` | New: `/raid new`, `/raid invite`, `/raid division`, `/raid test`, `/raid year`, `/raid set` and the lobby |
 | `server/quiz-answers.ts` | New: saved answers, and the too-fast and guessing checks |
 | `server/quiz-history.ts` | New: every question each player has answered, worked out from the saved answers |
-| `server/chat-plugins/amc-stats.ts` | New: the My stats tab (`/mystats`, `/missed`) |
+| `server/chat-plugins/amc-stats.ts` | New: the My stats tab with Study mode (`/mystats`, `/missed`, `/study`) |
 | `tools/backup.py` | New: nightly backup to Google Drive |
 | `sim/raid-boss-ai.ts` | New: how the raid boss picks its moves |
 | `server/raid-bots.ts` | New: the teammate bots Jim Bot and Crackers, how often they're right and how long they think |

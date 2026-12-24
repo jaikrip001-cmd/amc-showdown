@@ -140,6 +140,88 @@ describe('My stats', () => {
 		});
 	});
 
+	describe('Study mode', () => {
+		let user, connection, sent, saved;
+		const listener = saving => saved.push(saving);
+		before(() => Answers.onSaved.push(listener));
+		after(() => Answers.onSaved.splice(Answers.onSaved.indexOf(listener), 1));
+		beforeEach(() => {
+			saved = [];
+			user = makeUser('Studier');
+			connection = user.connections[0];
+			connection.send = data => sent.push(data);
+		});
+		afterEach(async () => {
+			await run('/mystats stopstudy');
+			user.disconnectAll();
+			user.destroy();
+		});
+		const run = async text => {
+			sent = [];
+			await Chat.parse(text, null, user, connection);
+			await sleep(5);
+			return sent.join('\n');
+		};
+		const missed = () => History.historyOf(user.id).list({ missed: true }).map(e => e.qid).sort();
+		const current = page => /\/mystats giveup (\S+?)"/.exec(page)[1];
+
+		it('asks each missed question once, and takes the right ones off the list', async () => {
+			for (const n of [1, 2, 3]) answer(user.id, n, 'wrong');
+			answer(user.id, 4, 'right');
+			assert((await run('/study')).includes('FAMAT (3)'));
+			saved = [];
+
+			let page = await run('/study famat');
+			assert(!page.includes('the answer is'));
+			const first = current(page);
+			page = await run(`/mystats answer ${first} A`);
+			assert(page.includes('Correct!') && page.includes('1/1 right'));
+			page = await run(`/mystats answer ${first} B`);
+			assert(page.includes('Correct!'), 'one answer each');
+			page = await run(`/mystats next ${first}`);
+			const second = current(page);
+			await run(`/mystats next ${first}`);
+			page = await run(`/mystats answer ${second} b`);
+			assert(page.includes('Not quite.') && page.includes('1/2 right'));
+			page = await run(`/mystats next ${second}`);
+			const third = current(page);
+			assert.equal(new Set([first, second, third]).size, 3);
+			assert((await run(`/mystats giveup ${third}`)).includes('The answer is'));
+			page = await run(`/mystats next ${third}`);
+			assert(page.includes('1/3 right') && page.includes('Go again'));
+
+			assert.deepEqual(saved.map(a => [a.mode, a.result]), [['study', 'right'], ['study', 'wrong'], ['study', 'skip']]);
+			assert.deepEqual(missed(), [second, third].map(key => key.slice(0, -1)).sort());
+		});
+
+		it('sends back an answer it cannot read, without saving it', async () => {
+			answer(user.id, 1, 'wrong');
+			saved = [];
+			const key = current(await run('/study all'));
+			assert((await run(`/mystats answer ${key} zebra`)).includes('Pick a letter'));
+			assert((await run(`/mystats answer ${key}`)).includes('Type an answer first'));
+			assert.equal(saved.length, 0);
+			assert.deepEqual(missed(), [id(1)]);
+		});
+
+		it('can ask questions from a source that has nothing to do with missed ones', async () => {
+			const source = { id: 'test', name: 'Test', items: () => [{ qid: id(7), set: 'famat' }] };
+			History.STUDY_SOURCES.push(source);
+			try {
+				assert((await run('/study')).includes('Test (1)'));
+				assert.equal(current(await run('/study test')), `${id(7)}:`);
+			} finally {
+				History.STUDY_SOURCES.pop();
+			}
+		});
+
+		it('does not change the math rating', () => {
+			const { RatingBook } = require('../../dist/server/quiz-ratings');
+			const saving = { time: 1, userid: 'rk', qid: id(1), picked: 'A', result: 'right', ms: 9000, mode: 'study' };
+			assert.equal(new RatingBook().addAnswer(saving), null);
+		});
+	});
+
 	describe('after a battle', () => {
 		const team = 'Weavile||lifeorb||swordsdance,knockoff|Jolly|,252,,,4,252|||||';
 		let users, room, sent;

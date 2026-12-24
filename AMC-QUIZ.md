@@ -33,6 +33,7 @@ Every problem card has clickable buttons for these (A-E and Skip, plus a click-t
   It also appears automatically when a battle ends.
 - `/mystats` opens a tab with every question you've answered, and `/missed` only the ones you got wrong. It opens by itself after a
   battle (`/mystats auto off` stops that).
+- `/study` goes over the questions you missed, by set, with no clock and no rating changes.
 
 ## Playing alone: Mr. Commuting
 The `/amchome` card's **Pick format & team** button opens the client's challenge window for him (`/challenge Mr.
@@ -268,7 +269,7 @@ out from them.
 | `qid`, `part` | The question's permanent ID, and the part for Team questions |
 | `picked`, `result` | The answer, and `right`, `wrong`, `skip`, `timeout` or `unanswered` (the turn or battle ended first) |
 | `ms`, `readMs` | How long the question was up, and the shortest time it takes to read it |
-| `mode` | `1v1`, `bot`, `blitz`, `raid` or `meteor` (Team Meteor) |
+| `mode` | `1v1`, `bot`, `blitz`, `raid`, `meteor` (Team Meteor) or `study` (Study mode, which no rating counts) |
 | `forSwitch` | `true` for an easy question for switching out (missing otherwise) |
 | `battle` | The battle it was asked in (missing before Update 2.6.0) |
 
@@ -393,7 +394,8 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `server/quiz-gate.ts` (new): problem bank, levels, picking, answer parsing, random-legal-move builder, rendering
 - `server/typed-answers.ts` (new): checks typed answers (Blitz)
 - `server/quiz-answers.ts` (new): saved answers, and the too-fast and guessing checks
-- `server/quiz-history.ts`, `server/chat-plugins/amc-stats.ts` (new): the My stats tab, worked out from the saved answers
+- `server/quiz-history.ts`, `server/chat-plugins/amc-stats.ts` (new): the My stats tab and Study mode, worked out from the saved
+  answers. What Study mode can ask is the `STUDY_SOURCES` list in `server/quiz-history.ts`
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
 - `sim/battle-stream.ts`: `>quizresult` command (public battle-log message + the boost; replay-safe)
 - `server/quiz-skills.ts` (new), `Skills Mod` in `data/rulesets.ts` and `>quizskill` in `sim/battle-stream.ts`: Skills
