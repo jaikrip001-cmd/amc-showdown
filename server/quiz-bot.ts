@@ -456,13 +456,19 @@ export async function startBotBattle(
 ): Promise<string | null> {
 	const error = botFormatError(formatid);
 	if (error) return error;
+	try {
+		// keeps custom rules, like "gen9ubers@@@Skills Mod"
+		formatid = Dex.formats.validate(formatid);
+	} catch (e: any) {
+		return `Your selected format is invalid: ${e.message}`;
+	}
 	if (!user.named) return `Choose a name first.`;
 	const format = Dex.formats.get(formatid);
 	let team = '';
 	let ready: any = null;
 	if (!format.team) {
 		// validates the user's team (and lockdown, battle bans) just like a challenge
-		ready = await Ladders(format.id).prepBattle(connection, 'challenge');
+		ready = await Ladders(formatid).prepBattle(connection, 'challenge');
 		if (!ready) return null;
 	} else if (Rooms.global.lockdown) {
 		return `The server is restarting. Try again in a few minutes.`;
@@ -473,7 +479,7 @@ export async function startBotBattle(
 	}
 	if (ready) team = ready.settings.team;
 	const room = Rooms.createBattle({
-		format: format.id,
+		format: formatid,
 		players: [{ user, team, rating: 0, hidden: ready?.settings.hidden, inviteOnly: ready?.settings.inviteOnly }],
 		quizBot: { difficulty, team: botTeam.team, signature: botTeam.signature },
 		challengeType: 'challenge',

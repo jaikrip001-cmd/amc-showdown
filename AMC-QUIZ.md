@@ -119,11 +119,14 @@ more zip and a restart. `difficulty.json` is optional and takes the ids in those
 and number. The same files hold the Target and Team problems. `exports.mathcountsdata` sets another folder.
 
 ## Random or chosen teams on the card
-The menu next to the problems picks which teams both start buttons use: `/amchome teams random|chosen`. With chosen teams, **Find an
-opponent** opens one of the client's own windows (`server/team-picker.ts`) and searches with what's picked there:
-- On Skills and Blitz, `/findopponent [format]` opens the team window for that format.
-- On 1v1 Battle, the button runs `/challenge an opponent, [format]` in the client, which opens its challenge window with every format and your
-  teams. "an opponent" isn't a user: the server answers `userdetails` for them, and `/challenge anopponent, [format]` searches.
+The menu next to the problems picks which teams both start buttons use: `/amchome teams random|chosen`. With your own team, the buttons run
+`/challenge an opponent, [format]` or `/challenge Mr. Commuting, [format]` in the client, which opens its challenge window with every format
+and your teams. "an opponent" isn't a user: the server answers `userdetails` for them, and `/challenge anopponent, [format]` searches
+(`server/team-picker.ts`). If the team is rejected, the client's team window opens to pick another.
+
+On Skills and Blitz the window is for "an opponent (Skills)" or "Mr. Commuting (Blitz)", because the client only sends a name and a format.
+`server/quiz-modes.ts` reads the mode from the name and adds its rule: `gen9ubers@@@Skills Mod`, or `gen9ubers@@@MATHCOUNTS Blitz Mod`. OU and
+Random Battle use the modes' own formats instead. These are the only custom rules `/search` takes, and those searches have no ladder.
 
 Team Raid has its own toggle, because there the host picks for everyone.
 
@@ -466,6 +469,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
   lists the ratings as a CSV
 - `server/chat-plugins/amc-home.ts` (new): the `/amchome` card, and what Showdown's own Battle! button does
 - `server/chat-plugins/amc-quiz.ts` (new): the Fullscreen problem tab
+- `server/quiz-modes.ts` (new) and `MATHCOUNTS Blitz Mod` in `data/rulesets.ts`: Skills and Blitz in any format
 - `server/team-picker.ts` (new): the window for picking a saved team before a search
 - `server/chat-plugins/feedback.ts` (new): the Report buttons, `/feedback` and `/feedbacklist`
 - `server/amc-version.ts` (new): which update is running, for `/amcversion`

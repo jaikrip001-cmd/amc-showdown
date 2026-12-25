@@ -48,9 +48,14 @@ export const FAMAT_TIME_RANGE: [number, number] = [45, 150];
 export const BLITZ_FORMAT_ID = 'gen9mathcountsblitz';
 /** Blitz with your own team */
 export const BLITZ_CHOSEN_FORMAT_ID = 'gen9mathcountsblitzchosenteams';
+/** Any other format is a Blitz one with this rule: `/challenge name, gen9ubers@@@MATHCOUNTS Blitz Mod` */
+export const BLITZ_RULE = 'MATHCOUNTS Blitz Mod';
 export function isBlitzFormat(formatid: string) {
-	return formatid === BLITZ_FORMAT_ID || formatid === BLITZ_CHOSEN_FORMAT_ID;
+	if (formatid === BLITZ_FORMAT_ID || formatid === BLITZ_CHOSEN_FORMAT_ID) return true;
+	return formatid.includes('@@@') && Dex.formats.getRuleTable(Dex.formats.get(formatid)).has(toID(BLITZ_RULE));
 }
+/** The clock of the two Blitz formats (config/formats.ts), for the others. It replaces the format's own, like VGC's. */
+export const BLITZ_TIMER = { starting: 120, addPerTurn: 30, maxPerTurn: 35, maxFirstTurn: 90, timeoutAutoChoose: true };
 /** Blitz: every problem gets the time of a real Countdown round */
 export const BLITZ_SECONDS = 45;
 /**

@@ -81,8 +81,8 @@ describe('/amchome card', () => {
 		};
 		for (const [mode, name, random, chosen, pick] of [
 			['battle', 'Format &amp; team:', 'Random Battle', 'Your own team', 'teams chosen'],
-			['skills', 'Teams:', 'Random teams', 'Chosen teams', 'teams chosen'],
-			['blitz', 'Teams:', 'Random teams', 'Chosen teams', 'teams chosen'],
+			['skills', 'Format &amp; team:', 'Random Battle', 'Your own team', 'teams chosen'],
+			['blitz', 'Format &amp; team:', 'Random Battle', 'Your own team', 'teams chosen'],
 			['raid', 'Teams:', 'Random teams', 'Chosen teams', 'raidteams chosen'],
 		]) {
 			await run(`/amchome mode ${mode}`);
@@ -143,17 +143,17 @@ describe('/amchome card', () => {
 	});
 
 	it('has a Teams toggle on every 1v1 tab, which changes what Start and Solo open', async () => {
-		const formats = { battle: 'gen9ou', skills: 'gen9amcskills', blitz: 'gen9mathcountsblitzchosenteams' };
+		const bots = { battle: 'Mr. Commuting', skills: 'Mr. Commuting (Skills)', blitz: 'Mr. Commuting (Blitz)' };
 		const starts = {
-			battle: 'data-cmd="/challenge an opponent, gen9ou"', skills: 'value="/findopponent gen9amcskills"',
-			blitz: 'value="/findopponent gen9mathcountsblitzchosenteams"',
+			battle: 'data-cmd="/challenge an opponent, gen9ou"', skills: 'data-cmd="/challenge an opponent (Skills), gen9ou"',
+			blitz: 'data-cmd="/challenge an opponent (Blitz), gen9ou"',
 		};
-		for (const mode in formats) {
+		for (const mode in bots) {
 			await run(`/amchome mode ${mode}`);
 			await run(`/amchome teams chosen`);
 			const card = sent.at(-1);
 			assert(card.includes(starts[mode]), mode);
-			assert(card.includes(`data-cmd="/challenge Mr. Commuting, ${formats[mode]}"`), mode);
+			assert(card.includes(`data-cmd="/challenge ${bots[mode]}, gen9ou"`), mode);
 			assert(!card.includes('value="/search'), mode);
 			await run(`/amchome view chosenrules`);
 			await run(`/amchome view main`);
@@ -230,6 +230,70 @@ describe('/amchome card', () => {
 		assert.equal(windows.at(-1), '');
 	});
 
+	it('plays Skills and Blitz in any format', async () => {
+		const other = makeUser(`Card Skiller ${count}`, `127.0.4.${count}`);
+		const popups = [];
+		for (const u of [user, other]) {
+			Users.users.set(u.id, u);
+			u.joinRoom(room.roomid);
+			u.popup = msg => popups.push(msg);
+			u.connections[0].popup = msg => popups.push(msg);
+		}
+		user.sendTo = (to, msg) => { sent.push(msg); };
+		const as = (u, message) => Chat.parse(message, null, u, u.connections[0]);
+		const team = '/utm Garchomp||leftovers|roughskin|earthquake|Adamant|252,252,,,4,|||||]Skarmory||leftovers|sturdy|bravebird|Impish|252,,252,,4,|||||';
+		const battleOf = u => Rooms.get([...u.games].at(-1))?.battle;
+		const end = () => { for (const roomid of [...user.games]) Rooms.get(roomid)?.destroy(); };
+		try {
+			await run('/amchome mode skills');
+			await run('/amchome teams chosen');
+			// two players in the same mode and format meet; a player in the plain format doesn't
+			await as(other, team);
+			await as(other, '/challenge anopponent, gen9doublesou');
+			await as(user, team);
+			await as(user, '/challenge anopponentskills, gen9doublesou');
+			assert.deepEqual(Ladders.getSearches(user.id), ['gen9doublesou@@@Skills Mod'], popups.at(-1));
+			assert(sent.filter(m => m.includes('|amchome|')).at(-1).includes('Searching for a player in Doubles OU (Skills)...'));
+			await as(other, '/cancelsearch');
+			await as(other, team);
+			await as(other, '/challenge anopponentskills, gen9doublesou');
+			assert.equal(Ladders.getSearches(user.id).length, 0);
+			assert(battleOf(user).skills && battleOf(user).gameType === 'doubles');
+			assert.equal(battleOf(user).challengeType, 'unrated');
+			end();
+
+			// OU and Random Battle are the formats in Find a battle
+			await as(user, team);
+			await as(user, '/challenge anopponentblitz, gen9ou');
+			assert.deepEqual(Ladders.getSearches(user.id), ['gen9mathcountsblitzchosenteams'], popups.at(-1));
+			await as(user, '/cancelsearch');
+
+			// Mr. Commuting, in a format with a clock of its own
+			await as(user, '/challenge mrcommutingblitz, gen9bssfactory');
+			let battle = battleOf(user);
+			assert(battle?.quizBot && battle.blitz, popups.at(-1));
+			assert.equal(battle.timer.settings.starting, 120);
+			assert.equal(battle.timer.settings.maxPerTurn, 35);
+			assert(battle.timer.timerRequesters.size, 'the clock is on');
+			end();
+			await as(user, team);
+			await as(user, '/challenge mrcommutingskills, gen9ubers');
+			battle = battleOf(user);
+			assert(battle?.quizBot && battle.skills && !battle.blitz, popups.at(-1));
+			end();
+
+			// other custom rules still can't be searched
+			await as(user, team);
+			await as(user, '/challenge anopponent, gen9ou@@@Skills Mod, !Sleep Clause Mod');
+			assert.equal(Ladders.getSearches(user.id).length, 0);
+		} finally {
+			end();
+			for (const u of [user, other]) Ladders.cancelSearches(u);
+			other.disconnectAll();
+			other.destroy();
+		}
+	});
+
 	it('invites active players from every tab', async () => {
 		const friend = makeUser(`Card Friend ${count}`, `127.0.2.${count}`);
 		for (const u of [user, friend]) Users.users.set(u.id, u);
@@ -255,6 +319,15 @@ describe('/amchome card', () => {
 			await run('/amchome mode battle');
 			await run('/amchome teams chosen');
 			assert(friendRow().includes(`data-cmd="/challenge ${friend.id}, gen9ou"`), 'your own team is picked in the challenge window');
+			await run('/amchome mode skills');
+			assert(friendRow().includes(`data-cmd="/challenge ${friend.id} (Skills), gen9ou"`));
+			for (const [mode, rule] of [['skills', 'Skills Mod'], ['blitz', 'MATHCOUNTS Blitz Mod']]) {
+				user.lastChallenge = 0;
+				await run('/utm Garchomp||leftovers|roughskin|earthquake|Adamant|252,252,,,4,|||||');
+				await run(`/challenge ${friend.id}${mode}, gen9ubers`);
+				assert.equal(Ladders.challenges.search(user.id, friend.id)?.format, `gen9ubers@@@${rule}`);
+				await Chat.parse(`/reject ${user.id}`, null, friend, friend.connections[0]);
+			}
 			await run('/amchome mode raid');
 			assert(friendRow().includes(`value="/raid invite ${friend.id}"`));
 		} finally {

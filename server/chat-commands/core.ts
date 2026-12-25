@@ -17,6 +17,7 @@ import * as QuizGate from '../quiz-gate';
 import * as QuizRanks from '../quiz-ranks';
 import * as QuizRatings from '../quiz-ratings';
 import * as QuizBot from '../quiz-bot';
+import * as QuizModes from '../quiz-modes';
 import * as TeamPicker from '../team-picker';
 import * as TeamRaid from '../team-raid';
 import { Utils, ProcessManager } from '../../lib';
@@ -25,6 +26,9 @@ import type { GlobalPermission, RoomPermission } from '../user-groups';
 
 export const crqHandlers: { [k: string]: Chat.CRQHandler } = {
 	userdetails(target, user, trustable) {
+		// a window for Skills or Blitz, like "Mr. Commuting (Skills)": the client only opens one for someone online
+		const modeWindow = QuizModes.parseWindow(target);
+		if (modeWindow) return { id: target, userid: toID(target), name: modeWindow.name, group: ' ', rooms: {} };
 		if (target.length > 18) {
 			return null;
 		}
@@ -1677,10 +1681,16 @@ export const commands: Chat.ChatCommands = {
 	chall: 'challenge',
 	async challenge(target, room, user, connection) {
 		const { targetUser, targetUsername, rest: formatName } = this.splitUser(target);
+		const modeWindow = QuizModes.parseWindow(targetUsername);
+		if (modeWindow) {
+			// clear this window's "Challenging..." state: the challenge itself goes to who it's for
+			TeamPicker.sendWindow(user, modeWindow.name, '');
+			return this.parse(`/challenge ${modeWindow.id}, ${QuizModes.modeFormat(formatName, modeWindow.mode)}`);
+		}
 		if (toID(targetUsername) === QuizBot.BOT_ID) {
 			// the 1v1 quiz bot takes any challenge at once, with the team the client just sent
 			const error = await QuizBot.startBotBattle(user, connection, QuizBot.getDifficulty(user.id),
-				toID(formatName) || QuizBot.DEFAULT_FORMAT);
+				formatName || QuizBot.DEFAULT_FORMAT);
 			// clear the client's "challenging..." state: there's no pending challenge to wait on
 			user.send(`|pm|${user.getIdentity()}| ${QuizBot.BOT_NAME}|/challenge`);
 			if (error) return this.popupReply(error);

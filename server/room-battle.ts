@@ -217,7 +217,7 @@ export class RoomBattleTimer {
 		const hasLongTurns = format.gameType !== 'singles';
 		const isChallenge = (battle.challengeType === 'challenge');
 		const ruleTable = Dex.formats.getRuleTable(format);
-		const timerSettings = ruleTable.timer?.[0];
+		const timerSettings = ruleTable.has('mathcountsblitzmod') ? { ...QuizGate.BLITZ_TIMER } : ruleTable.timer?.[0];
 
 		// so that Object.assign doesn't overwrite anything with `undefined`
 		for (const k in timerSettings) {
@@ -716,7 +716,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			}
 		}
 		this.timer = new RoomBattleTimer(this);
-		if (Config.forcetimer || this.format.includes('blitz')) this.timer.start();
+		if (Config.forcetimer || this.format.includes('blitz') || this.blitz) this.timer.start();
 		this.start();
 		for (const [i, { teamName }] of (options.raidBots || []).entries()) {
 			this.raid?.greet(this.players[options.players.length + i], teamName);

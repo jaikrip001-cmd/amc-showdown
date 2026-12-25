@@ -20,6 +20,7 @@ const PERIODIC_MATCH_INTERVAL = 60 * SECONDS;
 
 import type { ChallengeType } from './room-battle';
 import { BattleReady, BattleChallenge, GameChallenge, BattleInvite, challenges } from './ladders-challenges';
+import { searchMode } from './quiz-modes';
 import { isRaidFormat } from './team-raid';
 
 export interface LadderRating {
@@ -63,6 +64,11 @@ class Ladder extends LadderStore {
 		const virtual = Ladders.virtualFormats[toID(formatid)];
 		super(virtual?.format || formatid);
 		this.virtualCustom = virtual?.custom;
+	}
+
+	/** This format's key in Ladders.searches. Skills and Blitz in other formats keep their rule, like "gen9ubers@@@Skills Mod". */
+	get searchid() {
+		return this.formatid.includes('@@@') ? this.formatid : toID(this.formatid);
 	}
 
 	async prepBattle(
@@ -279,7 +285,7 @@ class Ladder extends LadderStore {
 	}
 
 	cancelSearch(user: User) {
-		const formatid = toID(this.formatid);
+		const formatid = this.searchid;
 
 		const formatTable = Ladders.searches.get(formatid);
 		if (!formatTable) return false;
@@ -305,7 +311,7 @@ class Ladder extends LadderStore {
 	}
 
 	getSearcher(search: BattleReady) {
-		const formatid = toID(this.formatid);
+		const formatid = this.searchid;
 		const user = Users.get(search.userid);
 		if (!user?.connected || user.id !== search.userid) {
 			const formatTable = Ladders.searches.get(formatid);
@@ -354,7 +360,7 @@ class Ladder extends LadderStore {
 		Ladders.onSearchUpdate?.(user.id);
 	}
 	hasSearch(user: User) {
-		const formatid = toID(this.formatid);
+		const formatid = this.searchid;
 		const formatTable = Ladders.searches.get(formatid);
 		if (!formatTable) return false;
 		return formatTable.searches.has(user.id);
@@ -368,14 +374,16 @@ class Ladder extends LadderStore {
 		if (!user.connected) return false;
 
 		const format = Dex.formats.get(this.formatid);
-		if (!format.searchShow) {
+		const mode = searchMode(this.formatid);
+		if (!format.searchShow && !mode) {
 			connection.popup(`Error: Your format ${format.id} is not ladderable.`);
 			return false;
 		}
 
 		const oldUserid = user.id;
 		const search = await this.prepBattle(
-			connection, format.rated ? 'rated' : 'unrated', null, format.rated !== false
+			// Skills and Blitz in other formats have no ladder
+			connection, format.rated && !mode ? 'rated' : 'unrated', null, format.rated !== false && !mode
 		);
 
 		if (oldUserid !== user.id) return false;
@@ -389,7 +397,7 @@ class Ladder extends LadderStore {
 	 * Verifies whether or not a match made between two users is valid. Returns
 	 */
 	matchmakingOK(matches: [BattleReady, User][]) {
-		const formatid = toID(this.formatid);
+		const formatid = this.searchid;
 		const users = matches.map(([ready, user]) => user);
 		const userids = users.map(user => user.id);
 

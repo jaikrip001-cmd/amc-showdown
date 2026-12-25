@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.21** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.22** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -117,8 +117,9 @@ From top to bottom:
      While you're searching, the green button is **Cancel search**.
    - **Purple, to play bots right away:** **Battle Mr. Commuting**, or **Raid with Jim Bot & Crackers**.
 
-Next to the problems is a menu for a random team or your own, which both start buttons use. On 1v1 Battle it's **Format & team**:
-Random Battle, or **Your own team**, where the start buttons open Showdown's window to pick any format and one of your teams.
+Next to the problems is a menu for a random team or your own, which both start buttons use. On 1v1 Battle, Skills and Blitz it's
+**Format & team**: Random Battle, or **Your own team**, where the start buttons open Showdown's window to pick any format and one of your
+teams. That includes Skills and Blitz: Skills in Ubers, or Blitz in VGC.
 
 - **Invite from active**, under the green button, lists everyone online, labeled Free, In a battle, Away and so on. **Invite** challenges
   them to what your card is set to, or invites them to your raid.
@@ -144,8 +145,8 @@ what it's worth, before you answer.
 - Questions come from your usual setting (AMC, FAMAT or MATHCOUNTS Target), and your answers count toward your math rating.
 - Moves that always do the same damage, like Seismic Toss, aren't multiplied, and status moves work as usual.
 - **Start:** the **Skills** tab of the `/amchome` card, or Find a battle: **[Gen 9] AMC Random Skills** (random teams) or
-  **[Gen 9] AMC Skills** (your own team, OU rules). Mr. Commuting plays both. Any other format works in a challenge with
-  the rule added: `/challenge name, gen9doublesou@@@Skills Mod`.
+  **[Gen 9] AMC Skills** (your own team, OU rules). Mr. Commuting plays both. For any other format, pick **Your own team** on the card,
+  or challenge someone with the rule added: `/challenge name, gen9doublesou@@@Skills Mod`.
 
 All the numbers are at the top of `server/quiz-skills.ts`; change them there and rebuild.
 
@@ -159,7 +160,8 @@ A fast 1v1 format with only MATHCOUNTS Sprint and Countdown problems, about 6,35
 - Right and wrong answers do the same as in any 1v1 battle, and switching takes an easier problem.
 - Your answers count toward your math rating.
 - **Start:** the **Blitz** tab of the `/amchome` card, or Find a battle: **[Gen 9] MATHCOUNTS Blitz** (random teams) or
-  **[Gen 9] MATHCOUNTS Blitz (Chosen Teams)** (your own team, OU rules). Mr. Commuting plays both.
+  **[Gen 9] MATHCOUNTS Blitz (Chosen Teams)** (your own team, OU rules). Mr. Commuting plays both. For any other format, pick
+  **Your own team** on the card, or challenge someone with the rule added: `/challenge name, gen9ubers@@@MATHCOUNTS Blitz Mod`.
 
 ## Mr. Commuting
 
@@ -168,8 +170,8 @@ Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pi
 
 - **Random Battle**: the purple **Battle Mr. Commuting** button (or `/quizbot`) starts a [Gen 9] Random Battle at once. On the
   Skills and Blitz tabs the same button starts those modes.
-- **Your own team**: pick **Your own team** (or **Chosen teams** on Skills and Blitz) in the menu next to the problems, and
-  the button opens the challenge window, where you pick your team.
+- **Your own team**: pick **Your own team** in the menu next to the problems, and the button opens the challenge window, where you pick
+  your format and team.
 - **Any format**: **More formats** under the button opens Showdown's usual challenge window for him: the normal
   format menu, grouped by section, and your team picker. Pick both and click Challenge; he accepts at once. Random
   formats need no team; for the others he brings a legal team of his own. Typing `/challenge Mr. Commuting` (or
@@ -470,6 +472,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.22: Skills and Blitz in any format
+- **Skills** and **Blitz** have the same **Format & team** menu as 1v1 Battle. Random Battle is still the default. With **Your own team**, you
+  pick any format in Showdown's window, so you can play Skills in Ubers or Blitz in Doubles OU, against people, friends or Mr. Commuting.
+- Searches in the new combinations aren't ranked. Your answers still count toward your math rating.
+- **More formats** for Mr. Commuting is on the Skills and Blitz tabs too.
 
 ### 2.12.21: Simpler lists on the card
 - The **Problems** list has one choice per line, with a scrollbar, instead of rows of buttons.
@@ -1172,7 +1180,8 @@ A few other things you might notice:
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe). `>quizskill`: the same for Skills |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |
-| `data/rulesets.ts` | `Skills Mod`: the damage multipliers in battle |
+| `data/rulesets.ts` | `Skills Mod`: the damage multipliers in battle. `MATHCOUNTS Blitz Mod`: Blitz in any format |
+| `server/quiz-modes.ts` | New: Skills and Blitz in any format |
 | `server/typed-answers.ts` | New: checks typed answers (MATHCOUNTS and AIME) |
 | `server/quiz-bot.ts` | New: Mr. Commuting, his signature Pokémon and his teams |
 | `server/quiz-bot-chat.ts` | New: what he says during the battle |

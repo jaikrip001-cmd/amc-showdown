@@ -3261,6 +3261,12 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 			if (!speciesMods.length) throw new Error('This format has no rules that modify base stats.');
 		},
 	},
+	mathcountsblitzmod: {
+		effectType: 'Rule',
+		name: 'MATHCOUNTS Blitz Mod',
+		desc: "MATHCOUNTS Blitz: every move takes a Sprint or Countdown problem, typed within 45 seconds",
+		// the problems and the clock are in server/room-battle.ts
+	},
 	skillsmod: {
 		effectType: 'Rule',
 		name: 'Skills Mod',
