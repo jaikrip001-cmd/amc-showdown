@@ -122,6 +122,11 @@ Team Raid has its own toggle, because there the host picks for everyone.
 The red **Battle!** button belongs to Showdown's client, so the server can't restyle it. It sends `/search` from no room, which is how
 `sendToCard` in `amc-home.ts` tells it from the card's buttons: the first press shows the card and a note, the second searches.
 
+## New players
+A name with no line in `logs/onboarding.jsonl` and no saved answers is new (`server/onboarding.ts`). Picking one puts the welcome on its
+`/amchome` card until its first battle starts, and the first problem in a battle, Team Raid included, comes with one tip. `/tutorial`
+restarts it and `/tutorial skip` ends it. The last line for a name in the log is where that player is: `welcome`, `battle` or `done`.
+
 ## Skills
 **[Gen 9] AMC Random Skills** and **[Gen 9] AMC Skills** (own team, OU rules) are normal quiz battles with the `Skills Mod` rule, which
 works in any two-player format. The table of what each question is worth is in the [README](README.md#skills).
@@ -439,6 +444,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `server/quiz-skills.ts` (new), `Skills Mod` in `data/rulesets.ts` and `>quizskill` in `sim/battle-stream.ts`: Skills
 - `server/chat-commands/core.ts`: `/answer`, `/skip`, `/quizlevel`, `/quizreview`
 - `server/chat-plugins/amc-home.ts` (new): the `/amchome` card
+- `server/onboarding.ts` (new): the welcome for new players and the tip in their first battle
 - `server/quiz-bot.ts` (new): Mr. Commuting (`/quizbot`, `/challenge Mr. Commuting`), `>quizbot` in `sim/battle-stream.ts`, and bot hooks in
   `server/room-battle.ts`
 - `server/team-raid.ts` (new), `server/chat-plugins/team-raid.ts` (new), the two Team Raid formats in

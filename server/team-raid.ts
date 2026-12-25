@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import * as Onboarding from './onboarding';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
 import { BotChat } from './raid-bot-chat';
@@ -1111,6 +1112,8 @@ export class RaidController {
 		const id = `raidq${round.num}`;
 		player.sendRoom(`|uhtml|${id}|${html}`);
 		player.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(seconds, seconds)}`);
+		const tip = Onboarding.takeTip(player.id, { typed: true });
+		if (tip) player.sendRoom(`|uhtml|amctip|${tip}`);
 	}
 
 	/** What this player's Fullscreen tab shows right now. */

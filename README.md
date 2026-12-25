@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.6** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.8** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -60,6 +60,8 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Your AMC Showdown card**: `/amchome` (or `/amc`) opens one card with a 1v1 Battle / Team Raid toggle, every
   setting as a click-to-pick menu, `?` tooltips with the rules, and a Commands view. Clicks redraw the same card instead of posting chat
   lines, and everyone who joins the lobby gets it automatically.
+- **A welcome for new players**: a name the server hasn't seen gets 3 numbered steps on its card, and one tip in its first battle.
+  `/tutorial` (or **Tutorial** at the bottom of the card) shows them again.
 - **Click to answer**: each problem card has A-E buttons (or a box to type in, for MATHCOUNTS and AIME), a Skip button and a
   click-to-pick difficulty menu (typing `/answer C` still works). Once answered, the card collapses into a one-line result.
 - **Scaled timer with a live countdown**: more time for later, harder problems, and a bar that goes green, yellow, then red.
@@ -439,6 +441,14 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.8: A welcome for new players
+- When you pick a name the server hasn't seen, your `/amchome` card gets an orange border and 3 numbered steps: pick a mode, pick your
+  problems, press a start button. The same numbers are next to those parts of the card. It goes back to normal at your first battle.
+- The first problem of that battle comes with one tip: get it right and your move goes through, and what Skip, Fullscreen, Report and
+  the other buttons do.
+- **Skip** ends all of it. **Tutorial** at the bottom of the card, or `/tutorial`, brings it back. In a battle, `/tutorial` shows the tip.
+- Names that have already answered a problem here don't get it.
 
 ### 2.12.7: Clear start buttons
 - Every tab of the `/amchome` card has two big start buttons in separate boxes: a green one to play other people, and a purple one
@@ -1089,6 +1099,7 @@ A few other things you might notice:
 | `server/team-raid.ts` | New: Team Raid rounds, Team Meteor, the boss, the division and competition filters, the recap |
 | `server/chat-plugins/team-raid.ts` | New: `/raid new`, `/raid invite`, `/raid division`, `/raid test`, `/raid year`, `/raid set` and the lobby |
 | `server/quiz-answers.ts` | New: saved answers, and the too-fast and guessing checks |
+| `server/onboarding.ts` | New: who is a new player, and the tip in their first battle |
 | `server/quiz-history.ts` | New: every question each player has answered, worked out from the saved answers |
 | `server/chat-plugins/amc-stats.ts` | New: the My stats tab with Study mode and the leaderboard (`/mystats`, `/missed`, `/study`, `/leaderboard`, `/setrating`) |
 | `tools/backup.py` | New: nightly backup to Google Drive |

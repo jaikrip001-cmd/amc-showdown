@@ -21,6 +21,7 @@ import type { RoomSettings } from './rooms';
 import type { BestOfGame } from './room-battle-bestof';
 import type { GameTimerSettings } from '../sim/dex-formats';
 import type { LadderRating } from './ladders';
+import * as Onboarding from './onboarding';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
 import * as QuizHistory from './quiz-history';
@@ -862,6 +863,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		player.sendRoom(`|uhtml|quiz${rqid}|${html}`);
 		// live countdown under the card (only this small line is re-sent each second, not the image)
 		player.sendRoom(`|uhtml|quiztime${rqid}|${QuizGate.renderTimer(total, total)}`);
+		const tip = Onboarding.takeTip(player.id, { typed: question.typed, forSwitch, levelMenu: !this.blitz });
+		if (tip) player.sendRoom(`|uhtml|amctip|${tip}`);
 		this.refreshFullPage(player);
 		let ticks = 0;
 		quiz.ticker = setInterval(() => {

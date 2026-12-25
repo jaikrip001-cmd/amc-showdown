@@ -10,6 +10,7 @@
  * Players get the box when they join one of Config.amchomerooms (default: lobby), and can bring it
  * back any time with /amchome. Those rooms don't show their room intro, which would only repeat what's on the card.
  */
+import * as Onboarding from '../onboarding';
 import * as QuizGate from '../quiz-gate';
 import { RAID_BOTS } from '../raid-bots';
 import * as TeamPicker from '../team-picker';
@@ -140,9 +141,26 @@ function footerLink(cmd: string, label: string) {
 	return `<button name="send" value="${esc(cmd)}" style="background:none;border:0;padding:2px 0;font-size:8pt;` +
 		`color:inherit;text-decoration:underline;cursor:pointer">${esc(label)}</button>`;
 }
+/** The onboarding color: not green or purple, which are the start buttons, or blue, which is what's picked. */
+const WELCOME_COLOR = '#d9620f';
+/** The number of a step of the welcome, next to the part of the card it's about. Only for new players (see onboarding). */
+function step(userid: string, num: number) {
+	if (Onboarding.getStage(userid) !== 'welcome') return '';
+	return `<span style="display:inline-block;width:20px;line-height:20px;border-radius:10px;background:${WELCOME_COLOR};` +
+		`color:#fff;text-align:center;font-weight:bold">${num}</span> `;
+}
+/** The 3 steps, at the top of a new player's card until their first battle. */
+function welcomeSteps(userid: string) {
+	const steps = [`Pick a mode.`, `Pick your problems.`,
+		`Press the <b>green</b> button to play people, or the <b>purple &#129302;</b> one to play bots right away.`];
+	return `<div style="margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(128,128,128,0.35)">` +
+		`<b style="font-size:12pt">&#128075; Welcome, ${esc(Users.get(userid)?.name || userid)}! Start your first battle:</b>` +
+		steps.map((text, i) => `<div style="margin-top:4px">${step(userid, i + 1)}${text}</div>`).join('') +
+		`<div style="margin-top:6px">${button('/tutorial skip', 'Skip', { small: true })}</div></div>`;
+}
 /** "Problems (1133):", which starts the same row on every tab. */
-function problemsLabel(count: number) {
-	return `<b>Problems (${count}):</b>`;
+function problemsLabel(userid: string, count: number) {
+	return `${step(userid, 2)}<b>Problems (${count}):</b>`;
 }
 /** Buttons that stay together: when they don't fit on the row, the whole group moves down instead of splitting. */
 function group(buttons: string[]) {
@@ -157,7 +175,7 @@ function startBox(who: keyof typeof START_COLORS, title: string, html: string) {
 function peopleBox(userid: string, mode: Mode, randomFormat: string, formatName: string) {
 	const chosen = teamModes.get(userid) === 'chosen';
 	const cmd = chosen ? `/findopponent ${chosenFormat(userid, mode)}` : `/search ${randomFormat}`;
-	return startBox('people', '<b>&#128101; Play another person</b>', startButton('people', sendAttributes(cmd), 'Find an opponent',
+	return startBox('people', `${step(userid, 3)}<b>&#128101; Play another person</b>`, startButton('people', sendAttributes(cmd), 'Find an opponent',
 		`${chosen ? 'Pick your team, then search' : 'Search'} for a player in ${formatName}`));
 }
 /** Playing Mr. Commuting: the difficulty menu, then the button that starts. `more` goes under it. */
@@ -165,7 +183,7 @@ function botBox(userid: string, mode: Mode, randomCommand: string, formatName: s
 	const difficulty = QuizBot.getDifficulty(userid);
 	const levels = QuizBot.DIFFICULTIES.map(d => [d, QuizBot.difficultyName(d)] as [string, string]);
 	const chosen = teamModes.get(userid) === 'chosen';
-	return startBox('bot', `<b>&#129302; Play the bot</b> ${helpIcon('botrules', BOT_RULES)}`,
+	return startBox('bot', `${step(userid, 3)}<b>&#129302; Play the bot</b> ${helpIcon('botrules', BOT_RULES)}`,
 		`<div style="margin-top:4px">${QuizGate.picker('Difficulty', levels, difficulty, d => `/amchome bot ${d}`)}</div>` +
 		startButton('bot', chosen ? challengeAttributes(chosenFormat(userid, mode)) : sendAttributes(randomCommand),
 			`&#129302; Battle ${QuizBot.BOT_NAME}`,
@@ -305,7 +323,7 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 		`/amchome level ${l}`, levelLabel(l), { active: level === l }
 	));
 	const skills = mode === 'skills';
-	let problems = `<div>${problemsLabel(count)} ${group(levels)}</div>`;
+	let problems = `<div>${problemsLabel(userid, count)} ${group(levels)}</div>`;
 	if (level === 'famat') {
 		let divisions: string[] = QuizGate.FAMAT_DIVISIONS;
 		let tests: string[] = QuizGate.FAMAT_TESTS;
@@ -335,7 +353,7 @@ function blitzSettings(userid: string) {
 	const count = QuizGate.blitzBank().length;
 	const note = count ? '' : 'MATHCOUNTS problems are missing on this server (data/mathcounts).';
 	const format = QuizGate.BLITZ_FORMAT_ID;
-	const problems = `${problemsLabel(count)} MATHCOUNTS Sprint and Countdown, ${QuizGate.BLITZ_SECONDS} seconds each`;
+	const problems = `${problemsLabel(userid, count)} MATHCOUNTS Sprint and Countdown, ${QuizGate.BLITZ_SECONDS} seconds each`;
 	return `<div>Fast 1v1: type the answer to land your move.</div>` +
 		section(problems + warning(note)) + teamsRow(userid, 'blitz') +
 		peopleBox(userid, 'blitz', format, 'Blitz') +
@@ -375,7 +393,7 @@ function raidSettings(userid: ID) {
 		// a guest has no menus, so spell out what the host picked
 		const picked = [teams === 'chosen' ? 'Chosen teams' : 'Random teams', division ? shortDivision(division) : 'All FAMAT',
 			shortTest(test, 'Any competition'), year ? `${year}` : 'Any year'];
-		set = `<div>${problemsLabel(count)} <b>${picked.map(esc).join(' | ')}</b></div>` +
+		set = `<div>${problemsLabel(userid, count)} <b>${picked.map(esc).join(' | ')}</b></div>` +
 			`<div style="margin-top:4px"><small>You're in <b>${hostName}</b>'s raid lobby. ${hostName} is the host and picks this set ` +
 			`for everyone.</small> ${button('/raid card', 'Show raid card', { small: true })} ` +
 			`${button('/raid leave', 'Leave lobby', { small: true })}</div>`;
@@ -396,7 +414,7 @@ function raidSettings(userid: ID) {
 			QuizGate.picker('Competition', testOptions(tests, 'Any competition', test), t, v => pick(d, v, y)),
 			QuizGate.picker('Year', yearOptions, y, v => pick(d, t, v)),
 		];
-		set = `<div>${problemsLabel(count)} ${contests} ${helpIcon('setrules', SET_RULES)}</div><div style="margin-top:4px">${menus.join('')}</div>`;
+		set = `<div>${problemsLabel(userid, count)} ${contests} ${helpIcon('setrules', SET_RULES)}</div><div style="margin-top:4px">${menus.join('')}</div>`;
 	}
 	html += section(set + warning(note));
 	if (!guest) {
@@ -407,9 +425,9 @@ function raidSettings(userid: ID) {
 		html += section(`<b>Start:</b> your raid is open (${TeamRaid.partySize(lobby)}/3 players) ` +
 			`${button('/raid card', 'Show raid card')} ${button('/raid cancel', 'Close raid')}`);
 	} else if (!guest) {
-		html += startBox('people', '<b>&#128101; Raid with other people</b>', startButton('people', sendAttributes('/raid new'),
+		html += startBox('people', `${step(userid, 3)}<b>&#128101; Raid with other people</b>`, startButton('people', sendAttributes('/raid new'),
 			'Start Raid', 'Opens a lobby for 2 more players')) +
-			startBox('bot', '<b>&#129302; Raid with bots</b>', startButton('bot', sendAttributes('/raid solo'),
+			startBox('bot', `${step(userid, 3)}<b>&#129302; Raid with bots</b>`, startButton('bot', sendAttributes('/raid solo'),
 				'&#129302; Raid with Jim Bot &amp; Crackers', 'The bots are your teammates'));
 	}
 	return html;
@@ -504,7 +522,7 @@ export function renderHome(userid: string, note = '') {
 		`${button('/study', '📖 Study', { small: true })} ${button('/leaderboard', '🏆 Ranks', { small: true })}</div>`;
 	let body: string;
 	if (state.view === 'main') {
-		body = `<div style="margin:6px 0">${toggle} ${helpIcon('rules', modeRules)}</div>`;
+		body = `<div style="margin:6px 0">${step(userid, 1)}${toggle} ${helpIcon('rules', modeRules)}</div>`;
 		if (state.mode === 'raid') body += raidSettings(userid as ID);
 		else body += state.mode === 'blitz' ? blitzSettings(userid) : battleSettings(userid, state.mode);
 	} else {
@@ -520,10 +538,12 @@ export function renderHome(userid: string, note = '') {
 	// clicking it opens the details, and clicking it again closes them
 	const links = [footerLink(state.versionOpen ? '/amcversion hide' : '/amcversion', AmcVersion.shortLabel())];
 	if (state.view === 'main') {
-		links.unshift(footerLink('/amchome view commands', 'Commands'), footerLink('/feedback', 'Feedback'));
+		links.unshift(footerLink('/tutorial', 'Tutorial'), footerLink('/amchome view commands', 'Commands'), footerLink('/feedback', 'Feedback'));
 	}
 	const footer = section(`<div style="text-align:right;opacity:0.7">${links.join(' &nbsp;&middot;&nbsp; ')}</div>`);
-	return `<div class="infobox">${header}${body}${warning(note)}${footer}</div>`;
+	const isNew = state.view === 'main' && Onboarding.getStage(userid) === 'welcome';
+	return `<div class="infobox"${isNew ? ` style="border:3px solid ${WELCOME_COLOR}"` : ''}>${isNew ? welcomeSteps(userid) : ''}` +
+		`${header}${body}${warning(note)}${footer}</div>`;
 }
 
 /** How long a second press of Showdown's Battle! button counts as "search anyway" */
@@ -539,7 +559,7 @@ const stoppedSearches = new Map<string, { format: ID, time: number }>();
 export function sendToCard(context: Chat.CommandContext, format: ID) {
 	const { user, connection } = context;
 	// without a room for the card there's nowhere to send them, and a wrong format gets its usual error
-	const home = Rooms.get(((Config as any).amchomerooms ?? ['lobby'])[0]);
+	const home = Rooms.get(homeRooms()[0]);
 	if (!home || !user.named || !Dex.formats.get(format).searchShow) return false;
 	const last = stoppedSearches.get(user.id);
 	stoppedSearches.delete(user.id);
@@ -558,6 +578,28 @@ TeamRaid.lobbyEvents.onChange = userid => {
 	if (state?.mode !== 'raid' || state.view !== 'main' || !state.roomid) return;
 	const room = Rooms.get(state.roomid);
 	if (room) Users.get(userid)?.sendTo(room, `|uhtmlchange|${UHTML_ID}|${renderHome(userid)}`);
+};
+
+/** The rooms that show the card to everyone who joins. */
+function homeRooms(): string[] {
+	return (Config as any).amchomerooms ?? ['lobby'];
+}
+/** A new player started a battle or skipped the welcome: take it off their card. */
+Onboarding.events.onChange = userid => {
+	const roomid = states.get(userid)?.roomid;
+	if (roomid) Users.get(userid)?.sendTo(roomid, `|uhtmlchange|${UHTML_ID}|${renderHome(userid)}`);
+};
+/** Picking a name: a new one gets the card again, at the bottom, with the welcome on it. Any other just gets its own card. */
+export const loginfilter: Chat.LoginFilter = user => {
+	if (!user.named || user.namelocked) return;
+	const isNew = Onboarding.welcome(user.id);
+	const state = getState(user.id);
+	if (isNew) state.view = 'main';
+	for (const roomid of homeRooms()) {
+		if (!user.inRooms.has(roomid as RoomID)) continue;
+		state.roomid = roomid as RoomID;
+		user.sendTo(state.roomid, `|uhtml${isNew ? '' : 'change'}|${UHTML_ID}|${renderHome(user.id)}`);
+	}
 };
 
 /** Change a raid setting quietly, and redraw the lobby the user hosts, if any. */
@@ -586,7 +628,7 @@ export const commands: Chat.ChatCommands = {
 	amchome(target, room, user, connection) {
 		// typed in a PM or the console: show the card in the lobby (joining it if needed)
 		if (!room) {
-			const roomid = ((Config as any).amchomerooms ?? ['lobby'])[0] || 'lobby';
+			const roomid = homeRooms()[0] || 'lobby';
 			const home = Rooms.get(roomid);
 			if (!home) throw new Chat.ErrorMessage(`Use /amchome in a chat room, like the lobby.`);
 			if (!user.inRooms.has(home.roomid)) user.joinRoom(home.roomid, connection);
@@ -750,6 +792,33 @@ export const commands: Chat.ChatCommands = {
 		}
 		this.sendReply(`|uhtmlchange|${UHTML_ID}|${renderHome(user.id, note)}`);
 	},
+	tutorial(target, room, user) {
+		const action = toID(target);
+		if (action === 'close') {
+			// the client removes a box that's changed to nothing
+			return this.sendReply(`|uhtmlchange|amctip|`);
+		}
+		if (action === 'skip') {
+			Onboarding.setStage(user.id, 'done');
+			return;
+		}
+		if (action) return this.parse('/help tutorial');
+		if (!user.named) throw new Chat.ErrorMessage(`Choose a name first.`);
+		const player = room?.battle?.playerTable[user.id];
+		if (room?.battle && player) {
+			const { blitz, raid } = room.battle;
+			const typed = player.quiz ? player.quiz.question.typed : !!raid || blitz ||
+				['target', 'aime'].includes(QuizGate.getLevel(user.id));
+			const forSwitch = player.quiz?.forSwitch;
+			return this.sendReply(`|uhtml|amctip|${Onboarding.renderTip({ typed, forSwitch, levelMenu: !raid && !blitz })}`);
+		}
+		Onboarding.setStage(user.id, 'welcome');
+		return this.parse('/amchome');
+	},
+	tutorialhelp: [
+		`/tutorial - Show the 3 steps for new players on your /amchome card again, and the tip in your next battle.`,
+		`In a battle, it shows what the buttons on a problem do.`,
+	],
 	/** Search with one of your own teams. The team window's buttons come back here (see /accept and /reject). */
 	async findopponent(target, room, user, connection) {
 		if (target === 'noteam') {
@@ -868,9 +937,11 @@ export const commands: Chat.ChatCommands = {
 };
 
 export const handlers: Chat.Handlers = {
+	onBattleStart(user) {
+		Onboarding.startedBattle(user.id);
+	},
 	onRoomJoin(room, user, connection) {
-		const rooms: string[] = (Config as any).amchomerooms ?? ['lobby'];
-		if (!rooms.includes(room.roomid)) return;
+		if (!homeRooms().includes(room.roomid)) return;
 		// wait until the room's backlog and intro have been sent, so the card shows under them
 		setImmediate(() => {
 			if (!connection.inRooms.has(room.roomid)) return;
