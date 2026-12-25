@@ -32,6 +32,8 @@ interface HomeState {
 	versionOpen?: boolean;
 	/** the "Invite from active" list is open */
 	inviteOpen?: boolean;
+	/** the searches the card was last drawn with (see searchingFor) */
+	searching?: string;
 }
 
 /** What 1v1 Battle offers with chosen teams, first = default. Every other format is in Find a battle. */
@@ -191,12 +193,24 @@ function startBox(who: keyof typeof START_COLORS, title: string, html: string) {
 	return `<div style="padding:6px 10px;border:1px solid rgba(128,128,128,0.35);border-radius:6px;` +
 		`border-left:5px solid ${START_COLORS[who][0]}"><div>${title}</div>${html}</div>`;
 }
+/** The formats this player is searching in, by name, or '' */
+function searchingFor(userid: string) {
+	return Ladders.getSearches(userid as ID).map(id => Dex.formats.get(id).name.replace('[Gen 9] ', '')).join(', ');
+}
+/** Takes the green button's place during a search: the same size, but light, so it's clear that it changed */
+function cancelButton(searching: string) {
+	return `<button class="button" ${sendAttributes('/cancelsearch')} style="${START_STYLE};${OPTION_STYLES.people}">Cancel search` +
+		`<br /><span style="font-size:9pt;font-weight:normal">Searching for a player in ${esc(searching)}...</span></button>`;
+}
 /** Playing people: "Find an opponent" searches at once with random teams, through the team window with chosen ones. */
 function peopleBox(userid: string, mode: Mode, formatName: string) {
 	const chosen = teamModes.get(userid) === 'chosen';
 	const cmd = chosen ? `/findopponent ${chosenFormat(userid, mode)}` : `/search ${randomFormat(mode)}`;
-	return startBox('people', `${step(userid, 3)}<b>&#128101; Play another person</b>`, startButton('people', sendAttributes(cmd), 'Find an opponent',
-		`${chosen ? 'Pick your team, then search' : 'Search'} for a player in ${formatName}`) + teamsMenu(userid, mode, 'people') + inviteMenu(userid, mode));
+	const searching = searchingFor(userid);
+	// Showdown has no Cancel of its own for a search that starts here, so the button turns into one
+	const start = searching ? cancelButton(searching) : startButton('people', sendAttributes(cmd), 'Find an opponent',
+		`${chosen ? 'Pick your team, then search' : 'Search'} for a player in ${formatName}`);
+	return startBox('people', `${step(userid, 3)}<b>&#128101; Play another person</b>`, start + teamsMenu(userid, mode, 'people') + inviteMenu(userid, mode));
 }
 /**
  * "Invite from active", like on a raid's card. On the 1v1 tabs an invite is Showdown's own challenge, in what the card is
@@ -557,6 +571,7 @@ function commandsView(mode: Mode) {
 
 export function renderHome(userid: string, note = '') {
 	const state = getState(userid);
+	state.searching = searchingFor(userid);
 	const toggle = button('/amchome mode battle', '⚔️ 1v1 Battle', { active: state.mode === 'battle' }) + ' ' +
 		button('/amchome mode skills', '🧠 Skills', { active: state.mode === 'skills' }) + ' ' +
 		button('/amchome mode blitz', '⚡ Blitz', { active: state.mode === 'blitz' }) + ' ' +
@@ -651,6 +666,13 @@ export const loginfilter: Chat.LoginFilter = user => {
 Ladders.challenges.onChange = userid => {
 	const state = states.get(userid);
 	if (!state?.inviteOpen || state.view !== 'main' || !state.roomid) return;
+	Users.get(userid)?.sendTo(state.roomid, `|uhtmlchange|${UHTML_ID}|${renderHome(userid)}`);
+};
+
+/** A search started, was cancelled or found someone: the green button turns into Cancel, or back. */
+Ladders.onSearchUpdate = userid => {
+	const state = states.get(userid);
+	if (!state?.roomid || state.view !== 'main' || (state.searching || '') === searchingFor(userid)) return;
 	Users.get(userid)?.sendTo(state.roomid, `|uhtmlchange|${UHTML_ID}|${renderHome(userid)}`);
 };
 

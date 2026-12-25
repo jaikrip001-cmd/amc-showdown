@@ -319,10 +319,10 @@ class Ladder extends LadderStore {
 		return user;
 	}
 
-	static getSearches(user: User) {
+	static getSearches(userid: ID) {
 		const userSearches = [];
 		for (const [formatid, formatTable] of Ladders.searches) {
-			if (formatTable.searches.has(user.id)) userSearches.push(formatid);
+			if (formatTable.searches.has(userid)) userSearches.push(formatid);
 		}
 		return userSearches;
 	}
@@ -346,11 +346,12 @@ class Ladder extends LadderStore {
 			atLeastOne = true;
 		}
 		if (!atLeastOne) games = null;
-		const searching = Ladders.getSearches(user);
+		const searching = Ladders.getSearches(user.id);
 		(connection || user).send(`|updatesearch|` + JSON.stringify({
 			searching,
 			games,
 		}));
+		Ladders.onSearchUpdate?.(user.id);
 	}
 	hasSearch(user: User) {
 		const formatid = toID(this.formatid);
@@ -584,6 +585,9 @@ export const Ladders = Object.assign(getLadder, {
 	searches,
 	challenges,
 	periodicMatchInterval,
+
+	/** the /amchome card redraws itself when this player's searches change */
+	onSearchUpdate: null as ((userid: ID) => void) | null,
 
 	// tells the client to ask the server for format information
 	formatsListPrefix: LadderStore.formatsListPrefix,

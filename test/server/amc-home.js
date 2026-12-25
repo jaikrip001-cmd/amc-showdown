@@ -227,6 +227,40 @@ describe('/amchome card', () => {
 		}
 	});
 
+	it('turns the green button into Cancel while a search is running', async () => {
+		const other = makeUser(`Card Rival ${count}`, `127.0.3.${count}`);
+		for (const u of [user, other]) Users.users.set(u.id, u);
+		other.joinRoom(room.roomid);
+		user.sendTo = (to, msg) => { sent.push(msg); };
+		const card = () => sent.filter(m => m.includes('|amchome|')).at(-1);
+		const canCancel = () => card().includes('value="/cancelsearch"');
+		const ladder = Ladders('gen9randombattle');
+		try {
+			await run('/amchome');
+			for (let i = 0; i < 2; i++) {
+				assert(!canCancel() && card().includes('value="/search gen9randombattle"'));
+				await run('/search gen9randombattle');
+				assert(canCancel() && !card().includes('value="/search gen9randombattle"'));
+				assert(card().includes('Searching for a player in Random Battle...'));
+				if (i) break;
+				await run('/cancelsearch');
+				assert(!ladder.hasSearch(user));
+			}
+			// other tabs can cancel it too
+			await run('/amchome mode blitz');
+			assert(canCancel() && card().includes('Searching for a player in Random Battle...'));
+			// finding someone ends the search
+			await Chat.parse('/search gen9randombattle', room, other, other.connections[0]);
+			assert(!ladder.hasSearch(user), 'they were matched');
+			assert(!canCancel());
+		} finally {
+			for (const roomid of [...user.games]) Rooms.get(roomid)?.destroy();
+			Ladders.cancelSearches(user);
+			other.disconnectAll();
+			other.destroy();
+		}
+	});
+
 	it('answers the first press of Showdown\'s Battle! button with the card, and searches on the second', async () => {
 		const got = [];
 		user.connections[0].send = msg => got.push(msg);
