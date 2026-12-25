@@ -1775,12 +1775,14 @@ export function activePlayers(
 export function renderActiveMenu(opts: {
 	open: boolean, viewer: ID, members: readonly ID[], invited?: readonly ID[],
 	toggleCmd: string, refreshCmd: string, inviteCmd: (id: ID) => string,
+	/** for the button that opens the list */
+	style?: string,
 	/** the invite is a 1v1 challenge, not a seat in a raid */
 	for1v1?: boolean,
 	/** the Invite button's attributes, when it doesn't just send inviteCmd */
 	inviteAttributes?: (id: ID) => string,
 }) {
-	const toggle = `<button class="button" name="send" value="${esc(opts.toggleCmd)}">` +
+	const toggle = `<button class="button" name="send" value="${esc(opts.toggleCmd)}"${opts.style ? ` style="${opts.style}"` : ''}>` +
 		`<b>Invite from active</b> ${opts.open ? '&#9652;' : '&#9662;'}</button>`;
 	if (!opts.open) return `<div style="margin:4px 0">${toggle}</div>`;
 	const refresh = ` <button class="button" name="send" value="${esc(opts.refreshCmd)}">Refresh</button>`;

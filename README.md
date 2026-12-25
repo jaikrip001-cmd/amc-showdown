@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.10** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.11** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -84,7 +84,8 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   questions together (or MATHCOUNTS Team questions), with **Team Meteor** damage boosts for the final answer (see [Team Raid](#team-raid)).
 - **My stats**: `/mystats` opens a tab with your ratings, how often you're right, and every question you got right or wrong with
   its solution. It opens by itself after a battle (see [My stats](#my-stats)).
-- **Your own team or a random one**: 1v1 Battle, Skills, Blitz and Team Raid all have a **Teams** toggle on the `/amchome` card.
+- **Your own team or a random one**: 1v1 Battle, Skills, Blitz and Team Raid all have a menu for it on the `/amchome` card,
+  under the start buttons.
 - **Ratings**: you get a math rating and a battle rating, every AMC, FAMAT Individual, MATHCOUNTS (not Team) and AIME question
   has its own rating, and your questions are picked near your math rating (see [Ratings](#ratings)).
 - **Ranks and a leaderboard**: every rating has a rank, from Sunkern up to Incineroar. `/leaderboard` has everyone (see [Ranks](#ranks)).
@@ -144,8 +145,9 @@ Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pi
 
 - **Random Battle**: the purple **Battle Mr. Commuting** button (or `/quizbot`) starts a [Gen 9] Random Battle at once. On the
   Skills and Blitz tabs the same button starts those modes.
-- **Your own team**: with **Chosen teams** on the card, the button opens the challenge window on the format you picked.
-- **Any format**: **Pick format & team** under it opens Showdown's usual challenge window for him: the normal
+- **Your own team**: pick a format other than Random Battle (or **Chosen teams** on Skills and Blitz) in the menu under the button, and
+  the button opens the challenge window on that format.
+- **Any format**: **More formats** under it opens Showdown's usual challenge window for him: the normal
   format menu, grouped by section, and your team picker. Pick both and click Challenge; he accepts at once. Random
   formats need no team; for the others he brings a legal team of his own. Typing `/challenge Mr. Commuting` (or
   `/challenge Mr. Commuting, gen9ou`) or clicking his name and **Challenge** does the same.
@@ -232,7 +234,7 @@ Starting one:
 | With teammate bots     | **Raid with Jim Bot & Crackers** on the `/amchome` card, or `/raid solo`. For one bot, click **Add** on your lobby card or `/raid addbot Jim Bot` |
 | Again                  | After a raid, everyone clicks **Raid again** for a new one with the same party                  |
 | Lobby                  | `/raid new [division]` in a chat room; others click **Join**, or you `/raid invite name` them   |
-| Random or chosen teams | The **Teams** buttons on the `/amchome` card or your lobby card (or `/raid teams chosen`). Chosen: each player picks one of their own teams in the window that opens, and the raid starts once all 3 have |
+| Random or chosen teams | The **Teams** menu on the `/amchome` card or the buttons on your lobby card (or `/raid teams chosen`). Chosen: each player picks one of their own teams in the window that opens, and the raid starts once all 3 have |
 | Invite from active     | The dropdown on the Team Raid tab or on your raid's card: everyone online, labeled Free, In a battle, Away...; click **Invite** |
 
 **The question set is the host's pick for the whole party** (the lobby host, the challenger, or in Find a battle the
@@ -441,6 +443,13 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.11: The format and team menu is in one spot
+- The format and team choice is now right under the big button in both boxes, instead of a row at the top for one and a button at the
+  bottom for the other. On 1v1 Battle it's one menu, **Format & team**: Random Battle, or OU, Ubers, VGC and more with your own team.
+  Picking in one box changes both.
+- Mr. Commuting's **Pick format & team** button is now **More formats**, next to that menu.
+- The small buttons in each box have its color, so they stand out, and a line separates playing people from playing bots.
 
 ### 2.12.10: Invite from active on every tab
 - **Invite from active** is now under the green button on every tab of the `/amchome` card, not only on a raid's card. It lists everyone

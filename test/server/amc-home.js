@@ -69,6 +69,25 @@ describe('/amchome card', () => {
 		}
 	});
 
+	it('has the format and team menu in the same spot in both boxes', async () => {
+		await run('/amchome');
+		const boxes = () => sent.at(-1).split('border-left:5px solid').slice(1);
+		const label = html => /<br \/><span[^>]*>[^<]*<\/span><\/button><div><details[^>]*><summary[^>]*><small>([^<]*)<\/small> <b>([^<]*)<\/b>/.exec(html)?.slice(1);
+		for (const [mode, name, random, chosen, pick] of [
+			['battle', 'Format &amp; team:', 'Random Battle', 'Ubers (your team)', 'format gen9ubers'],
+			['skills', 'Teams:', 'Random teams', 'Chosen teams', 'teams chosen'],
+			['blitz', 'Teams:', 'Random teams', 'Chosen teams', 'teams chosen'],
+			['raid', 'Teams:', 'Random teams', 'Chosen teams', 'raidteams chosen'],
+		]) {
+			await run(`/amchome mode ${mode}`);
+			await run(mode === 'raid' ? '/amchome raidteams random' : '/amchome format random');
+			for (const box of boxes()) assert.deepEqual(label(box), [name, random], mode);
+			await run(`/amchome ${pick}`);
+			for (const box of boxes()) assert.deepEqual(label(box), [name, chosen], mode);
+			assert(!sent.at(-1).includes('<b>Teams:</b>'), 'no separate row above');
+		}
+	});
+
 	it('has the bot difficulty in a dropdown', async () => {
 		await run('/amchome');
 		await run('/amchome bot hard');

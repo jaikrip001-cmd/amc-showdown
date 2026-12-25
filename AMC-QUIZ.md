@@ -36,7 +36,7 @@ Every problem card has clickable buttons for these (A-E and Skip, plus a click-t
 - `/study` goes over the questions you missed, by set, with no clock and no rating changes. `/study aime` practices every AIME problem.
 
 ## Playing alone: Mr. Commuting
-The `/amchome` card's **Pick format & team** button opens the client's challenge window for him (`/challenge Mr.
+The `/amchome` card's **More formats** button opens the client's challenge window for him (`/challenge Mr.
 Commuting` run client-side: `name="parseCommand"` for the old client, `data-cmd` for the new one); the server answers
 `userdetails` for him as online so that window opens.
 `/quizbot [easy|normal|hard]` (or `/mrcommuting`, `/amcbot`, or the Solo row on the `/amchome` card) starts a [Gen 9]
@@ -114,7 +114,8 @@ more zip and a restart. `difficulty.json` is optional and takes the ids in those
 and number. The same files hold the Target and Team problems. `exports.mathcountsdata` sets another folder.
 
 ## Random or chosen teams on the card
-The **Teams** toggle on the 1v1 Battle, Skills and Blitz tabs (`/amchome teams random|chosen`) picks which format the buttons use. With
+The menu under the start buttons picks which format they use: `/amchome format random|[format]` on 1v1 Battle, `/amchome teams
+random|chosen` on Skills and Blitz. It's in both boxes, but it's one setting. With
 chosen teams, **Find an opponent** runs `/findopponent [format]`, which opens the client's own team window (`server/team-picker.ts`)
 and searches with the team picked there. The formats on 1v1 Battle's menu are `CHOSEN_FORMATS` in `server/chat-plugins/amc-home.ts`.
 Team Raid has its own toggle, because there the host picks for everyone.
