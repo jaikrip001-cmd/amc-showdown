@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.4** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.5** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -168,6 +168,7 @@ How he plays:
     252 Atk / 4 Def / 252 Spe, Close Combat / Megahorn / First Impression / Stone Edge (Pin Missile in Gen 6).
   - The signature skips the format's rules, and Tera, Gigantamax and Mega Evolution work for it in any gen. Each has
     15 singles and 15 doubles partners; the ones the format or gen allows come first.
+- If he has a Contrary Serperior, it holds [Dunce Cap](#dunce-cap): his wrong answers raise its stats instead of yours.
 - **Bring 6, pick 4 (or 3)**: at team preview (VGC, Doubles, 1v1, BSS...) he always brings his signature and fills
   the rest with his best matchups against your team, leading with the best one.
 - In doubles he picks a move and target for both Pokémon (Helping Hand and the like go to his partner). He sends in
@@ -437,6 +438,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.5: Mr. Commuting's Serperior wears the Dunce Cap
+- When Mr. Commuting has a **Contrary** Serperior, it holds **Dunce Cap**, so his wrong answers raise its stats while it's in. It
+  shows up as often as before, and keeps its usual item in formats that don't allow the cap.
 
 ### 2.12.4: Lobby chat survives restarts
 - The lobby's recent chat (up to about 100 messages) is still there after the server restarts. Before, it was only kept in memory.

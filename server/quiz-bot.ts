@@ -239,6 +239,12 @@ function partnerSets(sig: Signature, format: Format): PokemonSet[] {
 	return sets;
 }
 
+/** His Serperior holds Dunce Cap: with Contrary, his wrong answers raise its stats. Any other set stays as it is. */
+export function withDunceCap(set: PokemonSet, dex: ModdedDex): PokemonSet {
+	if (dex.species.get(set.species).id !== 'serperior' || toID(set.ability) !== 'contrary') return set;
+	return { ...set, item: 'Dunce Cap' };
+}
+
 export interface BotTeam {
 	/** packed team, '' for "let the format make one" */
 	team: string;
@@ -272,7 +278,7 @@ export function makeBotTeam(
 			if (picked.length >= generated.length) break;
 			const base = dex.species.get(set.species).baseSpecies;
 			if (seen.has(base)) continue;
-			picked.push(set);
+			picked.push(withDunceCap(set, dex));
 			seen.add(base);
 		}
 		return { team: Teams.pack(Utils.shuffle(picked)), signature: sig };
@@ -300,9 +306,12 @@ export function makeBotTeam(
 			}
 			for (const raw of sets) {
 				if (team.length >= room) break;
-				const set: PokemonSet = Utils.deepClone(raw);
+				let set: PokemonSet = Utils.deepClone(raw);
 				if (level) set.level = level;
 				else delete (set as any).level; // the format's own default (100)
+				// a format that doesn't allow the cap keeps the usual item
+				const capped = withDunceCap(set, dex);
+				if (capped !== set && !validator.validateSet(Utils.deepClone(capped), {})) set = capped;
 				const base = dex.species.get(set.species).baseSpecies;
 				if (species.has(base) || (itemClause && set.item && items.has(toID(set.item)))) continue;
 				if (validator.validateSet(Utils.deepClone(set), {})) continue;

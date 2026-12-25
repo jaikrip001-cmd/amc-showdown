@@ -1,0 +1,70 @@
+'use strict';
+
+const assert = require('assert').strict;
+const { makeUser } = require('../users-utils');
+const QuizBot = require('../../dist/server/quiz-bot');
+const { Teams } = require('../../dist/sim/teams');
+const { TeamValidator } = require('../../dist/sim/team-validator');
+
+const sleep = ms => new Promise(resolve => { setTimeout(resolve, ms); });
+
+describe(`Mr. Commuting's Serperior`, () => {
+	const serperior = {
+		name: 'Serperior', species: 'Serperior', item: 'Leftovers', ability: 'Contrary', gender: '', nature: 'Timid', level: 80,
+		moves: ['Leaf Storm', 'Glare', 'Synthesis', 'Dragon Pulse'],
+		evs: { hp: 4, atk: 0, def: 0, spa: 252, spd: 0, spe: 252 }, ivs: { hp: 31, atk: 0, def: 31, spa: 31, spd: 31, spe: 31 },
+	};
+	const dex = Dex.forFormat('gen9ou');
+	let generate, user, room;
+	beforeEach(() => {
+		generate = Teams.generate;
+	});
+	afterEach(() => {
+		Teams.generate = generate;
+		room?.destroy();
+		room = null;
+		if (user) {
+			user.disconnectAll();
+			user.destroy();
+			user = null;
+		}
+	});
+
+	it('holds Dunce Cap with Contrary, and nobody else does', () => {
+		assert.equal(QuizBot.withDunceCap(serperior, dex).item, 'Dunce Cap');
+		assert.equal(serperior.item, 'Leftovers', 'the original set is left alone');
+		for (const other of [{ ...serperior, ability: 'Overgrow' }, { ...serperior, species: 'Malamar', name: 'Malamar' }]) {
+			assert.equal(QuizBot.withDunceCap(other, dex), other);
+		}
+	});
+
+	it('has it on teams that pass the format checks, and its usual item where the cap is banned', () => {
+		for (const [format, item] of [['gen9ou', 'Dunce Cap'], ['gen9ou@@@-Dunce Cap', 'Leftovers']]) {
+			const others = generate.call(Teams, 'gen9randombattle').filter(set => set.species !== 'Serperior');
+			Teams.generate = (...args) => [serperior, ...(args.length ? generate.apply(Teams, args) : others)];
+			const { team } = QuizBot.makeBotTeam(format, 40, null);
+			const sets = Teams.unpack(team);
+			assert.equal(sets.find(set => set.species === 'Serperior').item, item, format);
+			assert.equal(TeamValidator.get(format).validateTeam(sets), null);
+		}
+	});
+
+	for (const format of ['gen9randombattle', 'gen9amcrandomskills']) {
+		it(`gets stronger from his wrong answers in ${format}`, async () => {
+			user = makeUser('Cap Tester');
+			Users.users.set(user.id, user);
+			const team = Teams.pack([QuizBot.withDunceCap(serperior, dex)]);
+			room = Rooms.createBattle({
+				format, players: [{ user, team: '' }], quizBot: { difficulty: 'easy', team }, challengeType: 'challenge',
+			});
+			await sleep(50);
+			const skill = { result: 'wrong', tier: 'Easy', damage: 0.5, stat: 'spa', boost: 1 };
+			void room.battle.stream.write(room.battle.skills ? `>quizskill p2 ${JSON.stringify(skill)}` : '>quizresult p2 wrong spa');
+			await sleep(50);
+			const log = room.log.log.join('\n');
+			assert.match(log, /Serperior's Dunce Cap activated! Wait—Contrary turned its confusion into confidence!/);
+			assert.match(log, /\|-boost\|p2a: Serperior\|spa\|1/);
+			assert(!/\|-boost\|p1a/.test(log), 'and the player gets nothing');
+		});
+	}
+});
