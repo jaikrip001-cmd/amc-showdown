@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.13** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.14** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -443,6 +443,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.14: One Problems button
+- On 1v1 Battle and Skills, the Problems label and its menu are now one blue dropdown button, like `Problems (1133): AMC 10`.
+- Open menus on the card show the current pick in the menu's color.
 
 ### 2.12.13: Clearer lines on the card
 - Thick lines on the `/amchome` card now separate its three parts: the modes, the problems and the start buttons. Thin lines separate what's

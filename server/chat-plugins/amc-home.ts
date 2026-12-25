@@ -85,8 +85,6 @@ const OPTION_STYLES = {
 	people: 'background:#dff3e4;color:#17512a;border:2px solid #2e9e4f;text-shadow:none',
 	bot: 'background:#ebe2fa;color:#3f2478;border:2px solid #7446c4;text-shadow:none',
 };
-/** The Problems menu: blue, like everything that's picked on the card */
-const PROBLEMS_STYLE = 'background:#e1ebfc;color:#173a7a;border:2px solid #2f6fd6;text-shadow:none';
 const SMALL_STYLE = 'font-size:9pt;padding:1px 6px';
 
 function button(cmd: string, label: string, opts: { active?: boolean, small?: boolean } = {}) {
@@ -175,7 +173,7 @@ function welcomeSteps(userid: string) {
 		steps.map((text, i) => `<div style="margin-top:4px">${step(userid, i + 1)}${text}</div>`).join('') +
 		`<div style="margin-top:6px">${button('/tutorial skip', 'Skip', { small: true })}</div></div>`;
 }
-/** "Problems (1133):", which starts the same row on every tab. */
+/** "Problems (1133):", which starts the row on Blitz and Team Raid. On the other tabs it's on the menu itself. */
 function problemsLabel(userid: string, count: number) {
 	return `${step(userid, 2)}<b>Problems (${count}):</b>`;
 }
@@ -369,9 +367,10 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 		`No problems match this yet. Try another ${level === 'famat' ? 'test or division' : 'level'}.`;
 	const levels = QuizGate.LEVELS.map(l => [l, levelLabel(l)] as [string, string]);
 	const skills = mode === 'skills';
-	// narrow enough to open next to the label: a wider list would drop to the next line, away from the pointer
-	let problems = `<div>${problemsLabel(userid, count)} ${menuStrut(PROBLEMS_STYLE)}` +
-		`${QuizGate.picker('From', levels, level, l => `/amchome level ${l}`, PROBLEMS_STYLE, 230)}</div>`;
+	// one blue button, "Problems (1133): AMC 10", that opens the list. The list is narrow enough to open next to the welcome's
+	// step number: a wider one would drop to the next line, away from the pointer
+	let problems = `<div>${step(userid, 2)}${menuStrut(ACTIVE_STYLE)}` +
+		`${QuizGate.picker(`Problems (${count})`, levels, level, l => `/amchome level ${l}`, ACTIVE_STYLE, 300)}</div>`;
 	if (level === 'famat') {
 		let divisions: string[] = QuizGate.FAMAT_DIVISIONS;
 		let tests: string[] = QuizGate.FAMAT_TESTS;

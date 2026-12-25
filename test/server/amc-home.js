@@ -62,7 +62,7 @@ describe('/amchome card', () => {
 		for (const mode in starts) {
 			await run(`/amchome mode ${mode}`);
 			const card = sent.at(-1);
-			assert.match(card, /<b>Problems \(\d+\):<\/b>/, mode);
+			assert.match(card, /<(b|small)>Problems \(\d+\):<\/\1>/, mode);
 			const [people, bot] = card.split('border-left:5px solid').slice(1);
 			assert(people.includes(`value="${starts[mode][0]}"`) && !people.includes('&#129302;'), mode);
 			assert(bot.includes(`value="${starts[mode][1]}"`) && bot.includes('>&#129302; '), mode);
@@ -93,7 +93,7 @@ describe('/amchome card', () => {
 		for (const mode of ['battle', 'skills']) {
 			await run(`/amchome mode ${mode}`);
 			await run('/amchome level 12');
-			assert.match(sent.at(-1), /<summary[^>]*><small>From:<\/small> <b>AMC 12<\/b>/, mode);
+			assert.match(sent.at(-1), /<summary[^>]*><small>Problems \(\d+\):<\/small> <b>AMC 12<\/b>/, mode);
 			for (const level of ['8', '10', 'mix', 'famat', 'target', 'aime']) {
 				assert(sent.at(-1).includes(`value="/amchome level ${level}"`), level);
 			}
