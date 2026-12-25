@@ -80,17 +80,17 @@ describe('/amchome card', () => {
 			return found[0].slice(1);
 		};
 		for (const [mode, name, random, chosen, pick] of [
-			['battle', 'Format &amp; team:', 'Random Battle', 'Ubers (your team)', 'format gen9ubers'],
+			['battle', 'Format &amp; team:', 'Random Battle', 'Your own team', 'teams chosen'],
 			['skills', 'Teams:', 'Random teams', 'Chosen teams', 'teams chosen'],
 			['blitz', 'Teams:', 'Random teams', 'Chosen teams', 'teams chosen'],
 			['raid', 'Teams:', 'Random teams', 'Chosen teams', 'raidteams chosen'],
 		]) {
 			await run(`/amchome mode ${mode}`);
-			await run(mode === 'raid' ? '/amchome raidteams random' : '/amchome format random');
+			await run(mode === 'raid' ? '/amchome raidteams random' : '/amchome teams random');
 			assert.deepEqual(label(), [name, random], mode);
 			await run(`/amchome ${pick}`);
 			assert.deepEqual(label(), [name, chosen], mode);
-			assert.equal(sent.at(-1).includes('More formats</button>'), mode === 'battle', mode);
+			assert.equal(sent.at(-1).includes('More formats</button>'), false, 'the big button opens the same window');
 		}
 	});
 
@@ -144,25 +144,56 @@ describe('/amchome card', () => {
 
 	it('has a Teams toggle on every 1v1 tab, which changes what Start and Solo open', async () => {
 		const formats = { battle: 'gen9ou', skills: 'gen9amcskills', blitz: 'gen9mathcountsblitzchosenteams' };
+		const starts = {
+			battle: 'data-cmd="/challenge an opponent, gen9ou"', skills: 'value="/findopponent gen9amcskills"',
+			blitz: 'value="/findopponent gen9mathcountsblitzchosenteams"',
+		};
 		for (const mode in formats) {
 			await run(`/amchome mode ${mode}`);
 			await run(`/amchome teams chosen`);
 			const card = sent.at(-1);
-			assert(card.includes(`value="/findopponent ${formats[mode]}"`), mode);
+			assert(card.includes(starts[mode]), mode);
 			assert(card.includes(`data-cmd="/challenge Mr. Commuting, ${formats[mode]}"`), mode);
 			assert(!card.includes('value="/search'), mode);
 			await run(`/amchome view chosenrules`);
 			await run(`/amchome view main`);
-			assert(sent.at(-1).includes(`value="/findopponent ${formats[mode]}"`), `Back goes to ${mode}`);
+			assert(sent.at(-1).includes(starts[mode]), `Back goes to ${mode}`);
 			await run(`/amchome teams random`);
-			assert(!sent.at(-1).includes('/findopponent'), mode);
+			assert(!sent.at(-1).includes(starts[mode]), mode);
 		}
-		await run(`/amchome mode battle`);
-		await run(`/amchome teams chosen`);
-		await run(`/amchome format gen9doublesou`);
-		assert(sent.at(-1).includes(`value="/findopponent gen9doublesou"`));
-		await run(`/amchome format gen9randombattle`);
-		assert(sent.at(-1).includes(`value="/findopponent gen9doublesou"`), 'only formats on the menu');
+	});
+
+	it('searches with the format and team picked in the challenge window', async () => {
+		const windows = [], popups = [];
+		user.sendTo = (to, msg) => { sent.push(msg); };
+		user.send = msg => { if (/^\|pm\| (an opponent|Team Picker)\|/.test(msg)) windows.push(msg); };
+		user.popup = msg => popups.push(msg);
+		user.connections[0].popup = msg => popups.push(msg);
+		Users.users.set(user.id, user);
+		const details = JSON.parse(await new Promise(resolve => {
+			user.connections[0].send = msg => { if (msg.startsWith('|queryresponse|userdetails|')) resolve(msg.slice(27)); };
+			void run('/cmd userdetails anopponent');
+		}));
+		assert(details.rooms, 'the client opens the window only for someone online');
+		assert.equal(details.name, 'an opponent');
+
+		await run('/amchome mode battle');
+		await run('/amchome teams chosen');
+		await run('/utm Garchomp||leftovers|roughskin|earthquake|Adamant|252,252,,,4,|||||');
+		await run('/challenge anopponent, gen9ubers');
+		assert(Ladders('gen9ubers').hasSearch(user), popups.at(-1));
+		assert(windows.at(-1).startsWith('|pm| an opponent|') && windows.at(-1).endsWith('|/challenge'), 'the window closes');
+		await run('/cancelsearch');
+		assert(sent.filter(m => m.includes('|amchome|')).at(-1).includes('data-cmd="/challenge an opponent, gen9ubers"'), 'it opens on that format next time');
+
+		await run('/utm Garchomp||leftovers|roughskin|spore|Adamant|252,252,,,4,|||||');
+		await run('/challenge anopponent, gen9ou');
+		assert(!Ladders('gen9ou').hasSearch(user));
+		assert.match(windows.at(-1), /^\|pm\| Team Picker\|.*\/challenge gen9ou\|/, 'pick another team after a rejected one');
+
+		await run('/challenge anopponent, gen9ou@@@Sleep Clause Mod');
+		assert.match(popups.at(-1), /can't search for an opponent/);
+		assert.equal(Ladders.getSearches(user.id).length, 0);
 	});
 
 	it('picks a team in the team window, then searches with it', async () => {

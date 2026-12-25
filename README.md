@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.20** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.21** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -118,7 +118,7 @@ From top to bottom:
    - **Purple, to play bots right away:** **Battle Mr. Commuting**, or **Raid with Jim Bot & Crackers**.
 
 Next to the problems is a menu for a random team or your own, which both start buttons use. On 1v1 Battle it's **Format & team**:
-Random Battle, or OU, Ubers, VGC and more with your own team.
+Random Battle, or **Your own team**, where the start buttons open Showdown's window to pick any format and one of your teams.
 
 - **Invite from active**, under the green button, lists everyone online, labeled Free, In a battle, Away and so on. **Invite** challenges
   them to what your card is set to, or invites them to your raid.
@@ -168,8 +168,8 @@ Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pi
 
 - **Random Battle**: the purple **Battle Mr. Commuting** button (or `/quizbot`) starts a [Gen 9] Random Battle at once. On the
   Skills and Blitz tabs the same button starts those modes.
-- **Your own team**: pick a format other than Random Battle (or **Chosen teams** on Skills and Blitz) in the menu next to the problems, and
-  the button opens the challenge window on that format.
+- **Your own team**: pick **Your own team** (or **Chosen teams** on Skills and Blitz) in the menu next to the problems, and
+  the button opens the challenge window, where you pick your team.
 - **Any format**: **More formats** under the button opens Showdown's usual challenge window for him: the normal
   format menu, grouped by section, and your team picker. Pick both and click Challenge; he accepts at once. Random
   formats need no team; for the others he brings a legal team of his own. Typing `/challenge Mr. Commuting` (or
@@ -470,6 +470,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.21: Simpler lists on the card
+- The **Problems** list has one choice per line, with a scrollbar, instead of rows of buttons.
+- **Format & team** has 2 choices: **Random Battle** and **Your own team**. With your own team, **Find an opponent** and **Battle Mr. Commuting**
+  both open Showdown's window with its Format and Team menus, so every format you can search for works, not just 9.
 
 ### 2.12.20: Problems menu on Team Raid
 - On the **Team Raid** tab, **FAMAT Team** and **MATHCOUNTS Team** are now in one blue **Problems** menu, like on the other tabs, with **Teams**

@@ -119,10 +119,12 @@ more zip and a restart. `difficulty.json` is optional and takes the ids in those
 and number. The same files hold the Target and Team problems. `exports.mathcountsdata` sets another folder.
 
 ## Random or chosen teams on the card
-The menu under the start buttons picks which format they use: `/amchome format random|[format]` on 1v1 Battle, `/amchome teams
-random|chosen` on Skills and Blitz. It's in both boxes, but it's one setting. With
-chosen teams, **Find an opponent** runs `/findopponent [format]`, which opens the client's own team window (`server/team-picker.ts`)
-and searches with the team picked there. The formats on 1v1 Battle's menu are `CHOSEN_FORMATS` in `server/chat-plugins/amc-home.ts`.
+The menu next to the problems picks which teams both start buttons use: `/amchome teams random|chosen`. With chosen teams, **Find an
+opponent** opens one of the client's own windows (`server/team-picker.ts`) and searches with what's picked there:
+- On Skills and Blitz, `/findopponent [format]` opens the team window for that format.
+- On 1v1 Battle, the button runs `/challenge an opponent, [format]` in the client, which opens its challenge window with every format and your
+  teams. "an opponent" isn't a user: the server answers `userdetails` for them, and `/challenge anopponent, [format]` searches.
+
 Team Raid has its own toggle, because there the host picks for everyone.
 
 **Invite from active** on those tabs sends Showdown's own challenge (`/amchome invite [name]`, or the client's challenge window with

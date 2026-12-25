@@ -42,6 +42,10 @@ export const crqHandlers: { [k: string]: Chat.CRQHandler } = {
 				status: 'Quiz bot: challenge me in any format',
 			};
 		}
+		if (toID(target) === TeamPicker.SEARCH_ID) {
+			// the same for the window that searches for an opponent
+			return { id: target, userid: TeamPicker.SEARCH_ID, name: TeamPicker.SEARCH_NAME, group: ' ', rooms: {} };
+		}
 		if (!trustable || !targetUser) {
 			return {
 				id: target,
@@ -1682,6 +1686,8 @@ export const commands: Chat.ChatCommands = {
 			if (error) return this.popupReply(error);
 			return;
 		}
+		// the window that searches for an opponent, with the format and team picked in it (see team-picker.ts)
+		if (toID(targetUsername) === TeamPicker.SEARCH_ID) return this.parse(`/findopponent picked ${formatName}`);
 		if (!targetUser?.connected) {
 			return this.popupReply(this.TL`The user '${targetUsername}' was not found.`);
 		}

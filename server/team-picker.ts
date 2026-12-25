@@ -5,9 +5,14 @@
  * a challenge from a name that isn't a real user: the client shows its usual team menu for that format, and the accept
  * button sends the team, then "/accept <that name>". Team Raid lobbies have their own (see TeamRaid.openTeamPicker).
  * This one is for searches: the "Find an opponent" button on the /amchome card, with chosen teams.
+ *
+ * On 1v1 Battle, where you pick the format too, that button opens the client's "Challenge ...?" window instead, which has both
+ * menus. It's addressed to SEARCH_NAME, which isn't a user either: challenging them searches (see /challenge).
  */
 export const PICKER_NAME = 'Team Picker';
 export const PICKER_ID = 'teampicker';
+export const SEARCH_NAME = 'an opponent';
+export const SEARCH_ID = 'anopponent';
 
 /** userid -> the format they're picking a team for, while the window is open */
 const picking = new Map<ID, ID>();
