@@ -215,6 +215,9 @@ function signatureSet(sig: Signature, dex: ModdedDex, level?: number): PokemonSe
 	return set;
 }
 
+/** how often Serperior, with its Dunce Cap, is one of the partners */
+const SERPERIOR_CHANCE = 1 / 3;
+
 /** Shuffled random-battle sets for the signature's partners that exist in the format's gen. */
 function partnerSets(sig: Signature, format: Format): PokemonSet[] {
 	const dex = Dex.forFormat(format);
@@ -228,12 +231,20 @@ function partnerSets(sig: Signature, format: Format): PokemonSet[] {
 	}
 	if (!generator) return [];
 	const sets: PokemonSet[] = [];
-	for (const id of Utils.shuffle([...(doubles ? sig.partners.doubles : sig.partners.singles)])) {
+	const ids = Utils.shuffle([...(doubles ? sig.partners.doubles : sig.partners.singles)]);
+	if (Math.random() < SERPERIOR_CHANCE) {
+		// a few sets to pick from where they're checked, since some formats ban Tera Blast, which half of them have
+		ids.unshift(...Array(format.team ? 1 : 5).fill('serperior'));
+	}
+	for (const id of ids) {
 		// partners from later gens (Koraidon in a Gen 7 format) are skipped
 		const species = dex.species.get(id);
 		if (!species.exists || species.gen > dex.gen) continue;
 		try {
-			sets.push(generator.randomSet(id, {}, false, doubles) as PokemonSet);
+			const set = generator.randomSet(id, {}, false, doubles) as PokemonSet;
+			// Gen 5's has no Contrary, so there's no joke
+			if (id === 'serperior' && withDunceCap(set, dex) === set) continue;
+			sets.push(set);
 		} catch {}
 	}
 	return sets;
@@ -272,7 +283,8 @@ export function makeBotTeam(
 			return { team: '', signature: null };
 		}
 		if (!sig || !generated.length) return { team: '', signature: null };
-		const picked = [signatureSet(sig, dex, sig.randomLevel), ...partnerSets(sig, format)].slice(0, generated.length);
+		const picked = [signatureSet(sig, dex, sig.randomLevel), ...partnerSets(sig, format)].slice(0, generated.length)
+			.map(set => withDunceCap(set, dex));
 		const seen = new Set(picked.map(set => dex.species.get(set.species).baseSpecies));
 		for (const set of generated) {
 			if (picked.length >= generated.length) break;

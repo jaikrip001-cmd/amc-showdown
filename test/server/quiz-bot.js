@@ -49,6 +49,17 @@ describe(`Mr. Commuting's Serperior`, () => {
 		}
 	});
 
+	it('joins every signature Pokemon, with the cap in random formats too', () => {
+		for (const signature of QuizBot.SIGNATURES) {
+			const items = [];
+			for (let i = 0; i < 100 && !items.length; i++) {
+				const sets = Teams.unpack(QuizBot.makeBotTeam('gen9randombattle', 40, signature).team);
+				items.push(...sets.filter(set => set.species === 'Serperior').map(set => set.item));
+			}
+			assert.deepEqual(items, ['Dunce Cap'], signature.species);
+		}
+	});
+
 	for (const format of ['gen9randombattle', 'gen9amcrandomskills']) {
 		it(`gets stronger from his wrong answers in ${format}`, async () => {
 			user = makeUser('Cap Tester');
