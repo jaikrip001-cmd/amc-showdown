@@ -610,7 +610,7 @@ export function renderFullPage(
 		`<button class="button" type="submit" style="font-size:18px;padding:8px 22px"><b>Submit</b></button> ` +
 		`<button class="button" name="send" value="/msgroom ${roomid},/answer skip ${tag}" style="font-size:16px;padding:8px 16px">Skip</button></form>` +
 		status +
-		`<div style="margin:12px 0"><button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button> ` +
+		`<div style="margin:12px 0">${QuizGate.roomLink(roomid, '&#8617; Back to battle')} ` +
 		`${report(q, roomid)} <small>Pick your move in the battle. ${clock}</small></div></div>`;
 }
 export function renderFullPageWaiting(
@@ -618,7 +618,7 @@ export function renderFullPageWaiting(
 ) {
 	return `<div class="pad" style="max-width:900px;margin:0 auto"><h2>&#9876;&#65039; ${esc(note)}</h2>` + status +
 		`<p>Your next part shows up here as soon as the next round starts.</p>` +
-		(roomid ? `<button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button>` : ``) + `</div>`;
+		(roomid ? `${QuizGate.roomLink(roomid, '&#8617; Back to battle')}` : ``) + `</div>`;
 }
 
 export function renderMeteorResolved(q: TeamQuestion, typed: string | undefined, right: boolean) {

@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.23** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.24** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -472,6 +472,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.24: Show problem works in the feedback list
+- **Show problem**, the Open / Done / All tabs, Refresh and **Back to the list** on `/feedbacklist` did nothing in the
+  classic Showdown client: its page tabs ignore buttons that open another tab. They're links now, which both clients
+  open. The same fix covers **Back to battle** on the Fullscreen tabs and the "this battle" answers page.
 
 ### 2.12.23: Space above the slider
 - The lists on the card and in battles open a little lower, so their scrollbar doesn't touch the button above it.

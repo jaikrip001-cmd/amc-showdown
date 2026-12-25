@@ -347,7 +347,7 @@ function renderBattle(history: QuizHistory.PlayerHistory, state: StatsState, roo
 		const entry = history.entries.get(QuizHistory.keyOf(answer))!;
 		return renderRow(entry, answer, state);
 	});
-	const back = room ? ` <button class="button" name="joinRoom" value="${room.roomid}">&#8617; Back to battle</button>` : ``;
+	const back = room ? ` ${QuizGate.roomLink(room.roomid, '&#8617; Back to battle')}` : ``;
 	return `<p><b>${right}/${answers.length} right</b> in this battle${back}</p>${rows.join('')}`;
 }
 

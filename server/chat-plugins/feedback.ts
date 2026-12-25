@@ -190,7 +190,7 @@ function notifyAdmins(entry: FeedbackEntry) {
 		`sent feedback (${FEEDBACK_KINDS[entry.reason] || entry.reason})`;
 	const text = `${entry.user} ${what}${entry.note ? `: "${entry.note.slice(0, 120)}"` : ''}`;
 	const html = `<div class="broadcast-blue"><small>&#128681; ${Utils.escapeHTML(text)} &mdash; ` +
-		`<button class="button" name="joinRoom" value="view-feedbacklist">Open the feedback list</button></small></div>`;
+		`${QuizGate.roomLink('view-feedbacklist', 'Open the feedback list')}</small></div>`;
 	Rooms.get('staff')?.add(`|html|${html}`).update();
 	// also a private message from the server to each admin who's online, since the staff room is easy to miss
 	for (const u of Users.users.values()) {
@@ -271,10 +271,10 @@ function renderList(filter: ListFilter) {
 	const open = entries.filter(e => !e.done).length;
 	const tabs = (['open', 'done', 'all'] as ListFilter[]).map(f => f === filter ?
 		`<button class="button disabled" disabled><b>${f[0].toUpperCase() + f.slice(1)}</b></button>` :
-		`<button class="button" name="joinRoom" value="view-feedbacklist-${f}">${f[0].toUpperCase() + f.slice(1)}</button>`)
+		QuizGate.roomLink(`view-feedbacklist-${f}`, f[0].toUpperCase() + f.slice(1)))
 		.join(' ');
 	let buf = `<div class="pad"><h2>&#128681; Feedback (${open} open)</h2><p>${tabs} ` +
-		`<button class="button" name="joinRoom" value="view-feedbacklist-${filter}"><i class="fa fa-refresh"></i> Refresh</button></p>` +
+		`${QuizGate.roomLink(`view-feedbacklist-${filter}`, '<i class="fa fa-refresh"></i> Refresh')}</p>` +
 		`<p><small>Also saved on the server in <code>${LOG_PATH}</code>.</small></p>`;
 
 	// problem reports, grouped by problem, most-reported first
@@ -301,8 +301,7 @@ function renderList(filter: ListFilter) {
 			`<small>(${list.length} report${list.length === 1 ? '' : 's'}, latest ${ago(Math.max(...list.map(e => e.time)))}; ` +
 			`answer key: ${Utils.escapeHTML(list[0].answer || '?')}; id <code>${Utils.escapeHTML(qid)}</code>)</small>` +
 			`<div>${reasons.join(' &middot; ')}</div>${notes.join('')}` +
-			`<div style="margin-top:3px"><button class="button" name="joinRoom" value="view-feedbacklist-q-${list[0].id}">` +
-			`Show problem</button> ` +
+			`<div style="margin-top:3px">${QuizGate.roomLink(`view-feedbacklist-q-${list[0].id}`, 'Show problem')} ` +
 			(allDone ? button(`/feedbackdone undo ${ids}`, 'Reopen') : button(`/feedbackdone ${ids}`, '&#10003; Mark done')) +
 			`</div></div>`;
 	}
@@ -326,8 +325,7 @@ const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
 function renderProblemPage(qid: string) {
 	const list = entries.filter(e => e.qid === qid);
 	const q = findQuestion(qid);
-	let buf = `<div class="pad" style="max-width:1000px"><p><button class="button" name="joinRoom" value="view-feedbacklist">` +
-		`&#8617; Back to the list</button></p>`;
+	let buf = `<div class="pad" style="max-width:1000px"><p>${QuizGate.roomLink('view-feedbacklist', '&#8617; Back to the list')}</p>`;
 	if (!q) {
 		buf += `<h2>${Utils.escapeHTML(list[0]?.title || qid)}</h2><p>This problem isn't in the question data any more.</p>`;
 	} else {

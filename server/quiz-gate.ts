@@ -785,6 +785,15 @@ export function imageDataUri(q: QuizQuestion): string {
 
 const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
 
+/**
+ * A button that opens a room or page. Pages (view-...) must use this instead of <button name="joinRoom">: the old
+ * client's page tabs don't handle joinRoom buttons, so those did nothing there. Both clients open links to their own
+ * host as tabs.
+ */
+export function roomLink(roomid: string, label: string, style = '') {
+	return `<a class="button" href="/${esc(roomid)}" style="text-decoration:none${style ? `;${style}` : ''}">${label}</a>`;
+}
+
 /** Small "Report" button for a problem (missing choices, wrong key...): /reportquestion, see chat-plugins/feedback. */
 export function reportButton(id: string, roomid = '') {
 	const cmd = roomid ? `/msgroom ${roomid},/reportquestion ${id}` : `/reportquestion ${id}`;
@@ -993,14 +1002,14 @@ export function renderFullPage(q: QuizQuestion, left: number, total: number, roo
 		(q.typed ? '' : renderTimer(left, total, 1000)) +
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` +
 		answer +
-		`<div style="margin:12px 0"><button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button> ` +
+		`<div style="margin:12px 0">${roomLink(roomid, '&#8617; Back to battle')} ` +
 		`${reportButton(q.id, roomid)} <small>${clock}</small></div></div>`;
 }
 
 export function renderFullPageEmpty(roomid: string | null): string {
 	return `<div class="pad" style="max-width:700px;margin:0 auto"><h2>&#128208; No question right now</h2>` +
 		`<p>Your next problem appears here when you pick a move or switch in a battle.</p>` +
-		(roomid ? `<button class="button" name="joinRoom" value="${roomid}">&#8617; Back to battle</button>` : ``) + `</div>`;
+		(roomid ? `${roomLink(roomid, '&#8617; Back to battle')}` : ``) + `</div>`;
 }
 
 export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome, forSwitch = false, skill?: SkillTier): string {
