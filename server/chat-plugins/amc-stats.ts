@@ -95,7 +95,7 @@ const esc = Utils.escapeHTML;
 const IMG_STYLE = 'max-width:100%;background:#fff;border-radius:3px';
 
 /** the same blue as the active button on the /amchome card */
-const ACTIVE_STYLE = 'background:#2f6fd6;color:#fff;border-color:#1f4f9e;font-weight:bold';
+const ACTIVE_STYLE = 'background:#2f6fd6;color:#fff;text-shadow:none;border-color:#1f4f9e;font-weight:bold';
 
 function button(cmd: string, label: string, active = false) {
 	return `<button class="button" name="send" value="/mystats ${esc(cmd)}" style="margin:1px${active ? `;${ACTIVE_STYLE}` : ''}">` +

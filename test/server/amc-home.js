@@ -118,6 +118,16 @@ describe('/amchome card', () => {
 		assert.deepEqual(lines(), withMenus, 'FAMAT has menus under the problem sets');
 	});
 
+	it('has no text shadow on colored buttons, where it would smear white text', async () => {
+		await run('/amchome');
+		for (const mode of ['battle', 'skills', 'blitz', 'raid']) {
+			await run(`/amchome mode ${mode}`);
+			const white = [...sent.at(-1).matchAll(/<(?:button|summary) [^>]*style="([^"]*color:#fff[^"]*)"/g)].map(m => m[1]);
+			assert(white.length >= 3, mode);
+			for (const style of white) assert(style.includes('text-shadow:none'), `${mode}: ${style}`);
+		}
+	});
+
 	it('has the bot difficulty in a dropdown', async () => {
 		await run('/amchome');
 		await run('/amchome bot hard');

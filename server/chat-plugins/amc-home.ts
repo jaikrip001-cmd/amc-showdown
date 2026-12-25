@@ -75,7 +75,8 @@ function esc(str: string) {
 	return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-const ACTIVE_STYLE = 'background:#2f6fd6;color:#fff;border-color:#1f4f9e;font-weight:bold';
+/** What's picked. Showdown's buttons have a light shadow under their dark text, which smears white text, so it's turned off. */
+const ACTIVE_STYLE = 'background:#2f6fd6;color:#fff;text-shadow:none;border-color:#1f4f9e;font-weight:bold';
 /** The big start buttons. People are green and bots are purple, so neither looks like the other, or like Showdown's red one. */
 const START_COLORS = { people: ['#2e9e4f', '#1f7238'], bot: ['#7446c4', '#50308a'] };
 const START_STYLE = 'display:block;width:100%;max-width:340px;box-sizing:border-box;margin:6px 0;padding:7px 10px;' +

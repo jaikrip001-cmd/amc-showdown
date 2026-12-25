@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.14** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.15** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -443,6 +443,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.15: Sharp text on blue buttons
+- Fixed: the white text on blue buttons looked smeared, because Showdown puts a light shadow under button text. This covers the `/amchome`
+  card, Team Raid's cards, and the My stats and Study pages.
 
 ### 2.12.14: One Problems button
 - On 1v1 Battle and Skills, the Problems label and its menu are now one blue dropdown button, like `Problems (1133): AMC 10`.

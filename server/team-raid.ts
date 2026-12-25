@@ -1826,7 +1826,7 @@ export function renderTeamToggle(current: TeamMode | undefined, cmd: string) {
 	return ([['random', 'Random teams'], ['chosen', 'Chosen teams']] as const).map(([mode, label]) => {
 		const active = (current || 'random') === mode;
 		return `<button class="button" name="send" value="${esc(`${cmd} ${mode}`)}"` +
-			`${active ? ' style="background:#2f6fd6;color:#fff;border-color:#1f4f9e;font-weight:bold"' : ''}>` +
+			`${active ? ' style="background:#2f6fd6;color:#fff;text-shadow:none;border-color:#1f4f9e;font-weight:bold"' : ''}>` +
 			`${active ? '&#10003; ' : ''}${label}</button>`;
 	}).join(' ');
 }
