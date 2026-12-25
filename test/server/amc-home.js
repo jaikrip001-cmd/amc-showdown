@@ -134,6 +134,40 @@ describe('/amchome card', () => {
 		assert.equal(windows.at(-1), '');
 	});
 
+	it('invites active players from every tab', async () => {
+		const friend = makeUser(`Card Friend ${count}`, `127.0.2.${count}`);
+		for (const u of [user, friend]) Users.users.set(u.id, u);
+		user.sendTo = (to, msg) => { sent.push(msg); };
+		const friendRow = () => sent.filter(m => m.includes('|amchome|')).at(-1).split(/<\/?tr>/).find(row => row.includes(friend.name));
+		const formats = { battle: 'gen9randombattle', skills: 'gen9amcrandomskills', blitz: 'gen9mathcountsblitz' };
+		try {
+			await run('/amchome');
+			assert(!friendRow(), 'closed at first');
+			await run('/amchome invites');
+			for (const mode in formats) {
+				await run(`/amchome mode ${mode}`);
+				assert(friendRow().includes(`value="/amchome invite ${friend.id}"`), mode);
+				user.lastChallenge = 0;
+				user.battleSettings.team = 'Pikachu||||thunderbolt|||||||';
+				await run(`/amchome invite ${friend.id}`);
+				const challenge = Ladders.challenges.search(user.id, friend.id);
+				assert.equal(challenge?.format, formats[mode]);
+				assert(friendRow().includes('>Invited<') && !friendRow().includes('<button'), mode);
+				await Chat.parse(`/reject ${user.id}`, null, friend, friend.connections[0]);
+				assert(friendRow().includes('>Invite</button>'), 'they can be invited again once they say no');
+			}
+			await run('/amchome mode battle');
+			await run('/amchome teams chosen');
+			assert(friendRow().includes(`data-cmd="/challenge ${friend.id}, gen9ou"`), 'your own team is picked in the challenge window');
+			await run('/amchome mode raid');
+			assert(friendRow().includes(`value="/raid invite ${friend.id}"`));
+		} finally {
+			Ladders.challenges.clearFor(user.id);
+			friend.disconnectAll();
+			friend.destroy();
+		}
+	});
+
 	it('answers the first press of Showdown\'s Battle! button with the card, and searches on the second', async () => {
 		const got = [];
 		user.connections[0].send = msg => got.push(msg);

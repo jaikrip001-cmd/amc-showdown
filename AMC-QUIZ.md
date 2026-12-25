@@ -119,6 +119,9 @@ chosen teams, **Find an opponent** runs `/findopponent [format]`, which opens th
 and searches with the team picked there. The formats on 1v1 Battle's menu are `CHOSEN_FORMATS` in `server/chat-plugins/amc-home.ts`.
 Team Raid has its own toggle, because there the host picks for everyone.
 
+**Invite from active** on those tabs sends Showdown's own challenge (`/amchome invite [name]`, or the client's challenge window with
+chosen teams), so accepting and cancelling work as usual. On Team Raid it runs `/raid invite [name]`, which opens a lobby if needed.
+
 The red **Battle!** button belongs to Showdown's client, so the server can't restyle it. It sends `/search` from no room, which is how
 `sendToCard` in `amc-home.ts` tells it from the card's buttons: the first press shows the card and a note, the second searches.
 

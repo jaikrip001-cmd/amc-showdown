@@ -1740,10 +1740,10 @@ const GREEN = '#2e7d32', ORANGE = '#b45309', BLUE = '#2f6fd6', GRAY = '#6b7280';
 /** Longest list shown; past this, typing the name is quicker. */
 const ACTIVE_MAX = 40;
 
-function activeStatus(target: User, viewer: User | null, invited: readonly ID[]) {
+function activeStatus(target: User, viewer: User | null, invited: readonly ID[], for1v1 = false) {
 	if (invited.includes(target.id)) return { label: 'Invited', color: BLUE, canInvite: false, rank: 5 };
-	// joining a second lobby is refused, so an invite would only fail
-	if (findLobby(target.id)) return { label: 'In a raid lobby', color: ORANGE, canInvite: false, rank: 4 };
+	// joining a second lobby is refused, so an invite to a raid would only fail
+	if (findLobby(target.id)) return { label: 'In a raid lobby', color: ORANGE, canInvite: for1v1, rank: 4 };
 	if (target.settings.blockChallenges && !viewer?.can('bypassblocks', target)) {
 		return { label: 'Not taking invites', color: GRAY, canInvite: false, rank: 6 };
 	}
@@ -1756,12 +1756,14 @@ function activeStatus(target: User, viewer: User | null, invited: readonly ID[])
 	return { label: 'Free', color: GREEN, canInvite: true, rank: 0 };
 }
 /** Everyone online with a name, except the people already in this raid; free players first, then by name. */
-export function activePlayers(viewerid: ID, members: readonly ID[], invited: readonly ID[] = []): ActivePlayer[] {
+export function activePlayers(
+	viewerid: ID, members: readonly ID[], invited: readonly ID[] = [], for1v1 = false
+): ActivePlayer[] {
 	const viewer = Users.get(viewerid);
 	const list: ActivePlayer[] = [];
 	for (const user of Users.users.values()) {
 		if (!user.connected || !user.named || user.id === viewerid || members.includes(user.id)) continue;
-		list.push({ id: user.id, name: user.name, ...activeStatus(user, viewer, invited) });
+		list.push({ id: user.id, name: user.name, ...activeStatus(user, viewer, invited, for1v1) });
 	}
 	return list.sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1));
 }
@@ -1773,18 +1775,23 @@ export function activePlayers(viewerid: ID, members: readonly ID[], invited: rea
 export function renderActiveMenu(opts: {
 	open: boolean, viewer: ID, members: readonly ID[], invited?: readonly ID[],
 	toggleCmd: string, refreshCmd: string, inviteCmd: (id: ID) => string,
+	/** the invite is a 1v1 challenge, not a seat in a raid */
+	for1v1?: boolean,
+	/** the Invite button's attributes, when it doesn't just send inviteCmd */
+	inviteAttributes?: (id: ID) => string,
 }) {
 	const toggle = `<button class="button" name="send" value="${esc(opts.toggleCmd)}">` +
 		`<b>Invite from active</b> ${opts.open ? '&#9652;' : '&#9662;'}</button>`;
 	if (!opts.open) return `<div style="margin:4px 0">${toggle}</div>`;
 	const refresh = ` <button class="button" name="send" value="${esc(opts.refreshCmd)}">Refresh</button>`;
-	const players = activePlayers(opts.viewer, opts.members, opts.invited);
+	const players = activePlayers(opts.viewer, opts.members, opts.invited, opts.for1v1);
+	const inviteButton = (id: ID) => `<button class="button" ` +
+		`${opts.inviteAttributes?.(id) || `name="send" value="${esc(opts.inviteCmd(id))}"`}>Invite</button>`;
 	const rows = players.slice(0, ACTIVE_MAX).map(p =>
 		`<tr><td style="padding:2px 8px 2px 0"><b>${esc(p.name)}</b></td>` +
 		`<td style="padding:2px 8px 2px 0"><span style="background:${p.color};color:#fff;border-radius:8px;padding:1px 7px;` +
 		`font-size:8pt;white-space:nowrap">${p.label}</span></td>` +
-		`<td style="padding:2px 0">${p.canInvite ?
-			`<button class="button" name="send" value="${esc(opts.inviteCmd(p.id))}">Invite</button>` : ``}</td></tr>`);
+		`<td style="padding:2px 0">${p.canInvite ? inviteButton(p.id) : ``}</td></tr>`);
 	const more = players.length - rows.length;
 	const list = rows.length ? `<table style="border-collapse:collapse">${rows.join('')}</table>` :
 		`<small>Nobody else is online right now.</small>`;

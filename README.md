@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.9** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.10** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -233,7 +233,7 @@ Starting one:
 | Again                  | After a raid, everyone clicks **Raid again** for a new one with the same party                  |
 | Lobby                  | `/raid new [division]` in a chat room; others click **Join**, or you `/raid invite name` them   |
 | Random or chosen teams | The **Teams** buttons on the `/amchome` card or your lobby card (or `/raid teams chosen`). Chosen: each player picks one of their own teams in the window that opens, and the raid starts once all 3 have |
-| Invite from active     | Once your raid is open, use the dropdown on its card: everyone online, labeled Free, In a battle, Away...; click **Invite** |
+| Invite from active     | The dropdown on the Team Raid tab or on your raid's card: everyone online, labeled Free, In a battle, Away...; click **Invite** |
 
 **The question set is the host's pick for the whole party** (the lobby host, the challenger, or in Find a battle the
 first player matched), so everyone works the same test. Division + competition + year is one exact paper, for example
@@ -441,6 +441,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.10: Invite from active on every tab
+- **Invite from active** is now under the green button on every tab of the `/amchome` card, not only on a raid's card. It lists everyone
+  online, labeled Free, In a battle, Away and so on.
+- On 1v1 Battle, Skills and Blitz, **Invite** challenges them to what your card is set to. With chosen teams, it opens the challenge
+  window so you can pick your team. On Team Raid, it opens your raid and invites them to it.
 
 ### 2.12.9: Moves work with Showdown's new client
 - Showdown's client can now add a code after the turn number when you pick a move. The server refused those moves with "Sorry, too

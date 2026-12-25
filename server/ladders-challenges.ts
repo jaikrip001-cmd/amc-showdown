@@ -114,6 +114,8 @@ export type Challenge = BattleChallenge | GameChallenge;
  * Lists outgoing and incoming challenges for each user ID.
  */
 export class Challenges extends Map<ID, Challenge[]> {
+	/** the /amchome card's invite list redraws itself when a challenge this player sent opens or closes */
+	onChange: ((from: ID) => void) | null = null;
 	getOrCreate(userid: ID): Challenge[] {
 		let challenges = this.get(userid);
 		if (challenges) return challenges;
@@ -132,6 +134,7 @@ export class Challenges extends Map<ID, Challenge[]> {
 		to.push(challenge);
 		from.push(challenge);
 		this.update(challenge.to, challenge.from);
+		this.onChange?.(challenge.from);
 		return true;
 	}
 	/** Returns false if the challenge isn't in the table */
@@ -155,6 +158,7 @@ export class Challenges extends Map<ID, Challenge[]> {
 		if (success) {
 			this.update(challenge.to, challenge.from);
 			challenge.destroy(accepted);
+			this.onChange?.(challenge.from);
 		}
 		return success;
 	}
@@ -221,6 +225,7 @@ export class Challenges extends Map<ID, Challenge[]> {
 			otherUser?.send(message);
 		}
 		this.delete(userid);
+		for (const challenge of challenges) this.onChange?.(challenge.from);
 		return challenges.length;
 	}
 	getUpdate(challenge: Challenge | null) {
