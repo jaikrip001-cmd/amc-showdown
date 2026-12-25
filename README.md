@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.12** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.13** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -443,6 +443,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.13: Clearer lines on the card
+- Thick lines on the `/amchome` card now separate its three parts: the modes, the problems and the start buttons. Thin lines separate what's
+  inside them: the title from the modes, the problem sets from their menus, and playing people from playing bots.
 
 ### 2.12.12: Problems is a dropdown
 - On 1v1 Battle and Skills, the row of problem sets (AMC 8, AMC 10, FAMAT and the rest) is now one dropdown menu. Team Raid's row is

@@ -103,6 +103,21 @@ describe('/amchome card', () => {
 		}
 	});
 
+	it('has thick lines between the parts of the card and thin ones inside them', async () => {
+		await run('/amchome');
+		await run('/amchome level 10');
+		const lines = () => [...sent.at(-1).matchAll(/border-top:(\d)px solid rgba\(128,128,128,0\.7/g)].map(m => m[1] === '1' ? 'thin' : 'thick');
+		const plain = ['thin', 'thick', 'thick', 'thin'];
+		const withMenus = ['thin', 'thick', 'thin', 'thick', 'thin'];
+		for (const [mode, expected] of [['battle', plain], ['skills', plain], ['blitz', plain], ['raid', withMenus]]) {
+			await run(`/amchome mode ${mode}`);
+			assert.deepEqual(lines(), expected, mode);
+		}
+		await run('/amchome mode battle');
+		await run('/amchome level famat');
+		assert.deepEqual(lines(), withMenus, 'FAMAT has menus under the problem sets');
+	});
+
 	it('has the bot difficulty in a dropdown', async () => {
 		await run('/amchome');
 		await run('/amchome bot hard');

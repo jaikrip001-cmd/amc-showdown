@@ -146,7 +146,10 @@ function divisionOptions(divisions: string[]): [string, string][] {
 	return [['any', 'All divisions'], ...divisions.map(d => [d, d] as [string, string])];
 }
 
-/** One step of the card, with a thin line above it to set it apart from the step before. */
+/** Lines across the card: a thick one above each big part (the problems, the ways to start), thin ones inside the parts. */
+const THIN_LINE = `<div style="margin:8px 0;border-top:1px solid rgba(128,128,128,0.7)"></div>`;
+const THICK_LINE = `<div style="margin:10px 0;border-top:4px solid rgba(128,128,128,0.75)"></div>`;
+/** A row of the card with a faint line above it: the footer, and the rows of an open raid. */
 function section(html: string) {
 	return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,0.35)">${html}</div>`;
 }
@@ -186,11 +189,9 @@ function menuStrut(style: string) {
 }
 /** A box of its own for one way to start, so playing people and playing bots don't read as one row of choices. */
 function startBox(who: keyof typeof START_COLORS, title: string, html: string) {
-	return `<div style="margin-top:10px;padding:6px 10px;border:1px solid rgba(128,128,128,0.35);border-radius:6px;` +
+	return `<div style="padding:6px 10px;border:1px solid rgba(128,128,128,0.35);border-radius:6px;` +
 		`border-left:5px solid ${START_COLORS[who][0]}"><div>${title}</div>${html}</div>`;
 }
-/** Between the box for people and the one for bots, the full width of the card */
-const BOX_LINE = `<div style="margin:14px 0;border-top:3px solid rgba(128,128,128,0.75)"></div>`;
 /** Playing people: "Find an opponent" searches at once with random teams, through the team window with chosen ones. */
 function peopleBox(userid: string, mode: Mode, formatName: string) {
 	const chosen = teamModes.get(userid) === 'chosen';
@@ -379,7 +380,7 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 			tests = QuizGate.famatTests(famat.division);
 		} catch {}
 		const d = famat.division || 'any', t = famat.test || 'any';
-		problems += `<div style="margin-top:4px">` +
+		problems += `${THIN_LINE}<div>` +
 			QuizGate.picker('Division', divisionOptions(divisions), d, v => `/amchome famat ${v}|${t}`) +
 			QuizGate.picker('Test', testOptions(tests, 'Any test', famat.test), t, v => `/amchome famat ${d}|${v}`) +
 			`</div>`;
@@ -391,7 +392,7 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 	const people = peopleBox(userid, mode, formatName);
 	const bot = botBox(userid, mode, skills ? `/quizbot ${difficulty}, ${QuizSkills.SKILLS_FORMAT_ID}` : '/quizbot', formatName);
 	return (skills ? `<div>The harder a question is for you, the more damage a right answer does.</div>` : ``) +
-		section(problems + warning(note)) + people + BOX_LINE + bot;
+		THICK_LINE + problems + warning(note) + THICK_LINE + people + THIN_LINE + bot;
 }
 
 function blitzSettings(userid: string) {
@@ -400,8 +401,8 @@ function blitzSettings(userid: string) {
 	const format = QuizGate.BLITZ_FORMAT_ID;
 	const problems = `${problemsLabel(userid, count)} MATHCOUNTS Sprint and Countdown, ${QuizGate.BLITZ_SECONDS} seconds each`;
 	return `<div>Fast 1v1: type the answer to land your move.</div>` +
-		section(problems + warning(note)) +
-		peopleBox(userid, 'blitz', 'Blitz') + BOX_LINE +
+		THICK_LINE + problems + warning(note) + THICK_LINE +
+		peopleBox(userid, 'blitz', 'Blitz') + THIN_LINE +
 		botBox(userid, 'blitz', `/quizbot ${QuizBot.getDifficulty(userid)}, ${format}`, 'Blitz');
 }
 
@@ -459,17 +460,18 @@ function raidSettings(userid: ID) {
 			QuizGate.picker('Competition', testOptions(tests, 'Any competition', test), t, v => pick(d, v, y)),
 			QuizGate.picker('Year', yearOptions, y, v => pick(d, t, v)),
 		];
-		set = `<div>${problemsLabel(userid, count)} ${contests} ${helpIcon('setrules', SET_RULES)}</div><div style="margin-top:4px">${menus.join('')}</div>`;
+		set = `<div>${problemsLabel(userid, count)} ${contests} ${helpIcon('setrules', SET_RULES)}</div>${THIN_LINE}<div>${menus.join('')}</div>`;
 	}
-	html += section(set + warning(note));
+	html += THICK_LINE + set + warning(note);
+	if (!guest) html += THICK_LINE;
 	if (!guest && lobby) {
-		html += section(`<b>Teams:</b> ${TeamRaid.renderTeamToggle(teams, '/amchome raidteams')} ${helpIcon('teamrules', TEAM_RULES)}`);
+		html += `<b>Teams:</b> ${TeamRaid.renderTeamToggle(teams, '/amchome raidteams')} ${helpIcon('teamrules', TEAM_RULES)}`;
 		// with a raid open, this row leads back to it, or closes it so you can start over
 		html += section(`<b>Start:</b> your raid is open (${TeamRaid.partySize(lobby)}/3 players) ` +
 			`${button('/raid card', 'Show raid card')} ${button('/raid cancel', 'Close raid')}`);
 	} else if (!guest) {
 		html += startBox('people', `${step(userid, 3)}<b>&#128101; Raid with other people</b>`, startButton('people', sendAttributes('/raid new'),
-			'Start Raid', 'Opens a lobby for 2 more players') + teamsMenu(userid, 'raid', 'people') + inviteMenu(userid, 'raid')) + BOX_LINE +
+			'Start Raid', 'Opens a lobby for 2 more players') + teamsMenu(userid, 'raid', 'people') + inviteMenu(userid, 'raid')) + THIN_LINE +
 			startBox('bot', `${step(userid, 3)}<b>&#129302; Raid with bots</b>`, startButton('bot', sendAttributes('/raid solo'),
 				'&#129302; Raid with Jim Bot &amp; Crackers', 'The bots are your teammates') + teamsMenu(userid, 'raid', 'bot'));
 	}
@@ -562,7 +564,7 @@ export function renderHome(userid: string, note = '') {
 	const modeRules = { battle: BATTLE_RULES, skills: SKILLS_RULES, blitz: BLITZ_RULES, raid: RAID_RULES }[state.mode];
 	// one small title line: rooms that show the card on joining leave out their intro (see getIntroMessage in rooms.ts)
 	const header = `<div><b>📐 Your AMC Showdown setup</b> &nbsp;${button('/mystats', '📊 My stats', { small: true })} ` +
-		`${button('/study', '📖 Study', { small: true })} ${button('/leaderboard', '🏆 Ranks', { small: true })}</div>`;
+		`${button('/study', '📖 Study', { small: true })} ${button('/leaderboard', '🏆 Ranks', { small: true })}</div>${THIN_LINE}`;
 	let body: string;
 	if (state.view === 'main') {
 		body = `<div style="margin:6px 0">${step(userid, 1)}${toggle} ${helpIcon('rules', modeRules)}</div>`;
