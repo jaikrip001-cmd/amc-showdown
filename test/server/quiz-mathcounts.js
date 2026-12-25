@@ -150,7 +150,7 @@ describe('MATHCOUNTS Target and Team', () => {
 			assert.equal(TeamRaid.questionCount(''), 0, 'every FAMAT division, so no MATHCOUNTS');
 			assert.equal(TeamRaid.setName('MATHCOUNTS', 'State'), 'MATHCOUNTS, State Team');
 		});
-		it('has its own button on the /amchome card, which swaps the FAMAT menus for its levels', async () => {
+		it('is in the Problems menu on the /amchome card, and swaps the FAMAT menus for its levels', async () => {
 			const lobby = Rooms.createChatRoom('mathcountsteamtest', 'MATHCOUNTS Team Test', {});
 			const [user] = users;
 			Users.users.set(user.id, user);
@@ -164,14 +164,13 @@ describe('MATHCOUNTS Target and Team', () => {
 				assert(card.includes('Division:'));
 				await run('/amchome raidset MATHCOUNTS|any|any');
 				assert.equal(TeamRaid.getDivision(user.id), 'MATHCOUNTS');
-				assert.match(card, /&#10003; MATHCOUNTS Team</);
-				assert.match(card, /Problems \(4\):/);
+				assert.match(card, /<small>Problems \(4\):<\/small> <b>MATHCOUNTS Team<\/b>/);
 				assert(card.includes('Level:') && !card.includes('Division:'));
 				await run('/amchome raidset MATHCOUNTS|State|2024');
 				assert.match(card, /Problems \(3\):/);
 				await run('/amchome raidset any|any|any');
 				assert.equal(TeamRaid.getDivision(user.id), '');
-				assert.match(card, /&#10003; FAMAT Team</);
+				assert.match(card, /<small>Problems \(\d+\):<\/small> <b>FAMAT Team<\/b>/);
 			} finally {
 				lobby.destroy();
 			}

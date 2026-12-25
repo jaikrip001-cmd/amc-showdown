@@ -960,10 +960,11 @@ describe('Team Raid', () => {
 			try {
 				await run(`/amchome mode raid`);
 				await run(`/amchome raidset MATHCOUNTS|any|any`);
-				assert(home().includes('MATHCOUNTS Team questions are missing'), 'the button says why when there is no data');
+				assert(home().includes('MATHCOUNTS Team questions are missing'), 'the card says why when there is no data');
 				await run(`/raid new`);
 				assert(home().includes('value="/raid card"') && home().includes('value="/raid cancel"'));
 				assert(!home().includes('value="/raid new"'));
+				assert(home().includes('<small>Teams:</small>'), 'the Teams menu stays in its place while a raid is open');
 				await run(`/raid card`);
 				assert(sent.some(m => m.startsWith(`|uhtml|teamraid-${host.id}|`)), 'the raid card is posted again');
 				await run(`/raid cancel`);

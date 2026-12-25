@@ -170,7 +170,7 @@ Each turn is a round built from one FAMAT Team question:
   1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed multiplier.
   No part D: no Team Meteor.
 - Questions with no per-part answers are used whole: all three players get the same Team question, graded on its final answer.
-- MATHCOUNTS Team questions (from `data/mathcounts/`) are the **MATHCOUNTS** division: `/raid division mathcounts`, or **MATHCOUNTS Team** on the `/amchome` card, with the levels as
+- MATHCOUNTS Team questions (from `data/mathcounts/`) are the **MATHCOUNTS** division: `/raid division mathcounts`, or **MATHCOUNTS Team** in the `/amchome` card's Problems menu, with the levels as
   competitions (`/raid test school|chapter|state|national`) and years. They are always used whole, with 120 seconds
   (`MATHCOUNTS_SECONDS` in `server/team-raid.ts`) and no Team Meteor: within 40s 2x, within 80s 1x, after that 0.5x. Answers are
   checked as in Blitz, so unfinished ones are sent back. "Any division" means any FAMAT one.

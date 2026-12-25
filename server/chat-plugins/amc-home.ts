@@ -150,7 +150,7 @@ function divisionOptions(divisions: string[]): [string, string][] {
 /** Lines across the card: a thick one above each big part (the problems, the ways to start), thin ones inside the parts. */
 const THIN_LINE = `<div style="margin:8px 0;border-top:1px solid rgba(128,128,128,0.7)"></div>`;
 const THICK_LINE = `<div style="margin:10px 0;border-top:4px solid rgba(128,128,128,0.75)"></div>`;
-/** A row of the card with a faint line above it: the footer, and the rows of an open raid. */
+/** A row of the card with a faint line above it: the footer. */
 function section(html: string) {
 	return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,0.35)">${html}</div>`;
 }
@@ -176,7 +176,7 @@ function welcomeSteps(userid: string) {
 		steps.map((text, i) => `<div style="margin-top:4px">${step(userid, i + 1)}${text}</div>`).join('') +
 		`<div style="margin-top:6px">${button('/tutorial skip', 'Skip', { small: true })}</div></div>`;
 }
-/** "Problems (1133):", which starts the row on Blitz and Team Raid. On the other tabs it's on the menu itself. */
+/** "Problems (1133):", which starts the row on Blitz and for a raid's guests. Everywhere else it's on the menu itself. */
 function problemsLabel(userid: string, count: number) {
 	return `${step(userid, 2)}<b>Problems (${count}):</b>`;
 }
@@ -464,10 +464,10 @@ function raidSettings(userid: ID) {
 		const yearOptions: [string, string][] = [['any', 'Any year'], ...years.map(n => [`${n}`, `${n}`] as [string, string])];
 		const pick = (dv: string, tv: string, yv: string) => `/amchome raidset ${dv}|${tv}|${yv}`;
 		const mathcounts = division === TeamRaid.MATHCOUNTS;
-		// MATHCOUNTS is a division to the raid code, but a contest of its own to players, so it gets a button. Changing
+		// MATHCOUNTS is a division to the raid code, but a contest of its own to players, so it's in the Problems menu. Changing
 		// contest starts from its whole set, since neither has the other's competitions; the active one keeps your picks.
-		const contests = button(mathcounts ? pick('any', 'any', 'any') : pick(d, t, y), 'FAMAT Team', { active: !mathcounts }) + ' ' +
-			button(mathcounts ? pick(d, t, y) : pick(TeamRaid.MATHCOUNTS, 'any', 'any'), 'MATHCOUNTS Team', { active: mathcounts });
+		const contests = QuizGate.picker(`Problems (${count})`, [['any', 'FAMAT Team'], [TeamRaid.MATHCOUNTS, 'MATHCOUNTS Team']],
+			mathcounts ? TeamRaid.MATHCOUNTS : 'any', v => pick(v, 'any', 'any'), ACTIVE_STYLE, 200);
 		const famatDivisions = divisions.filter(v => v !== TeamRaid.MATHCOUNTS);
 		const menus = [
 			mathcounts ? '' :
@@ -476,15 +476,15 @@ function raidSettings(userid: ID) {
 			QuizGate.picker('Competition', testOptions(tests, 'Any competition', test), t, v => pick(d, v, y)),
 			QuizGate.picker('Year', yearOptions, y, v => pick(d, t, v)),
 		];
-		set = `<div>${problemsLabel(userid, count)} ${contests} ${helpIcon('setrules', SET_RULES)} ${lobby ? '' : teamsMenu(userid, 'raid')}</div>${THIN_LINE}<div>${menus.join('')}</div>`;
+		set = `<div>${step(userid, 2)}${menuStrut(ACTIVE_STYLE)}${contests}${helpIcon('setrules', SET_RULES)} ${teamsMenu(userid, 'raid')}</div>` +
+			`${THIN_LINE}<div>${menus.join('')}</div>`;
 	}
 	html += THICK_LINE + set + warning(note);
 	if (!guest) html += THICK_LINE;
 	if (!guest && lobby) {
-		html += `<b>Teams:</b> ${TeamRaid.renderTeamToggle(teams, '/amchome raidteams')} ${helpIcon('teamrules', TEAM_RULES)}`;
 		// with a raid open, this row leads back to it, or closes it so you can start over
-		html += section(`<b>Start:</b> your raid is open (${TeamRaid.partySize(lobby)}/3 players) ` +
-			`${button('/raid card', 'Show raid card')} ${button('/raid cancel', 'Close raid')}`);
+		html += `<div><b>Start:</b> your raid is open (${TeamRaid.partySize(lobby)}/3 players) ` +
+			`${button('/raid card', 'Show raid card')} ${button('/raid cancel', 'Close raid')}</div>`;
 	} else if (!guest) {
 		html += startBox('people', `${step(userid, 3)}<b>&#128101; Raid with other people</b>`, startButton('people', sendAttributes('/raid new'),
 			'Start Raid', 'Opens a lobby for 2 more players') + inviteMenu(userid, 'raid')) + THIN_LINE +
@@ -842,7 +842,7 @@ export const commands: Chat.ChatCommands = {
 					const test = TeamRaid.parseTest(testText || '');
 					const year = TeamRaid.parseYear(yearText || '');
 					if (division === null && divText === TeamRaid.MATHCOUNTS) {
-						// its button is always there, so say why it can't be picked
+						// it's always in the menu, so say why it can't be picked
 						note = `MATHCOUNTS Team questions are missing on this server (data/mathcounts).`;
 						break;
 					}
