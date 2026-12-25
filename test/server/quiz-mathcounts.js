@@ -130,8 +130,16 @@ describe('MATHCOUNTS Target and Team', () => {
 	describe('Team in Team Raid', () => {
 		beforeEach(async () => {
 			users = [1, 2, 3].map(n => makeUser(`Mathlete ${n}`));
+			// Fixed teams that can't hurt each other. With random ones, the turn often stops for someone to send in a
+			// replacement (the boss knocked out their Pokemon, or they used U-turn), so it isn't turn 2 yet.
+			const set = species => ({
+				name: species, species, ability: 'sturdy', moves: ['splash', 'celebrate', 'holdhands', 'harden'], level: 100, evs: { hp: 252 },
+			});
+			const team = Teams.pack(['Blissey', 'Snorlax', 'Chansey'].map(set));
+			const boss = Teams.pack([set('Magikarp')]);
 			room = Rooms.createBattle({
-				format: TeamRaid.RANDOM_FORMAT_ID, players: users.map(user => ({ user })),
+				format: TeamRaid.RANDOM_FORMAT_ID, players: users.map(user => ({ user, team })),
+				raidBoss: { name: TeamRaid.BOSS_NAME, team: boss },
 				raidDivision: TeamRaid.MATHCOUNTS, raidTest: 'State', challengeType: 'challenge',
 			});
 			battle = room.battle;
