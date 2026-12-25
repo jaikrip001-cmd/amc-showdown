@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.17** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.18** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -470,6 +470,9 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.18: Setup guide catch-up
+- [AMC-QUIZ.md](AMC-QUIZ.md), the guide to running and changing the server, has the settings, commands and files it was missing.
 
 ### 2.12.17: README catch-up
 - New [Your setup card](#your-setup-card) section: every mode, menu and start button on the card in one place.

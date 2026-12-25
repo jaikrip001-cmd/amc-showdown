@@ -1,11 +1,12 @@
 # Pokémon Showdown: answer an AMC problem to move
 
 This fork of the Pokémon Showdown **server** adds a "quiz gate": every time a player picks a move, they first get a
-real AMC 8 / 10 / 12 problem (shown as an image). Players use the normal Showdown client.
+real contest problem: AMC 8 / 10 / 12, FAMAT, MATHCOUNTS or AIME (shown as an image). Players use the normal Showdown client.
+This page is the reference for running and changing it. The [README](README.md) is the player's guide.
 
 | You...                                          | What happens                                                                                     |
 |-------------------------------------------------|--------------------------------------------------------------------------------------------------|
-| Answer right (`/answer C`)                      | Your move goes through                                                                           |
+| Answer right (`/answer C`, or `/answer 3/4` when it's typed) | Your move goes through                                                                           |
 | Answer wrong                                    | A random legal move is used, and **your opponent** gets a random +1 Atk / Def / SpA / SpD        |
 | `/skip`, an empty `/answer`, or time runs out   | Random legal move, no boost                                                                      |
 
@@ -19,7 +20,7 @@ After a wrong answer, a skip or a timeout, the random move is locked in: Cancel 
 can't pick again and get a fresh problem. After a right answer, Cancel works as usual.
 
 ## Commands
-- `/amchome` (or `/amc`) shows your AMC Showdown card: a 1v1 Battle / Team Raid toggle, the level, FAMAT division and
+- `/amchome` (or `/amc`) shows your AMC Showdown card: the mode (1v1 Battle, Skills, Blitz or Team Raid), the start buttons, and the level, FAMAT division and
   test (or raid division, competition and year) as click-to-pick menus, `?` tooltips with the rules, and a Commands view. Clicks redraw the same card instead
   of posting chat lines, and it shows how many problems your setting has. Everyone who joins the lobby gets it automatically.
   The FAMAT division and test, and the raid question set (division, competition, year), are click-to-pick menus: open one,
@@ -34,12 +35,16 @@ Every problem card has clickable buttons for these (A-E and Skip, plus a click-t
 - `/mystats` opens a tab with your ratings, how often you're right in each set, and every question you've answered.
   `/missed` shows only the ones you got wrong. It opens by itself after a battle (`/mystats auto off` stops that).
 - `/study` goes over the questions you missed, by set, with no clock and no rating changes. `/study aime` practices every AIME problem.
+- `/leaderboard` lists everyone by math or battle rating. `/rating [name]` shows one player's (see [Ratings](#ratings)).
+- `/raid` starts and sets up a [Team Raid](#team-raid-3-players-vs-a-raid-boss-famat-team-questions), and `/quizbot` plays Mr. Commuting.
+- `/tutorial` shows the 3 steps for new players again, and `/feedback` sends a bug report or an idea.
+- `/amcversion` shows which update the server is running, and whether it needs a restart.
 
 ## Playing alone: Mr. Commuting
 The `/amchome` card's **More formats** button opens the client's challenge window for him (`/challenge Mr.
 Commuting` run client-side: `name="parseCommand"` for the old client, `data-cmd` for the new one); the server answers
 `userdetails` for him as online so that window opens.
-`/quizbot [easy|normal|hard]` (or `/mrcommuting`, `/amcbot`, or the Solo row on the `/amchome` card) starts a [Gen 9]
+`/quizbot [easy|normal|hard]` (or `/mrcommuting`, `/amcbot`, or the purple button on the `/amchome` card) starts a [Gen 9]
 Random Battle against Mr. Commuting, a server-run player. `/quizbot hard, gen9randomdoublesbattle` plays another
 random-team format. For any other two-player format, challenge him with your own team: `/challenge Mr. Commuting, gen9ou`
 (the client's challenge window picks the team; `/quizbot gen9ou` shows the same tip). He accepts at once and brings a
@@ -125,6 +130,9 @@ chosen teams), so accepting and cancelling work as usual. On Team Raid it runs `
 
 The red **Battle!** button belongs to Showdown's client, so the server can't restyle it. It sends `/search` from no room, which is how
 `sendToCard` in `amc-home.ts` tells it from the card's buttons: the first press shows the card and a note, the second searches.
+
+While a player searches, the green button is **Cancel search** (`/cancelsearch`). `Ladders.onSearchUpdate` redraws the card when a search
+starts, is cancelled or finds someone, so it covers searches from the **Battle!** button too.
 
 ## New players
 A name with no line in `logs/onboarding.jsonl` and no saved answers is new (`server/onboarding.ts`). Picking one puts the welcome on its
@@ -239,9 +247,14 @@ If `data/amc/` is missing, the server logs an error and simply lets moves throug
 
 ## Settings (config/config.js, all optional)
     exports.quizgate = true;     // false turns the mod off
-    exports.quizseconds = 45;    // seconds per problem
-    exports.quizlevel = '10';    // default difficulty ('8' | '10' | '12' | 'mix')
+    exports.quizlevel = '10';    // default difficulty ('8' | '10' | '12' | 'mix' | 'famat' | 'target' | 'aime')
+    // exports.quizseconds = 45;    // one flat limit for every problem (leave it out for the timer that scales with the problem)
+    // exports.quiztimescale = 1.5; // multiplies the scaled timer (1.5 = 50% more time)
+    // exports.quizmatching = false; // picks questions at random instead of near each player's math rating
+    // exports.raidnometeor = true; // turns Team Meteor off in Team Raid
+    // exports.famatdivision = 'Algebra II'; // default FAMAT division, and famattest is the default test ('February Regional')
     exports.amchomerooms = ['lobby']; // rooms where joining players get the /amchome card, in place of the room intro ([] = only on /amchome)
+    // exports.quizdata = '/other/folder'; // another folder for the AMC data; also famatdata, mathcountsdata and aimedata
 
 ## The problem data is NOT in this repo
 The AMC problems are © the Mathematical Association of America, so the images are not committed here.
@@ -439,23 +452,30 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 
 ## What the mod changes
 - `server/quiz-gate.ts` (new): problem bank, levels, picking, answer parsing, random-legal-move builder, rendering
-- `server/typed-answers.ts` (new): checks typed answers (Blitz)
+- `server/typed-answers.ts` (new): checks typed answers (MATHCOUNTS and AIME)
 - `server/quiz-answers.ts` (new): saved answers, and the too-fast and guessing checks
 - `server/quiz-history.ts`, `server/chat-plugins/amc-stats.ts` (new): the My stats tab and Study mode, worked out from the saved
   answers. What Study mode can ask is the `STUDY_SOURCES` list in `server/quiz-history.ts`
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
 - `sim/battle-stream.ts`: `>quizresult` command (public battle-log message + the boost; replay-safe)
 - `server/quiz-skills.ts` (new), `Skills Mod` in `data/rulesets.ts` and `>quizskill` in `sim/battle-stream.ts`: Skills
-- `server/chat-commands/core.ts`: `/answer`, `/skip`, `/quizlevel`, `/quizreview`
-- `server/chat-plugins/amc-home.ts` (new): the `/amchome` card
+- `server/chat-commands/core.ts`: `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/rating`
+- `server/quiz-ratings.ts`, `server/glicko2.ts`, `server/quiz-ranks.ts` (new): the ratings, the ranks and the leaderboard's order. `tools/ratings.js`
+  lists the ratings as a CSV
+- `server/chat-plugins/amc-home.ts` (new): the `/amchome` card, and what Showdown's own Battle! button does
+- `server/chat-plugins/amc-quiz.ts` (new): the Fullscreen problem tab
+- `server/team-picker.ts` (new): the window for picking a saved team before a search
+- `server/chat-plugins/feedback.ts` (new): the Report buttons, `/feedback` and `/feedbacklist`
+- `server/amc-version.ts` (new): which update is running, for `/amcversion`
+- `server/roomlogs.ts`: keeps the lobby's recent chat through a restart, in `logs/lobby-chat.json`
 - `server/onboarding.ts` (new): the welcome for new players and the tip in their first battle
-- `server/quiz-bot.ts` (new): Mr. Commuting (`/quizbot`, `/challenge Mr. Commuting`), `>quizbot` in `sim/battle-stream.ts`, and bot hooks in
+- `server/quiz-bot.ts`, `server/quiz-bot-chat.ts` (new): Mr. Commuting and what he says (`/quizbot`, `/challenge Mr. Commuting`), `>quizbot` in `sim/battle-stream.ts`, and bot hooks in
   `server/room-battle.ts`
 - `server/team-raid.ts` (new), `server/chat-plugins/team-raid.ts` (new), the two Team Raid formats in
   `config/formats.ts`, `>raidmult` in `sim/battle-stream.ts`, and raid hooks in `server/room-battle.ts`
-- `server/raid-bots.ts`, `server/raid-bot-teams.ts`, `sim/raid-teammate-ai.ts` (new): the teammate bots, and `>raidteammate` in `sim/battle-stream.ts`
+- `server/raid-bots.ts`, `server/raid-bot-teams.ts`, `server/raid-bot-chat.ts`, `sim/raid-teammate-ai.ts` (new): the teammate bots, and `>raidteammate` in `sim/battle-stream.ts`
 - `tools/amc-importer/`: scripts that crop the PDFs into problem images and parse the answer keys
-- `tools/famat-importer/`: the same for FAMAT Individual tests (text PDFs, and scans through Tesseract OCR)
+- `tools/famat-importer/`: the same for FAMAT Individual and Team tests (text PDFs, and scans through Tesseract OCR)
 - `tools/backup.py` (new): nightly backup to Google Drive. See [Backups](#backups)
 
 ## License and credits
