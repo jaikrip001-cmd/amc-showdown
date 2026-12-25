@@ -210,7 +210,7 @@ function peopleBox(userid: string, mode: Mode, formatName: string) {
 	// Showdown has no Cancel of its own for a search that starts here, so the button turns into one
 	const start = searching ? cancelButton(searching) : startButton('people', sendAttributes(cmd), 'Find an opponent',
 		`${chosen ? 'Pick your team, then search' : 'Search'} for a player in ${formatName}`);
-	return startBox('people', `${step(userid, 3)}<b>&#128101; Play another person</b>`, start + teamsMenu(userid, mode, 'people') + inviteMenu(userid, mode));
+	return startBox('people', `${step(userid, 3)}<b>&#128101; Play another person</b>`, start + inviteMenu(userid, mode));
 }
 /**
  * "Invite from active", like on a raid's card. On the 1v1 tabs an invite is Showdown's own challenge, in what the card is
@@ -229,22 +229,26 @@ function inviteMenu(userid: string, mode: Mode) {
 		inviteAttributes: chosen ? id => challengeAttributes(chosenFormat(userid, mode), id) : undefined,
 	});
 }
-/** Playing Mr. Commuting: the difficulty menu, the button that starts, and what to play under it, where the other box has it. */
+/** Playing Mr. Commuting: the difficulty menu, and the button that starts. */
 function botBox(userid: string, mode: Mode, randomCommand: string, formatName: string) {
 	const difficulty = QuizBot.getDifficulty(userid);
 	const levels = QuizBot.DIFFICULTIES.map(d => [d, QuizBot.difficultyName(d)] as [string, string]);
 	const chosen = teamModes.get(userid) === 'chosen';
+	// Mr. Commuting plays any format. The challenge window opens on one that takes your own team: on a random one its team
+	// menu is locked
+	const more = mode === 'battle' ? `<div>${challengeButton('More formats', chosenFormat(userid, mode), OPTION_STYLES.bot)}</div>` : '';
 	return startBox('bot', `${step(userid, 3)}<b>&#129302; Play the bot</b> ${helpIcon('botrules', BOT_RULES)}`,
 		`<div style="margin-top:4px">${QuizGate.picker('Difficulty', levels, difficulty, d => `/amchome bot ${d}`, OPTION_STYLES.bot)}</div>` +
 		startButton('bot', chosen ? challengeAttributes(chosenFormat(userid, mode)) : sendAttributes(randomCommand),
 			`&#129302; Battle ${QuizBot.BOT_NAME}`,
-			chosen ? `Pick your team, then play ${formatName}` : `Starts right away in ${formatName}`) + teamsMenu(userid, mode, 'bot'));
+			chosen ? `Pick your team, then play ${formatName}` : `Starts right away in ${formatName}`) + more);
 }
 /**
- * Random or chosen teams, right under the big button of both boxes, so it's in the same spot in each. It's one setting: picking
- * it in either box changes both. On 1v1 Battle it's one menu with the format, since each format goes with one or the other.
+ * Random or chosen teams, next to the problems, since both ways to start use it. On 1v1 Battle it's one menu with the format,
+ * since each format goes with one or the other. The lists are no wider than their closed menu: a wider one would drop to the
+ * next line when it opens, away from the pointer.
  */
-function teamsMenu(userid: string, mode: Mode, who: keyof typeof START_COLORS) {
+function teamsMenu(userid: string, mode: Mode) {
 	const raid = mode === 'raid';
 	const chosen = raid ? TeamRaid.getTeamMode(userid) === 'chosen' : teamModes.get(userid) === 'chosen';
 	const help = raid ? helpIcon('teamrules', TEAM_RULES) : helpIcon('chosenrules', CHOSEN_RULES);
@@ -252,15 +256,13 @@ function teamsMenu(userid: string, mode: Mode, who: keyof typeof START_COLORS) {
 	if (mode === 'battle') {
 		const options = chosenFormatList().map(f => [f.id, `${f.name.replace('[Gen 9] ', '')} (your team)`] as [string, string]);
 		menu = QuizGate.picker('Format & team', [['random', 'Random Battle'], ...options],
-			chosen ? chosenFormat(userid, mode) : 'random', id => `/amchome format ${id}`, OPTION_STYLES[who]);
-		// Mr. Commuting plays any format. The challenge window opens on one that takes your own team: on a random one its
-		// team menu is locked
-		if (who === 'bot') menu += challengeButton('More formats', chosenFormat(userid, mode), `${OPTION_STYLES.bot};margin:2px 0`) + ' ';
+			chosen ? chosenFormat(userid, mode) : 'random', id => `/amchome format ${id}`, ACTIVE_STYLE, 220);
 	} else {
 		menu = QuizGate.picker('Teams', [['random', 'Random teams'], ['chosen', 'Chosen teams']], chosen ? 'chosen' : 'random',
-			value => `/amchome ${raid ? 'raidteams' : 'teams'} ${value}`, OPTION_STYLES[who]);
+			value => `/amchome ${raid ? 'raidteams' : 'teams'} ${value}`, ACTIVE_STYLE, 150);
 	}
-	return `<div>${menu}${menuStrut(OPTION_STYLES[who])}${help}</div>`;
+	// kept together, so the "?" never wraps to a line of its own
+	return `<span style="display:inline-block;vertical-align:top">${menu}${menuStrut(ACTIVE_STYLE)}${help}</span>`;
 }
 function warning(note: string) {
 	return note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
@@ -275,7 +277,7 @@ const BATTLE_RULES = [
 	`Switching needs an easy problem from your setting. Right = you switch. Anything else = you stay in and use a random ` +
 	`move, no boost. Replacing a fainted Pok&eacute;mon and moves like U-turn are free.`,
 	`Harder problems get more time.`,
-	`<b>Find an opponent</b> searches for a [Gen 9] Random Battle, or the format you pick in <b>Format &amp; team</b> under it. Every other ` +
+	`<b>Find an opponent</b> searches for a [Gen 9] Random Battle, or the format you pick in <b>Format &amp; team</b>. Every other ` +
 	`format is in Find a battle on Showdown's home page. To play a friend, use <b>Invite from active</b>, or challenge them in any format.`,
 	`<b>MATHCOUNTS</b> is the Target round: you type the answer, with 90 to 150 seconds. Any finished form counts, like <code>3/4</code> ` +
 	`or <code>0.75</code>, and one that can't be read is sent back so you can fix it. Calculators are allowed.`,
@@ -382,10 +384,10 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 		`No problems match this yet. Try another ${level === 'famat' ? 'test or division' : 'level'}.`;
 	const levels = QuizGate.LEVELS.map(l => [l, levelLabel(l)] as [string, string]);
 	const skills = mode === 'skills';
-	// one blue button, "Problems (1133): AMC 10", that opens the list. The list is narrow enough to open next to the welcome's
-	// step number: a wider one would drop to the next line, away from the pointer
+	// one blue button, "Problems (1133): AMC 10", that opens the list. The list is narrow enough to open between the
+	// welcome's step number and the format menu: a wider one would push one of them to another line
 	let problems = `<div>${step(userid, 2)}${menuStrut(ACTIVE_STYLE)}` +
-		`${QuizGate.picker(`Problems (${count})`, levels, level, l => `/amchome level ${l}`, ACTIVE_STYLE, 300)}</div>`;
+		`${QuizGate.picker(`Problems (${count})`, levels, level, l => `/amchome level ${l}`, ACTIVE_STYLE, 230)}${teamsMenu(userid, mode)}</div>`;
 	if (level === 'famat') {
 		let divisions: string[] = QuizGate.FAMAT_DIVISIONS;
 		let tests: string[] = QuizGate.FAMAT_TESTS;
@@ -413,7 +415,7 @@ function blitzSettings(userid: string) {
 	const count = QuizGate.blitzBank().length;
 	const note = count ? '' : 'MATHCOUNTS problems are missing on this server (data/mathcounts).';
 	const format = QuizGate.BLITZ_FORMAT_ID;
-	const problems = `${problemsLabel(userid, count)} MATHCOUNTS Sprint and Countdown, ${QuizGate.BLITZ_SECONDS} seconds each`;
+	const problems = `${menuStrut(ACTIVE_STYLE)}${problemsLabel(userid, count)} MATHCOUNTS Sprint and Countdown, ${QuizGate.BLITZ_SECONDS} seconds each ${teamsMenu(userid, 'blitz')}`;
 	return `<div>Fast 1v1: type the answer to land your move.</div>` +
 		THICK_LINE + problems + warning(note) + THICK_LINE +
 		peopleBox(userid, 'blitz', 'Blitz') + THIN_LINE +
@@ -474,7 +476,7 @@ function raidSettings(userid: ID) {
 			QuizGate.picker('Competition', testOptions(tests, 'Any competition', test), t, v => pick(d, v, y)),
 			QuizGate.picker('Year', yearOptions, y, v => pick(d, t, v)),
 		];
-		set = `<div>${problemsLabel(userid, count)} ${contests} ${helpIcon('setrules', SET_RULES)}</div>${THIN_LINE}<div>${menus.join('')}</div>`;
+		set = `<div>${problemsLabel(userid, count)} ${contests} ${helpIcon('setrules', SET_RULES)} ${lobby ? '' : teamsMenu(userid, 'raid')}</div>${THIN_LINE}<div>${menus.join('')}</div>`;
 	}
 	html += THICK_LINE + set + warning(note);
 	if (!guest) html += THICK_LINE;
@@ -485,9 +487,9 @@ function raidSettings(userid: ID) {
 			`${button('/raid card', 'Show raid card')} ${button('/raid cancel', 'Close raid')}`);
 	} else if (!guest) {
 		html += startBox('people', `${step(userid, 3)}<b>&#128101; Raid with other people</b>`, startButton('people', sendAttributes('/raid new'),
-			'Start Raid', 'Opens a lobby for 2 more players') + teamsMenu(userid, 'raid', 'people') + inviteMenu(userid, 'raid')) + THIN_LINE +
+			'Start Raid', 'Opens a lobby for 2 more players') + inviteMenu(userid, 'raid')) + THIN_LINE +
 			startBox('bot', `${step(userid, 3)}<b>&#129302; Raid with bots</b>`, startButton('bot', sendAttributes('/raid solo'),
-				'&#129302; Raid with Jim Bot &amp; Crackers', 'The bots are your teammates') + teamsMenu(userid, 'raid', 'bot'));
+				'&#129302; Raid with Jim Bot &amp; Crackers', 'The bots are your teammates'));
 	}
 	return html;
 }

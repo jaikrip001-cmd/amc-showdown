@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.18** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.19** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -117,8 +117,8 @@ From top to bottom:
      While you're searching, the green button is **Cancel search**.
    - **Purple, to play bots right away:** **Battle Mr. Commuting**, or **Raid with Jim Bot & Crackers**.
 
-Under each start button is a menu for a random team or your own. On 1v1 Battle it's **Format & team**: Random Battle, or OU, Ubers, VGC and
-more with your own team. Picking in one box changes both.
+Next to the problems is a menu for a random team or your own, which both start buttons use. On 1v1 Battle it's **Format & team**:
+Random Battle, or OU, Ubers, VGC and more with your own team.
 
 - **Invite from active**, under the green button, lists everyone online, labeled Free, In a battle, Away and so on. **Invite** challenges
   them to what your card is set to, or invites them to your raid.
@@ -168,9 +168,9 @@ Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pi
 
 - **Random Battle**: the purple **Battle Mr. Commuting** button (or `/quizbot`) starts a [Gen 9] Random Battle at once. On the
   Skills and Blitz tabs the same button starts those modes.
-- **Your own team**: pick a format other than Random Battle (or **Chosen teams** on Skills and Blitz) in the menu under the button, and
+- **Your own team**: pick a format other than Random Battle (or **Chosen teams** on Skills and Blitz) in the menu next to the problems, and
   the button opens the challenge window on that format.
-- **Any format**: **More formats** under it opens Showdown's usual challenge window for him: the normal
+- **Any format**: **More formats** under the button opens Showdown's usual challenge window for him: the normal
   format menu, grouped by section, and your team picker. Pick both and click Challenge; he accepts at once. Random
   formats need no team; for the others he brings a legal team of his own. Typing `/challenge Mr. Commuting` (or
   `/challenge Mr. Commuting, gen9ou`) or clicking his name and **Challenge** does the same.
@@ -470,6 +470,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.19: One Format & team menu
+- **Format & team** is on the setup card once, at the top next to **Problems**, instead of under both start buttons. It still sets both.
+  **Teams** on Skills, Blitz and Team Raid moved the same way.
 
 ### 2.12.18: Setup guide catch-up
 - [AMC-QUIZ.md](AMC-QUIZ.md), the guide to running and changing the server, has the settings, commands and files it was missing.

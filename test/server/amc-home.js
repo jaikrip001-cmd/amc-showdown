@@ -69,10 +69,16 @@ describe('/amchome card', () => {
 		}
 	});
 
-	it('has the format and team menu in the same spot in both boxes', async () => {
+	it('has the format and team menu once, next to the problems', async () => {
 		await run('/amchome');
-		const boxes = () => sent.at(-1).split('border-left:5px solid').slice(1);
-		const label = html => /<br \/><span[^>]*>[^<]*<\/span><\/button><div><details[^>]*><summary[^>]*><small>([^<]*)<\/small> <b>([^<]*)<\/b>/.exec(html)?.slice(1);
+		const label = () => {
+			const [setup, ...boxes] = sent.at(-1).split('border-left:5px solid');
+			for (const box of boxes) assert(!/<small>(Format &amp; team|Teams):/.test(box), 'not in the boxes');
+			const found = [...setup.matchAll(/<small>((?:Format &amp; team|Teams):)<\/small> <b>([^<]*)<\/b>/g)];
+			assert.equal(found.length, 1);
+			assert(setup.indexOf('Problems (') < found[0].index, 'after the problems');
+			return found[0].slice(1);
+		};
 		for (const [mode, name, random, chosen, pick] of [
 			['battle', 'Format &amp; team:', 'Random Battle', 'Ubers (your team)', 'format gen9ubers'],
 			['skills', 'Teams:', 'Random teams', 'Chosen teams', 'teams chosen'],
@@ -81,10 +87,10 @@ describe('/amchome card', () => {
 		]) {
 			await run(`/amchome mode ${mode}`);
 			await run(mode === 'raid' ? '/amchome raidteams random' : '/amchome format random');
-			for (const box of boxes()) assert.deepEqual(label(box), [name, random], mode);
+			assert.deepEqual(label(), [name, random], mode);
 			await run(`/amchome ${pick}`);
-			for (const box of boxes()) assert.deepEqual(label(box), [name, chosen], mode);
-			assert(!sent.at(-1).includes('<b>Teams:</b>'), 'no separate row above');
+			assert.deepEqual(label(), [name, chosen], mode);
+			assert.equal(sent.at(-1).includes('More formats</button>'), mode === 'battle', mode);
 		}
 	});
 
