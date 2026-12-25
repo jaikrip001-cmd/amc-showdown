@@ -8,12 +8,13 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.15** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.17** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
 - [How a turn works](#how-a-turn-works)
 - [Features](#features)
+- [Your setup card](#your-setup-card)
 - [Skills](#skills)
 - [Blitz](#blitz)
 - [Mr. Commuting](#mr-commuting)
@@ -36,8 +37,8 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 The server is hosted at **amc-showdown.tech**. Open
 [`https://play.pokemonshowdown.com/~~amc-showdown.tech:443`](https://play.pokemonshowdown.com/~~amc-showdown.tech:443),
-pick a name, and challenge a friend, or type `/quizbot` to play the bot, Mr. Commuting, alone. Nothing to
-install: the normal Showdown client works.
+pick a name, and your setup card opens in the lobby. Press its green button to play other people, or the purple one to play the bot,
+Mr. Commuting, right away (see [Your setup card](#your-setup-card)). Nothing to install: the normal Showdown client works.
 
 ## How a turn works
 
@@ -57,9 +58,8 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 ## Features
 - **Real contest problems**: about 3,100 from AMC 8 (1985-2026), AMC 10 (2000-2025, with gaps) and AMC 12 (2008-2025),
   shown as images so the math and diagrams look exactly as published.
-- **Your AMC Showdown card**: `/amchome` (or `/amc`) opens one card with a 1v1 Battle / Team Raid toggle, every
-  setting as a click-to-pick menu, `?` tooltips with the rules, and a Commands view. Clicks redraw the same card instead of posting chat
-  lines, and everyone who joins the lobby gets it automatically.
+- **Your setup card**: `/amchome` (or `/amc`) opens one card with every mode, every setting as a click-to-pick menu, and big
+  buttons that start a battle. Everyone who joins the lobby gets it automatically (see [Your setup card](#your-setup-card)).
 - **A welcome for new players**: a name the server hasn't seen gets 3 numbered steps on its card, and one tip in its first battle.
   `/tutorial` (or **Tutorial** at the bottom of the card) shows them again.
 - **Click to answer**: each problem card has A-E buttons (or a box to type in, for MATHCOUNTS and AIME), a Skip button and a
@@ -92,6 +92,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Study mode**: `/study` goes over the questions you missed, by set, with no clock. It also has every AIME problem.
 - **Review after every battle**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
+- **Lobby chat survives restarts**: the last 100 or so messages are still there after the server restarts.
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
   supplies all the sprites.
 - **See which update is running**: the bottom of the `/amchome` card shows the server's update and commit, like
@@ -102,6 +103,28 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
   `/feedback` (or **Feedback** at the bottom of the `/amchome` card) sends a bug report or an idea. Admins read it all on
   `/feedbacklist` (see [Feedback](#feedback)).
 - **Fails safe**: if the problem data is missing, the server logs an error and lets moves through.
+
+## Your setup card
+
+Everything starts from one card in the lobby. `/amchome` (or `/amc`) brings it back, and clicks redraw it instead of posting chat lines.
+From top to bottom:
+
+1. **Pick a mode:** **1v1 Battle**, **[Skills](#skills)**, **[Blitz](#blitz)** or **[Team Raid](#team-raid)**. The `?` next to them has the rules.
+2. **Pick your problems:** on 1v1 Battle and Skills, the blue **Problems** button opens the list: AMC 8, 10, 12 or a mix, FAMAT, MATHCOUNTS or
+   AIME. FAMAT adds **Division** and **Test** menus, and Team Raid has its own menus for the whole party. Blitz always uses its own problems.
+3. **Press a start button:**
+   - **Green, to play people:** **Find an opponent** searches for one, and **Start Raid** opens a raid lobby.
+     While you're searching, the green button is **Cancel search**.
+   - **Purple, to play bots right away:** **Battle Mr. Commuting**, or **Raid with Jim Bot & Crackers**.
+
+Under each start button is a menu for a random team or your own. On 1v1 Battle it's **Format & team**: Random Battle, or OU, Ubers, VGC and
+more with your own team. Picking in one box changes both.
+
+- **Invite from active**, under the green button, lists everyone online, labeled Free, In a battle, Away and so on. **Invite** challenges
+  them to what your card is set to, or invites them to your raid.
+- **Showdown's own Battle! button** brings up this card first. Press it again within 2 minutes to search anyway.
+- **My stats**, **Study** and **Ranks** are at the top, and **Tutorial**, **Commands**, **Feedback** and the server's version at the bottom.
+- **New here?** The card shows these 3 steps with numbers until your first battle. **Tutorial** brings them back.
 
 ## Skills
 
@@ -153,7 +176,8 @@ Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pi
   `/challenge Mr. Commuting, gen9ou`) or clicking his name and **Challenge** does the same.
 
 How he plays:
-- He talks during the battle, mostly about his commute, at most 2 lines a turn.
+- He looks like Larry, the tired salaryman from Scarlet and Violet. His full name is Tired O. Commuting.
+- He talks during the battle, mostly about his commute, at most 2 lines a turn, plus lines of their own for his signature Pokémon.
 - You play exactly as in a normal quiz battle: a problem before every move, from your level or FAMAT setting.
 - Before each of his moves he "answers" a problem from **your** setting too, after a few seconds of thinking.
   Right: the battle log says which problem he got, and he uses the move the raid boss AI picks (damage estimates,
@@ -229,7 +253,8 @@ Starting one:
 
 | How                    | What to do                                                                                     |
 |------------------------|------------------------------------------------------------------------------------------------|
-| Find a battle          | Pick a raid format and click **Battle!** It starts once 3 players are searching it.             |
+| Setup card             | **Start Raid** on the Team Raid tab opens a lobby for 2 more players: they click **Join**, or you use **Invite from active** |
+| Find a battle          | Pick a raid format and click **Battle!** The first press brings up your setup card, so press it again to search. It starts once 3 players are searching it. |
 | With friends           | `/raid with name, name`: both get a PM with a **Join** button, and the raid starts when they've both clicked |
 | With teammate bots     | **Raid with Jim Bot & Crackers** on the `/amchome` card, or `/raid solo`. For one bot, click **Add** on your lobby card or `/raid addbot Jim Bot` |
 | Again                  | After a raid, everyone clicks **Raid again** for a new one with the same party                  |
@@ -374,7 +399,7 @@ On the Pi: `tail -n 20 ~/amc-showdown/logs/feedback.jsonl`.
 Open `https://play.pokemonshowdown.com/~~localhost:8000`, challenge a second window, and pick a move.
 Needs Node.js 22.18 or newer.
 
-Settings in `config/config-example.js`:
+Settings, all optional, for `config/config.js`:
 
 | Setting         | What it does                                                                  |
 |-----------------|-------------------------------------------------------------------------------|
@@ -389,6 +414,8 @@ Settings in `config/config-example.js`:
 | `famatdata`     | Optional path to the FAMAT data folder (defaults to `data/famat`)              |
 | `mathcountsdata` | Optional path to the MATHCOUNTS data folder (defaults to `data/mathcounts`)   |
 | `aimedata`      | Optional path to the AIME data folder (defaults to `data/aime`)                |
+| `amchomerooms`  | Rooms where everyone who joins gets the setup card (defaults to `['lobby']`)   |
+| `raidnometeor`  | Set to `true` to turn Team Meteor off in Team Raid                             |
 
 After updating a server (`git am`, `git pull`), restart it and check `/amcversion`: it reads the update from git when
 the server starts, so it names the code that's actually running, and says **Restart needed** if the checkout has moved on
@@ -443,6 +470,16 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.17: README catch-up
+- New [Your setup card](#your-setup-card) section: every mode, menu and start button on the card in one place.
+- [Play it](#play-it) and [Team Raid](#team-raid) say how to start from the card, and that the first press of **Battle!** brings the card up.
+- Filled in what was missing: 2 settings in [Quick start](#quick-start), and 6 files in [What the mod changes](#what-the-mod-changes).
+
+### 2.12.16: Cancel a search from the card
+- While you're searching for an opponent, the green button on the `/amchome` card turns into **Cancel search** and says what you're
+  searching in. It turns back when you cancel or a battle starts.
+- It works on 1v1 Battle, Skills and Blitz, and for a search started with Showdown's own **Battle!** button too.
 
 ### 2.12.15: Sharp text on blue buttons
 - Fixed: the white text on blue buttons looked smeared, because Showdown puts a light shadow under button text. This covers the `/amchome`
@@ -1115,7 +1152,7 @@ A few other things you might notice:
 | `server/quiz-gate.ts` | New: problem bank, levels, picking, answer parsing, random-legal-move builder, rendering, scaled timer, countdown and fullscreen page rendering |
 | `server/room-battle.ts` | The gate in `choose()`, `/answer`, per-player history, timeout, countdown ticker, review, turn-timer hook |
 | `server/chat-plugins/amc-quiz.ts` | New: the Fullscreen problem tab (`/join view-amcquiz`) |
-| `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (mode toggle, click-to-pick menus, `?` rules tooltips and a Commands view) |
+| `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (modes, click-to-pick menus, start buttons, `?` rules tooltips and a Commands view), and what Showdown's own Battle! button does |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe). `>quizskill`: the same for Skills |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |
@@ -1138,6 +1175,11 @@ A few other things you might notice:
 | `server/onboarding.ts` | New: who is a new player, and the tip in their first battle |
 | `server/quiz-history.ts` | New: every question each player has answered, worked out from the saved answers |
 | `server/chat-plugins/amc-stats.ts` | New: the My stats tab with Study mode and the leaderboard (`/mystats`, `/missed`, `/study`, `/leaderboard`, `/setrating`) |
+| `server/roomlogs.ts` | Keeps the lobby's recent chat through a restart |
+| `server/rooms.ts` | No room intro above the setup card, and bots named in the lobby's "battle started" line |
+| `server/ladders.ts`, `server/ladders-challenges.ts` | A Team Raid search starts with 3 players, and the card updates when a search or a challenge does |
+| `sim/side.ts` | Lets Mr. Commuting's signature Pokémon Terastallize or Dynamax in any gen |
+| `tools/ratings.js` | New: lists every player's or question's rating as a CSV |
 | `tools/backup.py` | New: nightly backup to Google Drive |
 | `sim/raid-boss-ai.ts` | New: how the raid boss picks its moves |
 | `server/raid-bots.ts` | New: the teammate bots Jim Bot and Crackers, how often they're right and how long they think |
