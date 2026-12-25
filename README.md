@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.8** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.9** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -441,6 +441,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.9: Moves work with Showdown's new client
+- Showdown's client can now add a code after the turn number when you pick a move. The server refused those moves with "Sorry, too
+  late to make a different move". It now ignores the code. A pick for an earlier turn is still refused.
 
 ### 2.12.8: A welcome for new players
 - When you pick a name the server hasn't seen, your `/amchome` card gets an orange border and 3 numbered steps: pick a mode, pick your

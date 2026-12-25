@@ -57,6 +57,17 @@ describe('Quiz gate: picking the FAMAT division at battle start', () => {
 	});
 	const lines = (user, prefix) => sent.get(user.id).filter(m => m.startsWith(prefix));
 
+	it('takes a choice with a token after the turn number, but not one for another turn', () => {
+		const [user] = users;
+		const { rqid } = battle.p1.request;
+		battle.choose(user, `team 1|${rqid + 1}.ece76a441c4bfd23`);
+		assert.equal(battle.p1.request.isWait, false);
+		assert.equal(lines(user, '|error|[Invalid choice] Sorry, too late').length, 1);
+		battle.choose(user, `team 1|${rqid}.ece76a441c4bfd23`);
+		assert.equal(battle.p1.request.isWait, true);
+		assert.equal(battle.p1.request.choice, 'team 1');
+	});
+
 	it('shows each player the setup card once, at the start', async () => {
 		for (const user of users) {
 			const cards = lines(user, '|uhtml|quizsetup|');

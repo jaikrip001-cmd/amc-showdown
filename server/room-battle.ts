@@ -770,7 +770,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return;
 		}
 		const player = this.playerTable[user.id];
-		const [choice, rqid] = data.split('|', 2);
+		// Showdown's client may put a token after the number, like "3.ece76a441c4bfd23". Only the number says which turn it's for.
+		const [choice, rqid] = data.split('|', 2).map((part, i) => i ? part.split('.')[0] : part);
 		if (!player) return;
 		const request = player.request;
 		if (request.isWait !== false && request.isWait !== true) {
