@@ -1635,6 +1635,12 @@ export const commands: Chat.ChatCommands = {
 				return false;
 			}
 			const ladder = Ladders(target);
+			// Showdown's own Battle! button searches from no room; the card's buttons come from one or through /findopponent
+			if (!room && !this.recursionDepth && Chat.plugins['amc-home']?.sendToCard?.(this, ladder.formatid as ID)) {
+				// the client is showing "Connecting...", so give it its Battle! button back
+				Ladders.updateSearch(user, connection);
+				return false;
+			}
 			// buttons search without sending a team, so one from an earlier battle would get a random-teams search rejected
 			if (Dex.formats.get(ladder.formatid).team) user.battleSettings.team = '';
 			if (!user.registered && Config.forceregisterelo && await ladder.getRating(user.id) >= Config.forceregisterelo) {

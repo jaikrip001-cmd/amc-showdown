@@ -4,6 +4,7 @@ const assert = require('assert').strict;
 const { makeUser } = require('../users-utils');
 
 describe('/amchome card', () => {
+	const cardRooms = Config.amchomerooms;
 	let room, user, sent;
 	let count = 0;
 	const run = message => Chat.parse(message, room, user, user.connections[0]);
@@ -13,12 +14,14 @@ describe('/amchome card', () => {
 
 	beforeEach(() => {
 		room = Rooms.createChatRoom('amchometest', 'AMC Home Test', {});
-		user = makeUser(`Card Clicker ${++count}`);
+		// an address of its own: battle searches are limited per address, and other tests need theirs
+		user = makeUser(`Card Clicker ${++count}`, `127.0.1.${count}`);
 		user.joinRoom(room.roomid);
 		sent = [];
 		user.connections[0].sendTo = (to, msg) => { sent.push(msg); };
 	});
 	afterEach(() => {
+		Config.amchomerooms = cardRooms;
 		user.disconnectAll();
 		user.destroy();
 		room.destroy();
@@ -47,16 +50,31 @@ describe('/amchome card', () => {
 		assert.equal(link(), '/amcversion hide');
 	});
 
-	it('has the same Problems label and a Start button on every tab', async () => {
+	it('starts games with people and with bots from separate boxes on every tab', async () => {
 		const starts = {
-			battle: '/search gen9randombattle', skills: '/search gen9amcrandomskills', blitz: '/search gen9mathcountsblitz', raid: '/raid new',
+			battle: ['/search gen9randombattle', '/quizbot'],
+			skills: ['/search gen9amcrandomskills', '/quizbot hard, gen9amcrandomskills'],
+			blitz: ['/search gen9mathcountsblitz', '/quizbot hard, gen9mathcountsblitz'],
+			raid: ['/raid new', '/raid solo'],
 		};
+		await run('/amchome');
+		await run('/amchome bot hard');
 		for (const mode in starts) {
 			await run(`/amchome mode ${mode}`);
 			const card = sent.at(-1);
 			assert.match(card, /<b>Problems \(\d+\):<\/b>/, mode);
-			assert(card.includes(`<b>Start:</b> <button class="button" name="send" value="${starts[mode]}">`), mode);
+			const [people, bot] = card.split('border-left:5px solid').slice(1);
+			assert(people.includes(`value="${starts[mode][0]}"`) && !people.includes('&#129302;'), mode);
+			assert(bot.includes(`value="${starts[mode][1]}"`) && bot.includes('>&#129302; '), mode);
 		}
+	});
+
+	it('has the bot difficulty in a dropdown', async () => {
+		await run('/amchome');
+		await run('/amchome bot hard');
+		const card = sent.at(-1);
+		assert.match(card, /<summary[^>]*><small>Difficulty:<\/small> <b>Hard<\/b>/);
+		assert(card.includes('value="/amchome bot easy"') && card.includes('value="/amchome bot normal"'));
 	});
 
 	it('has a Teams toggle on every 1v1 tab, which changes what Start and Solo open', async () => {
@@ -65,21 +83,21 @@ describe('/amchome card', () => {
 			await run(`/amchome mode ${mode}`);
 			await run(`/amchome teams chosen`);
 			const card = sent.at(-1);
-			assert(card.includes(`value="/findopponent ${formats[mode]}">`), mode);
+			assert(card.includes(`value="/findopponent ${formats[mode]}"`), mode);
 			assert(card.includes(`data-cmd="/challenge Mr. Commuting, ${formats[mode]}"`), mode);
 			assert(!card.includes('value="/search'), mode);
 			await run(`/amchome view chosenrules`);
 			await run(`/amchome view main`);
-			assert(sent.at(-1).includes(`value="/findopponent ${formats[mode]}">`), `Back goes to ${mode}`);
+			assert(sent.at(-1).includes(`value="/findopponent ${formats[mode]}"`), `Back goes to ${mode}`);
 			await run(`/amchome teams random`);
 			assert(!sent.at(-1).includes('/findopponent'), mode);
 		}
 		await run(`/amchome mode battle`);
 		await run(`/amchome teams chosen`);
 		await run(`/amchome format gen9doublesou`);
-		assert(sent.at(-1).includes(`value="/findopponent gen9doublesou">`));
+		assert(sent.at(-1).includes(`value="/findopponent gen9doublesou"`));
 		await run(`/amchome format gen9randombattle`);
-		assert(sent.at(-1).includes(`value="/findopponent gen9doublesou">`), 'only formats on the menu');
+		assert(sent.at(-1).includes(`value="/findopponent gen9doublesou"`), 'only formats on the menu');
 	});
 
 	it('picks a team in the team window, then searches with it', async () => {
@@ -114,6 +132,30 @@ describe('/amchome card', () => {
 		await run(`/findopponent ${format}`);
 		await run(`/reject teampicker`);
 		assert.equal(windows.at(-1), '');
+	});
+
+	it('answers the first press of Showdown\'s Battle! button with the card, and searches on the second', async () => {
+		const got = [];
+		user.connections[0].send = msg => got.push(msg);
+		Users.users.set(user.id, user);
+		const ladder = Ladders('gen9randombattle');
+		const press = () => Chat.parse('/search gen9randombattle', null, user, user.connections[0]);
+		Config.amchomerooms = [room.roomid];
+		for (let i = 0; i < 2; i++) {
+			sent.length = got.length = 0;
+			await press();
+			assert(!ladder.hasSearch(user));
+			assert(sent.at(-1).startsWith('|uhtml|amchome|'));
+			assert(got.some(msg => msg.startsWith('|popup||html|')));
+			assert(got.some(msg => msg.startsWith('|updatesearch|{"searching":[]')), 'the button stops saying Connecting');
+			await press();
+			assert(ladder.hasSearch(user));
+			await run('/cancelsearch');
+		}
+		// the card's own buttons search at once
+		await run('/search gen9randombattle');
+		assert(ladder.hasSearch(user));
+		await run('/cancelsearch');
 	});
 
 	it('takes the place of the room intro in rooms that show it on joining', () => {

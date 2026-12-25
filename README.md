@@ -140,10 +140,10 @@ A fast 1v1 format with only MATHCOUNTS Sprint and Countdown problems, about 6,35
 Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pick Easy / Normal / Hard on the
 `/amchome` card (or `/quizbot easy|normal|hard`), then:
 
-- **Random Battle**: `/quizbot` (or the **Random Battle** button) starts a [Gen 9] Random Battle at once. The Skills and Blitz tabs
-  have **Play Skills** and **Play Blitz** instead.
-- **Your own team**: with **Chosen teams** on the card, **Pick team** opens the challenge window on the format you picked.
-- **Any format**: **Pick format & team** on the card opens Showdown's usual challenge window for him: the normal
+- **Random Battle**: the purple **Battle Mr. Commuting** button (or `/quizbot`) starts a [Gen 9] Random Battle at once. On the
+  Skills and Blitz tabs the same button starts those modes.
+- **Your own team**: with **Chosen teams** on the card, the button opens the challenge window on the format you picked.
+- **Any format**: **Pick format & team** under it opens Showdown's usual challenge window for him: the normal
   format menu, grouped by section, and your team picker. Pick both and click Challenge; he accepts at once. Random
   formats need no team; for the others he brings a legal team of his own. Typing `/challenge Mr. Commuting` (or
   `/challenge Mr. Commuting, gen9ou`) or clicking his name and **Challenge** does the same.
@@ -439,6 +439,14 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.7: Clear start buttons
+- Every tab of the `/amchome` card has two big start buttons in separate boxes: a green one to play other people, and a purple one
+  with a robot to play Mr. Commuting, or to raid with Jim Bot and Crackers.
+- Mr. Commuting's difficulty is now a dropdown, so it no longer looks like the way to start a battle.
+- Showdown's own red **Battle!** button now brings up your setup card first, so you pick your mode, problems and teams before a
+  battle. Pressing it again within 2 minutes searches as before.
+- Fixed: the lobby's "battle started between" line left out the name of Mr. Commuting, or of the raid boss when you raid alone with the bots.
 
 ### 2.12.6: Serperior is a regular teammate
 - Serperior, with its Dunce Cap, is now on about 1 in 3 of Mr. Commuting's teams, next to any of his signature Pokémon, where the

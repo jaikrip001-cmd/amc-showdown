@@ -1678,7 +1678,11 @@ export class GlobalRoomState {
 			for (const roomid of Config.reportbattles) {
 				const reportRoom = Rooms.get(roomid);
 				if (reportRoom) {
-					const reportPlayers = players.map(p => p.getIdentity()).join('|');
+					const names = players.map(p => p.getIdentity());
+					// the server's bots aren't users: name the last seat, which is Mr. Commuting's or the raid boss's
+					const lastPlayer = room.battle?.players.at(-1);
+					if (names.length === 1 && lastPlayer?.isServerBot) names.push(` ${lastPlayer.name}`);
+					const reportPlayers = names.join('|');
 					reportRoom
 						.add(`|b|${room.roomid}|${reportPlayers}`)
 						.update();

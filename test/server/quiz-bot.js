@@ -79,3 +79,28 @@ describe(`Mr. Commuting's Serperior`, () => {
 		});
 	}
 });
+
+describe('Battle announcements in the lobby', () => {
+	const old = Config.reportbattles;
+	let lobby, user, room;
+	afterEach(() => {
+		Config.reportbattles = old;
+		room?.destroy();
+		lobby?.destroy();
+		user?.disconnectAll();
+		user?.destroy();
+		room = lobby = user = null;
+	});
+
+	it('name Mr. Commuting as the opponent', () => {
+		lobby = Rooms.createChatRoom('reporttest', 'Report Test', {});
+		Config.reportbattles = [lobby.roomid];
+		user = makeUser('Report Tester');
+		Users.users.set(user.id, user);
+		room = Rooms.createBattle({
+			format: 'gen9randombattle', players: [{ user, team: '' }], quizBot: { difficulty: 'easy', team: '' }, challengeType: 'challenge',
+		});
+		const line = lobby.log.log.find(entry => entry.startsWith('|b|'));
+		assert.equal(line, `|b|${room.roomid}| Report Tester| Mr. Commuting`);
+	});
+});
