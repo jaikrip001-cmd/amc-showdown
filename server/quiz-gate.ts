@@ -839,7 +839,7 @@ export function picker(label: string, options: [value: string, text: string][], 
 	return `<details style="display:inline-block;vertical-align:top;margin:2px 6px 2px 0">` +
 		`<summary class="button" style="display:inline-block;cursor:pointer${style && `;${style}`}"><small>${esc(label)}:</small> ` +
 		`<b>${esc(now)}</b> &#9662;</summary>` +
-		`<div style="max-height:160px;overflow-y:auto;${stacked ? 'padding-right:8px' : 'max-width:420px'};padding:3px 0">${buttons.join('')}</div></details>`;
+		`<div style="margin-top:8px;max-height:160px;overflow-y:auto;padding:3px 0;${stacked ? 'padding-right:8px' : 'max-width:420px'}">${buttons.join('')}</div></details>`;
 }
 /** A picker that runs `cmd value` (in the battle room when roomid is given). */
 function dropdown(label: string, field: string, cmd: string, options: [value: string, text: string][], current: string,

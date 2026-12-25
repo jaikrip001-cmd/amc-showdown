@@ -1897,7 +1897,7 @@ function picker(label: string, options: [string, string][], current: string, com
 		`<button class="button" style="margin:1px" name="send" value="${esc(command(v))}">${esc(t)}</button>`);
 	return `<details style="display:inline-block;vertical-align:top;margin:2px 6px 2px 0">` +
 		`<summary class="button" style="display:inline-block;cursor:pointer"><small>${label}:</small> <b>${esc(now)}</b> &#9662;</summary>` +
-		`<div style="max-height:160px;overflow-y:auto;max-width:420px;padding:3px 0">${buttons.join('')}</div></details>`;
+		`<div style="margin-top:8px;max-height:160px;overflow-y:auto;max-width:420px;padding:3px 0">${buttons.join('')}</div></details>`;
 }
 /**
  * The raid's division, competition and year as click-to-pick menus: each click sends /raid set with the other two

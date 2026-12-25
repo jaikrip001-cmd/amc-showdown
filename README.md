@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.22** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.23** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -472,6 +472,9 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.23: Space above the slider
+- The lists on the card and in battles open a little lower, so their scrollbar doesn't touch the button above it.
 
 ### 2.12.22: Skills and Blitz in any format
 - **Skills** and **Blitz** have the same **Format & team** menu as 1v1 Battle. Random Battle is still the default. With **Your own team**, you
