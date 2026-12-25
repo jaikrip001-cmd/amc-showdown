@@ -85,6 +85,8 @@ const OPTION_STYLES = {
 	people: 'background:#dff3e4;color:#17512a;border:2px solid #2e9e4f;text-shadow:none',
 	bot: 'background:#ebe2fa;color:#3f2478;border:2px solid #7446c4;text-shadow:none',
 };
+/** The Problems menu: blue, like everything that's picked on the card */
+const PROBLEMS_STYLE = 'background:#e1ebfc;color:#173a7a;border:2px solid #2f6fd6;text-shadow:none';
 const SMALL_STYLE = 'font-size:9pt;padding:1px 6px';
 
 function button(cmd: string, label: string, opts: { active?: boolean, small?: boolean } = {}) {
@@ -128,7 +130,7 @@ function shortTest(test: string, any = 'Any test') {
 	return m ? `${m[1]} ${m[2] === 'Regional' ? 'Reg' : 'Inv'}` : test;
 }
 function levelLabel(level: QuizGate.Level) {
-	// short, so they all fit on one line at the usual chat width; the "?" has the rest
+	// short, for the menu; the "?" has the rest
 	return level === 'target' ? 'MATHCOUNTS' : level === 'aime' ? 'AIME' : QuizGate.levelLabel(level);
 }
 
@@ -174,9 +176,13 @@ function welcomeSteps(userid: string) {
 function problemsLabel(userid: string, count: number) {
 	return `${step(userid, 2)}<b>Problems (${count}):</b>`;
 }
-/** Buttons that stay together: when they don't fit on the row, the whole group moves down instead of splitting. */
-function group(buttons: string[]) {
-	return `<span style="display:inline-block">${buttons.join(' ')}</span>`;
+/**
+ * A menu hangs from the top of its row, so that opening it doesn't move the rest. This empty button is as tall as a closed
+ * one, which puts the text and the "?" on the row level with the menu's middle. `style` is the menu's.
+ */
+function menuStrut(style: string) {
+	return `<span class="button" style="${style};display:inline-block;visibility:hidden;width:0;margin:2px 0;` +
+		`padding-left:0;padding-right:0;border-left:0;border-right:0">&nbsp;</span>`;
 }
 /** A box of its own for one way to start, so playing people and playing bots don't read as one row of choices. */
 function startBox(who: keyof typeof START_COLORS, title: string, html: string) {
@@ -240,7 +246,7 @@ function teamsMenu(userid: string, mode: Mode, who: keyof typeof START_COLORS) {
 		menu = QuizGate.picker('Teams', [['random', 'Random teams'], ['chosen', 'Chosen teams']], chosen ? 'chosen' : 'random',
 			value => `/amchome ${raid ? 'raidteams' : 'teams'} ${value}`, OPTION_STYLES[who]);
 	}
-	return `<div>${menu}${help}</div>`;
+	return `<div>${menu}${menuStrut(OPTION_STYLES[who])}${help}</div>`;
 }
 function warning(note: string) {
 	return note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
@@ -347,7 +353,7 @@ function helpIcon(view: HelpView, rules: string[]) {
 	// the lines are HTML already: drop the tags, keep the entities
 	const title = rules.map(rule => `&bull; ${rule.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}`).join('&#10;');
 	return `<button class="button" name="send" value="/amchome view ${view}" aria-label="Rules" title="${title}" ` +
-		`style="font-size:8pt;font-weight:bold;line-height:1;padding:2px 5px;border-radius:9px;cursor:help">?</button>`;
+		`style="font-size:8pt;font-weight:bold;line-height:1;padding:2px 5px;border-radius:9px;vertical-align:middle;cursor:help">?</button>`;
 }
 
 /** 1v1 Battle and Skills: the same problems, but Skills has its own formats and rules. */
@@ -360,11 +366,11 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 	} catch {}
 	const note = count ? '' :
 		`No problems match this yet. Try another ${level === 'famat' ? 'test or division' : 'level'}.`;
-	const levels = QuizGate.LEVELS.map(l => button(
-		`/amchome level ${l}`, levelLabel(l), { active: level === l }
-	));
+	const levels = QuizGate.LEVELS.map(l => [l, levelLabel(l)] as [string, string]);
 	const skills = mode === 'skills';
-	let problems = `<div>${problemsLabel(userid, count)} ${group(levels)}</div>`;
+	// narrow enough to open next to the label: a wider list would drop to the next line, away from the pointer
+	let problems = `<div>${problemsLabel(userid, count)} ${menuStrut(PROBLEMS_STYLE)}` +
+		`${QuizGate.picker('From', levels, level, l => `/amchome level ${l}`, PROBLEMS_STYLE, 230)}</div>`;
 	if (level === 'famat') {
 		let divisions: string[] = QuizGate.FAMAT_DIVISIONS;
 		let tests: string[] = QuizGate.FAMAT_TESTS;
@@ -528,7 +534,7 @@ function commandsView(mode: Mode) {
 		commandRow(`<code>/answer A-E</code> (or <code>/answer 3/4</code> for Target, <code>/answer 42</code> for AIME), <code>/skip</code>`,
 			'answer or skip the problem blocking your move or switch (the buttons do the same).'),
 		commandRow(button('/join view-amcquiz', 'Big problem view', small), 'opens the current problem in a wide tab.'),
-		commandRow(`<code>/quizlevel 8|10|12|mix|famat|target|aime</code>`, 'same as the Problems buttons.'),
+		commandRow(`<code>/quizlevel 8|10|12|mix|famat|target|aime</code>`, 'same as the Problems menu.'),
 		commandRow(`<code>/famatdivision [name]</code>, <code>/famattest [name]</code>`,
 			'same as the FAMAT buttons; short forms like "alg 2" or "feb reg" work.'),
 		commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),

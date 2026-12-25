@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.11** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.12** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -443,6 +443,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.12: Problems is a dropdown
+- On 1v1 Battle and Skills, the row of problem sets (AMC 8, AMC 10, FAMAT and the rest) is now one dropdown menu. Team Raid's row is
+  unchanged. FAMAT's Division and Test menus still show up under it.
+- The `?` next to the **Format & team** and **Teams** menus is centered with them.
 
 ### 2.12.11: The format and team menu is in one spot
 - The format and team choice is now right under the big button in both boxes, instead of a row at the top for one and a button at the

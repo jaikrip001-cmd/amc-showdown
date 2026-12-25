@@ -88,6 +88,21 @@ describe('/amchome card', () => {
 		}
 	});
 
+	it('has the problem sets in a dropdown, with the FAMAT menus under it', async () => {
+		await run('/amchome');
+		for (const mode of ['battle', 'skills']) {
+			await run(`/amchome mode ${mode}`);
+			await run('/amchome level 12');
+			assert.match(sent.at(-1), /<summary[^>]*><small>From:<\/small> <b>AMC 12<\/b>/, mode);
+			for (const level of ['8', '10', 'mix', 'famat', 'target', 'aime']) {
+				assert(sent.at(-1).includes(`value="/amchome level ${level}"`), level);
+			}
+			assert(!sent.at(-1).includes('<small>Division:'), mode);
+			await run('/amchome level famat');
+			assert(sent.at(-1).includes('<small>Division:') && sent.at(-1).includes('<small>Test:'), mode);
+		}
+	});
+
 	it('has the bot difficulty in a dropdown', async () => {
 		await run('/amchome');
 		await run('/amchome bot hard');

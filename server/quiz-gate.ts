@@ -825,7 +825,7 @@ export function renderSolution(q: QuizQuestion): string {
  * Same look as the Team Raid menus.
  */
 export function picker(label: string, options: [value: string, text: string][], current: string,
-	command: (value: string) => string, style = '') {
+	command: (value: string) => string, style = '', width = 420) {
 	const now = options.find(([v]) => v === current)?.[1] || current;
 	const buttons = options.map(([v, t]) => v === current ?
 		`<button class="button disabled" style="margin:1px;font-weight:bold" disabled>${esc(t)}</button>` :
@@ -833,7 +833,7 @@ export function picker(label: string, options: [value: string, text: string][], 
 	return `<details style="display:inline-block;vertical-align:top;margin:2px 6px 2px 0">` +
 		`<summary class="button" style="display:inline-block;cursor:pointer${style && `;${style}`}"><small>${esc(label)}:</small> ` +
 		`<b>${esc(now)}</b> &#9662;</summary>` +
-		`<div style="max-height:160px;overflow-y:auto;max-width:420px;padding:3px 0">${buttons.join('')}</div></details>`;
+		`<div style="max-height:160px;overflow-y:auto;max-width:${width}px;padding:3px 0">${buttons.join('')}</div></details>`;
 }
 /** A picker that runs `cmd value` (in the battle room when roomid is given). */
 function dropdown(label: string, field: string, cmd: string, options: [value: string, text: string][], current: string,
