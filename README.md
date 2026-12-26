@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.44** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.45** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -480,6 +480,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.45: Readable report notices
+- The message admins get for each problem report or feedback is a plain white box now, like the player's "Thanks!"
+  box, with who reported what on one line, their note on the next and **Open the feedback list** below. The old blue
+  box was hard to read in PM windows, and its button covered part of the text.
 
 ### 2.12.44: Faster answers go first in Blitz
 - In **Blitz**, if you both answer right and both use a move, whoever answered faster gets **+1 priority** that turn. The battle log shows both

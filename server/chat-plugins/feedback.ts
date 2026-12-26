@@ -185,12 +185,16 @@ function renderReportBox(q: FoundQuestion) {
 }
 
 function notifyAdmins(entry: FeedbackEntry) {
+	const esc = Utils.escapeHTML;
+	const head = entry.kind === 'question' ? `New problem report` : `New feedback`;
 	const what = entry.kind === 'question' ?
-		`reported ${entry.title || entry.qid || ''}: ${QUESTION_REASONS[entry.reason] || entry.reason}` :
-		`sent feedback (${FEEDBACK_KINDS[entry.reason] || entry.reason})`;
-	const text = `${entry.user} ${what}${entry.note ? `: "${entry.note.slice(0, 120)}"` : ''}`;
-	const html = `<div class="broadcast-blue"><small>&#128681; ${Utils.escapeHTML(text)} &mdash; ` +
-		`${QuizGate.roomLink('view-feedbacklist', 'Open the feedback list')}</small></div>`;
+		`<b>${esc(entry.user)}</b> reported <b>${esc(entry.title || entry.qid || '')}</b>: ` +
+		`${esc(QUESTION_REASONS[entry.reason] || entry.reason)}` :
+		`<b>${esc(entry.user)}</b> sent feedback (${esc(FEEDBACK_KINDS[entry.reason] || entry.reason)})`;
+	const note = entry.note ? `<div>&ldquo;${esc(entry.note.slice(0, 200))}&rdquo;</div>` : ``;
+	// a plain white box like the player's "Thanks!" box: the old blue one was hard to read in PM windows
+	const html = `<div class="infobox">&#128681; <b>${head}</b><div>${what}</div>${note}` +
+		`<div style="margin-top:4px">${QuizGate.roomLink('view-feedbacklist', 'Open the feedback list')}</div></div>`;
 	Rooms.get('staff')?.add(`|html|${html}`).update();
 	// also a private message from the server to each admin who's online, since the staff room is easy to miss
 	for (const u of Users.users.values()) {
