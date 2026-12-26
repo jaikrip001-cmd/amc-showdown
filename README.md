@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.33** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.34** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -472,6 +472,9 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.34: Smaller Skip
+- **Skip** is much smaller than **A** to **E** and **Submit** on the problem card and the Fullscreen tab, and just as far from them.
 
 ### 2.12.33: Clearer Study page
 - **Study** in **My stats** has two boxes: **Study missed**, with one big button for all of them and the sets below it, and **Practice the

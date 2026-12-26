@@ -928,6 +928,9 @@ function cardControls(q: QuizQuestion, answerRow: string) {
 		`${cardButtons('view-amcquiz', q.id)}</div></div>`;
 }
 
+/** Skip is much smaller than the answers and Submit, so it's not the one you hit by accident. */
+const SMALL_SKIP = 'font-size:13px;line-height:18px;padding:4px 14px';
+
 /** `rulesHtml`: rules shown above the picture instead of the usual line below it (Skills: what the question is worth). */
 export function renderQuestion(
 	q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10', famat?: FamatFilter, roomid = '',
@@ -936,9 +939,9 @@ export function renderQuestion(
 	const answerButtons = LETTERS.map(l => `<button class="button" name="send" value="/answer ${l} ${q.id}" ` +
 		`style="font-size:20px;padding:9px 0;width:18%;margin:0 2% 0 0;box-sizing:border-box"><b>${l}</b></button>`).join('');
 	// A to E share one row at any width. Skip is at the far right, or drops to its own row, so nobody hits it by accident
-	const answerRow = `<div style="overflow:hidden"><div style="float:left;width:100%;max-width:330px;margin-bottom:16px">${answerButtons}</div>` +
-		`<div style="float:right;padding:0 2px 8px 40px"><button class="button" name="send" value="/answer skip ${q.id}" ` +
-		`style="font-size:20px;padding:9px 0;width:110px">Skip</button></div></div>`;
+	const answerRow = `<div style="overflow:hidden"><div style="float:left;width:100%;max-width:330px;margin-bottom:8px">${answerButtons}</div>` +
+		`<div style="float:right;padding:8px 2px 8px 40px"><button class="button" name="send" value="/answer skip ${q.id}" ` +
+		`style="${SMALL_SKIP}">Skip</button></div></div>`;
 	const levelMenu = nextLevelMenu(level, roomid);
 	const famatRows = level === 'famat' && famat ? renderFamatMenus(famat, roomid) : '';
 	const mode = level === 'famat' && famat ? `FAMAT: ${esc(famatFilterName(famat))}` : level === 'mix' ? 'mixed levels' : 'AMC ' + level;
@@ -959,8 +962,8 @@ export function renderQuestion(
 function typedForm(q: QuizQuestion, roomid: string, big = false) {
 	const cmd = `/msgroom ${roomid},/answer`;
 	const [box, submit, skip] = big ?
-		['font-size:20px;padding:8px;width:280px', 'font-size:18px;padding:8px 22px', 'font-size:16px;padding:8px 16px;margin:4px 0 4px 36px'] :
-		['font-size:18px;padding:8px;width:180px', 'font-size:18px;padding:8px 16px', 'font-size:18px;padding:8px 16px;margin:4px 0 4px 36px'];
+		['font-size:20px;padding:8px;width:280px', 'font-size:18px;padding:8px 22px', `${SMALL_SKIP};margin:4px 0 4px 36px`] :
+		['font-size:18px;padding:8px;width:180px', 'font-size:18px;padding:8px 16px', `${SMALL_SKIP};margin:4px 0 4px 36px`];
 	const unit = q.unit ? `<small>in <b>${esc(q.unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b></small> ` : '';
 	return `<form data-submitsend="${esc(cmd)} {quizanswer} ${q.id}" style="margin:4px 0 8px">` +
 		`<input name="quizanswer" class="textbox" placeholder="Your answer" style="${box}" autocomplete="off" /> ${unit}` +
@@ -1024,7 +1027,7 @@ export function renderFullPage(q: QuizQuestion, left: number, total: number, roo
 		`<button class="button" name="send" value="${send(l)}" style="font-size:22px;padding:10px 26px;margin:4px"><b>${l}</b></button>`).join(' ');
 	const answer = q.typed ? typedNote(note) + typedForm(q, roomid, true) :
 		`<div style="margin:8px 0">${answerButtons} <button class="button" name="send" value="${send('skip')}" ` +
-		`style="font-size:16px;padding:10px 18px;margin:14px 4px 4px 40px">Skip</button></div>`;
+		`style="${SMALL_SKIP};margin:14px 4px 4px 40px">Skip</button></div>`;
 	const clock = q.typed ? `The clock is in the battle chat: this page can't redraw it without clearing what you're typing.` :
 		`The time shown here refreshes every few seconds; the exact live bar is in the battle chat.`;
 	return `<div class="pad" style="max-width:1100px;margin:0 auto">` +
