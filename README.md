@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.35** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.36** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -472,6 +472,9 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.36: Teal and coral Study page
+- On the **Study** page, **Study missed** is teal and **Practice the AIME** is coral, instead of red and yellow.
 
 ### 2.12.35: Red and yellow Study page
 - On the **Study** page of **My stats**, **Study missed** is red and **Practice the AIME** is yellow.

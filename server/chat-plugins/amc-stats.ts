@@ -460,10 +460,10 @@ function answerStudy(userid: string, round: StudyRound, text: string, giveUp = f
 	});
 }
 
-/** The Study page is red and yellow, apart from the /amchome card's green and purple. White text reads on the red, dark on the yellow. */
+/** The Study page is teal and coral, apart from the /amchome card's green and purple. Only the main button is a strong color. */
 const STUDY_COLORS = {
-	missed: { bar: '#d03a2b', main: 'background:#d03a2b;border-color:#96251a;color:#fff', option: 'background:#fde4e0;color:#7c1d13;border:1px solid #d03a2b' },
-	aime: { bar: '#f2b705', option: 'background:#ffd84d;color:#3d2c00;border:1px solid #b88700' },
+	missed: { bar: '#0f7b83', main: 'background:#0f7b83;border-color:#0a565c;color:#fff', option: 'background:#d9f0f1;color:#0a4b50;border:1px solid #0f7b83' },
+	aime: { bar: '#ee6c4d', option: 'background:#ffe6df;color:#7a2a14;border:1px solid #ee6c4d' },
 };
 /** A box for one way to study, like the ones for starting a battle on the /amchome card. */
 function studyCard(color: string, title: string, html: string) {
