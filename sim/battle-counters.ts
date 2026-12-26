@@ -14,6 +14,11 @@ interface Hit { side: SideID; name: string; move: string; mult: number; factors:
 /** the counter's color, from this multiplier up */
 const COLORS: [number, string][] = [[20, '#c2185b'], [10, '#7b1fa2'], [5, '#b45309'], [2, '#2f6fd6'], [0, '#6b7280']];
 
+/** Team Raid: the best hit so far is only worth mentioning from here up. 1.5x is just STAB. */
+const BEST_MIN = 2;
+/** Small text in the log's own color: the client's <small> is a pale gray. */
+const small = (html: string) => `<span style="font-size:8pt">${html}</span>`;
+
 export function multText(mult: number) {
 	return `${Number(mult.toFixed(mult < 10 ? 2 : 1))}x`;
 }
@@ -40,13 +45,14 @@ function render(hit: Hit, factors = hit.factors, note = '') {
 	const mult = product(factors);
 	const color = COLORS.find(([min]) => mult >= min)![1];
 	const size = Math.min(12 + Math.floor(mult / 2), 22);
-	const parts = factors.map(factor => `<span style="white-space:nowrap${factor.mult < 1 ? `;opacity:.65` : ``}">` +
+	const title = `<b>${Utils.escapeHTML(hit.name)}</b>'s ${Utils.escapeHTML(hit.move)}` +
+		(hit.hits > 1 ? ` (best of ${hit.hits} hits)` : ``);
+	const parts = factors.map(factor => `<span style="white-space:nowrap">` +
 		`${Utils.escapeHTML(factor.name)} <b>${multText(factor.mult)}</b></span>`);
 	return `<div style="padding:2px 0"><span style="display:inline-block;padding:1px 8px;border-radius:10px;` +
 		`background:${color};color:#fff;font-weight:bold;font-size:${size}px">${multText(mult)}</span> ` +
-		`<small><b>${Utils.escapeHTML(hit.name)}</b>'s ${Utils.escapeHTML(hit.move)}` +
-		`${hit.hits > 1 ? ` (best of ${hit.hits} hits)` : ``}</small>${note}` +
-		(parts.length ? `<br /><small>${parts.join(' &times; ')}</small>` : ``) + `</div>`;
+		small(title) + note +
+		(parts.length ? `<br />${small(parts.join(' &times; '))}` : ``) + `</div>`;
 }
 
 /** Show the hit that's waiting, if there is one. Call it after every move (onAfterMove). */
@@ -59,8 +65,9 @@ export function showHit(battle: Battle) {
 		const best: Hit | null = (battle as any).counterBest;
 		const record = !best || hit.mult > best.mult + 0.005;
 		if (record) (battle as any).counterBest = hit;
-		const note = !best ? `` : record ? ` <b>New raid best!</b>` :
-			` <small style="opacity:.65">Raid best: ${multText(best.mult)} by ${Utils.escapeHTML(best.name)}</small>`;
+		// a weak best is still the one to beat, but it's nothing to celebrate
+		const note = !best || Math.max(best.mult, hit.mult) < BEST_MIN ? `` : record ? ` <b>New raid best!</b>` :
+			` ${small(`Raid best: ${multText(best.mult)} by ${Utils.escapeHTML(best.name)}`)}`;
 		battle.add('raw', render(hit, hit.factors, note));
 		return;
 	}
@@ -78,11 +85,11 @@ export function countHit(battle: Battle, source: Pokemon, target: Pokemon, move:
 	(battle as any).counterHit = best;
 	if (!move.multihit) showHit(battle);
 }
-/** The end of a raid: the hit with the biggest multiplier. */
+/** The end of a raid: the hit with the biggest multiplier, if any was big. */
 export function showBestHit(battle: Battle) {
 	showHit(battle);
 	const best: Hit | null = (battle as any).counterBest;
-	if (!best) return;
+	if (!best || best.mult < BEST_MIN) return;
 	battle.add('-message', `Biggest multiplier of the raid: ${multText(best.mult)}, from ${best.name}'s ${best.move}!`);
 }
 
@@ -123,7 +130,7 @@ export function showPriorities(battle: Battle) {
 		const chip = `display:inline-block;padding:1px 8px;border-radius:10px;background:${color};color:#fff;` +
 			`font-weight:bold;font-size:14px`;
 		const html = `<div style="padding:2px 0"><span style="${chip}">${signed(total)}</span> ` +
-			`<small><b>Your priority</b>: ${parts.join(' + ')}<br />${tie}.</small></div>`;
+			small(`<b>Your priority</b>: ${parts.join(' + ')}<br />${tie}.`) + `</div>`;
 		battle.addSplit(pokemon.side.id, ['raw', html]);
 	}
 }

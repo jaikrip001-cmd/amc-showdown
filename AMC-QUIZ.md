@@ -182,7 +182,7 @@ Each turn is a round built from one FAMAT Team question:
   one). Wrong: random move that does no damage to the boss (0x). The boss never gets boosts from wrong answers.
 - **Multiplier counter:** after each hit on the boss, a line in the battle log with the product of everything that multiplied it, and its
   pieces (`sim/battle-counters.ts`). `Battle#traceHits` makes the battle engine note each modifier as it applies it; damage is unchanged.
-  A multi-hit move shows its best hit. Fixed damage (Seismic Toss) shows none. Skills has it too, with each player's items and
+  A multi-hit move shows its best hit. The raid's best hit is only mentioned from 2x up (`BEST_MIN`). Fixed damage (Seismic Toss) shows none. Skills has it too, with each player's items and
   abilities only in their own copy.
 - If the question has a part D, all three players then get 30 seconds for **Team Meteor**: 1 right gives the party
   1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed multiplier.

@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.47** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.48** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -256,7 +256,7 @@ up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Tea
   average math rating of the people in the raid (a new player counts as 1500) and how hard the question is. They never
   keep you waiting: once every person is done, so are they within 1.5 seconds.
 - **Multiplier counter**: under every hit on the boss, the battle log shows everything that multiplied it: answer speed, Team Meteor,
-  Helping Hand, stat boosts, items, abilities, weather, STAB, type matchups and critical hits. It keeps the raid's best hit. Just for fun.
+  Helping Hand, stat boosts, items, abilities, weather, STAB, type matchups and critical hits. It keeps the raid's best hit, from 2x up. Just for fun.
 - **Recap**: when the raid ends you get every question, the answers, and the worked solution under each one you missed.
 
 Starting one:
@@ -480,6 +480,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.48: Raid bests worth bragging about
+- **Team Raid** only says **New raid best!** for hits of **2x** or more. Before, a 0.75x hit got it for beating an even weaker one.
+  The best hit named at the end needs 2x too.
+- The small text in the multiplier counter and the Blitz priority number is darker, so it's easier to read.
 
 ### 2.12.47: Answer box and buttons line up
 - On typed problems (Team Raid, Team Meteor, AIME, MATHCOUNTS and Blitz), there's a gap between the answer box and **Submit** when they don't fit

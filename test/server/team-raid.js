@@ -147,6 +147,35 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('the raid\'s best hit', () => {
+		const { showBestHit, showHit } = require('../../dist/sim/battle-counters');
+		const play = mults => {
+			const log = [];
+			const battle = { raidDamageMod: 1, add: (...parts) => log.push(parts.join('|').replace(/<[^>]+>/g, '')) };
+			for (const mult of mults) {
+				const factors = [{ name: 'Answer speed', mult }];
+				battle.counterHit = { side: 'p1', name: 'Ann', move: 'Crunch', mult, factors, hits: 1 };
+				showHit(battle);
+			}
+			showBestHit(battle);
+			return log;
+		};
+		it('is not mentioned while every hit is weak', () => {
+			const log = play([0.5, 0.75, 1.5, 0.5]);
+			assert.equal(log.length, 4);
+			for (const line of log) assert.doesNotMatch(line, /best|Biggest/);
+		});
+		it('is celebrated from 2x up, when it beats the last one', () => {
+			const log = play([3, 0.75, 4, 1, 4]);
+			assert.doesNotMatch(log[0], /best/);
+			assert.match(log[1], /Raid best: 3x by Ann/);
+			assert.match(log[2], /New raid best!/);
+			assert.match(log[3], /Raid best: 4x by Ann/);
+			assert.doesNotMatch(log[4], /New raid best/);
+			assert.match(log[5], /Biggest multiplier of the raid: 4x, from Ann's Crunch!/);
+			assert.match(play([0.5, 2])[1], /New raid best!/);
+		});
+	});
 	describe('boss AI', () => {
 		const { raidBossChoice } = require('../../dist/sim/raid-boss-ai');
 		function raid(boss, party) {
