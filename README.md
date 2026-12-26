@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.27** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.28** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -472,6 +472,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.28: Fullscreen and Report match
+- **Fullscreen** and **Report** are the same height on every problem card, Team Raid and Blitz included. So are **Back to battle** and
+  **Report** on the Fullscreen tabs.
 
 ### 2.12.27: Bigger answer buttons
 - **A** to **E** and **Skip** are much bigger on the problem card, and so are the answer box, **Submit** and **Skip** on typed problems.

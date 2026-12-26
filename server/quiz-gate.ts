@@ -794,11 +794,23 @@ export function roomLink(roomid: string, label: string, style = '') {
 	return `<a class="button" href="/${esc(roomid)}" style="text-decoration:none${style ? `;${style}` : ''}">${label}</a>`;
 }
 
-/** Small "Report" button for a problem (missing choices, wrong key...): /reportquestion, see chat-plugins/feedback. */
-export function reportButton(id: string, roomid = '') {
+/** For buttons side by side: the fixed line height keeps them equally tall whatever emoji is in them. */
+export const ROW_BUTTON = 'font-size:9pt;line-height:18px;padding:3px 8px;vertical-align:middle';
+
+/**
+ * "Report" button for a problem (missing choices, wrong key...): /reportquestion, see chat-plugins/feedback. Small on its
+ * own, as on a result line; pass ROW_BUTTON next to another button.
+ */
+export function reportButton(id: string, roomid = '', style = 'font-size:9pt;padding:1px 6px') {
 	const cmd = roomid ? `/msgroom ${roomid},/reportquestion ${id}` : `/reportquestion ${id}`;
-	return `<button class="button" name="send" value="${esc(cmd)}" style="font-size:9pt;padding:1px 6px" ` +
+	return `<button class="button" name="send" value="${esc(cmd)}" style="${style}" ` +
 		`title="Missing answer choices, wrong answer key, cut off...">&#128681; Report</button>`;
+}
+
+/** Fullscreen and Report, side by side, for a problem card. `page`: the Fullscreen tab to open. */
+export function cardButtons(page: string, id: string) {
+	return `<button class="button" name="joinRoom" value="${page}" style="${ROW_BUTTON}">&#128421; Fullscreen</button> ` +
+		reportButton(id, '', ROW_BUTTON);
 }
 
 /** Worked solution image: data/famat/solutions/<id>.png (built by tools/famat-importer), or a MATHCOUNTS problem's own. */
@@ -907,12 +919,11 @@ function nextLevelMenu(level: Level, roomid: string) {
  */
 function cardControls(q: QuizQuestion, answerRow: string, menus: string) {
 	const room = menus ? 'margin-right:60px;' : '';
-	const full = `<button class="button" name="joinRoom" value="view-amcquiz">&#128421; Fullscreen</button>`;
 	const gear = menus && `<details><summary class="button" title="Problem options" aria-label="Problem options" ` +
 		`style="position:absolute;top:24px;right:0;width:46px;padding:6px 0;font-size:24px;line-height:30px;` +
 		`list-style:none;box-sizing:border-box">&#9881;&#65039;</summary><div style="margin-top:8px">${menus}</div></details>`;
 	return `<div style="position:relative;margin:8px 0;min-height:70px"><div style="${room}">${answerRow}</div>` +
-		`<div style="${room}margin-top:6px;padding-top:8px;border-top:2px solid #8899aa">${full} ${reportButton(q.id)}</div>${gear}</div>`;
+		`<div style="${room}margin-top:6px;padding-top:8px;border-top:2px solid #8899aa">${cardButtons('view-amcquiz', q.id)}</div>${gear}</div>`;
 }
 
 /** `rulesHtml`: rules shown above the picture instead of the usual line below it (Skills: what the question is worth). */
@@ -1014,8 +1025,8 @@ export function renderFullPage(q: QuizQuestion, left: number, total: number, roo
 		(q.typed ? '' : renderTimer(left, total, 1000)) +
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` +
 		answer +
-		`<div style="margin:12px 0">${roomLink(roomid, '&#8617; Back to battle')} ` +
-		`${reportButton(q.id, roomid)} <small>${clock}</small></div></div>`;
+		`<div style="margin:12px 0">${roomLink(roomid, '&#8617; Back to battle', ROW_BUTTON)} ` +
+		`${reportButton(q.id, roomid, ROW_BUTTON)} <small>${clock}</small></div></div>`;
 }
 
 export function renderFullPageEmpty(roomid: string | null): string {

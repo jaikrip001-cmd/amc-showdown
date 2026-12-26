@@ -490,10 +490,13 @@ export function renderSolution(q: TeamQuestion): string {
 	return `<div class="infobox"><b>&#128214; ${title(q)}</b> &mdash; answers: ${allAnswers(q)}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>${solHtml}</div>`;
 }
-const FULLSCREEN = `<button class="button" name="joinRoom" value="view-amcraid">&#128421; Fullscreen</button> `;
 /** "Report" button for a Team question; the team: prefix tells /reportquestion which bank to look in. */
-function report(q: TeamQuestion, roomid = '') {
-	return QuizGate.reportButton(`team:${q.id}`, roomid);
+function report(q: TeamQuestion) {
+	return QuizGate.reportButton(`team:${q.id}`);
+}
+/** Fullscreen and Report on a raid card. */
+function cardButtons(q: TeamQuestion) {
+	return QuizGate.cardButtons('view-amcraid', `team:${q.id}`);
 }
 
 /** What a MATHCOUNTS answer is in, next to its box. */
@@ -535,7 +538,7 @@ export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomi
 		`<small>(your move is picked: answer to land it)</small> ` +
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		yourPartOnly(label) + noteLine(note) + answerForm(roomid, q, label) + FULLSCREEN + report(q) +
+		yourPartOnly(label) + noteLine(note) + answerForm(roomid, q, label) + cardButtons(q) +
 		`<div style="margin-top:4px"><small>Right within ${fast}s: 2x damage to the boss, within ${medium}s: 1x, after that: 0.5x. ` +
 		`Skip or time runs out: random move at 0.5x. Wrong: random move that does no damage to the boss. ` +
 		`${typing}You can also type <code>/answer 12</code>.</small></div></div>`;
@@ -560,7 +563,7 @@ export function renderMeteor(q: TeamQuestion, roomid: string): string {
 	return `<div class="infobox"><b>&#9732;&#65039; Team Meteor! Everyone answers ${meteorWhat(label)} (${METEOR_SECONDS}s)</b> ` +
 		`<small>${title(q)}</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` + hint +
-		answerForm(roomid, q, label) + FULLSCREEN + report(q) + ' ' +
+		answerForm(roomid, q, label) + cardButtons(q) + ' ' +
 		`<small>1 right: 1.25x damage to the boss this turn &middot; 2 right: 1.5x &middot; all 3 right: 3x.</small></div>`;
 }
 
@@ -610,8 +613,8 @@ export function renderFullPage(
 		`<button class="button" type="submit" style="font-size:18px;padding:8px 22px"><b>Submit</b></button> ` +
 		`<button class="button" name="send" value="/msgroom ${roomid},/answer skip ${tag}" style="font-size:16px;padding:8px 16px">Skip</button></form>` +
 		status +
-		`<div style="margin:12px 0">${QuizGate.roomLink(roomid, '&#8617; Back to battle')} ` +
-		`${report(q, roomid)} <small>Pick your move in the battle. ${clock}</small></div></div>`;
+		`<div style="margin:12px 0">${QuizGate.roomLink(roomid, '&#8617; Back to battle', QuizGate.ROW_BUTTON)} ` +
+		`${QuizGate.reportButton(`team:${q.id}`, roomid, QuizGate.ROW_BUTTON)} <small>Pick your move in the battle. ${clock}</small></div></div>`;
 }
 export function renderFullPageWaiting(
 	roomid: string | null, status = '', note = 'No raid question for you right now.'
