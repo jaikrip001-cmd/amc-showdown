@@ -140,7 +140,7 @@ function divisionOptions(divisions: string[]): [string, string][] {
 
 /** Lines across the card: a thick one above each big part (the problems, the ways to start), thin ones inside the parts. */
 const THIN_LINE = `<div style="margin:8px 0;border-top:1px solid rgba(128,128,128,0.7)"></div>`;
-const THICK_LINE = `<div style="margin:10px 0;border-top:4px solid rgba(128,128,128,0.75)"></div>`;
+const THICK_LINE = `<div style="margin:10px 0;border-top:2px solid rgba(128,128,128,0.75)"></div>`;
 /** A row of the card with a faint line above it: the footer. */
 function section(html: string) {
 	return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,0.35)">${html}</div>`;

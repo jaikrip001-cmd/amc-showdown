@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.29** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.30** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -472,6 +472,9 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.30: Thinner lines on the card
+- The lines above and below the problems on the `/amchome` card are half as thick. They're still thicker than the ones inside each part.
 
 ### 2.12.29: Skip is harder to hit by accident
 - **A** to **E** stay on one row, even in a narrow chat. **Skip** is at the far right, or on its own row below with a gap.
