@@ -189,6 +189,8 @@ Each turn is a round built from one FAMAT Team question:
   copy until the log or a counter has shown them. The number is an SVG picture that steps down by itself (`renderBadge` in
   `server/team-raid.ts`), because the client can only redraw a whole card and that would clear the answer box. If a player picks another
   move with the card open, the new number goes under the clock.
+- **Fullscreen tab:** while a player is answering, only its clock and status line change (`|selectorhtml|`). Redrawing the page would clear
+  their answer box.
 - If the question has a part D, all three players then get 30 seconds for **Team Meteor**: 1 right gives the party
   1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed multiplier.
   No part D: no Team Meteor.

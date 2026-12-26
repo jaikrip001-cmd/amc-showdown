@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.49** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.50** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -481,6 +481,17 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.50: Clearer raid log and a steadier Fullscreen tab
+- In **Team Raid**, a move that covers the whole party (Stealth Rock, Spikes, Reflect, Tailwind, ...) is announced once, for "the whole
+  raid party", instead of once per player. If it's only on some of you, it says whose team.
+- The **Fullscreen** tab no longer clears your answer every 3 seconds while you type it, in raid rounds and **Team Meteor**. Its clock now
+  ticks every second.
+- Refreshing the page during **Team Meteor** brings its card back.
+- A Team Meteor answer that comes after the 30 seconds says so, instead of "Answer the current one!". You can always answer
+  Team Meteor, even with all your Pokémon fainted.
+- Pressing **Submit** with an empty box asks for an answer instead of counting as a wrong one.
+- The raid log says a player **skipped** when they pressed Skip. Before, it said they didn't answer in time.
 
 ### 2.12.49: Your multiplier next to the answer box
 - In **Team Raid**, the question card shows your picked move's multiplier next to the answer box: what it hits for if you're right. It drops
@@ -1315,6 +1326,7 @@ A few other things you might notice:
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe). `>quizskill`: the same for Skills |
 | `sim/battle-counters.ts` | The multiplier counter of Team Raid and Skills, and the priority number of Blitz |
 | `sim/hit-preview.ts` | New: the multiplier of each move you could pick in Team Raid, for the number next to the answer box |
+| `sim/raid-log.ts` | New: Team Raid's log says things that cover the whole party once |
 | `sim/quiz-results.ts`  | What `>quizresult` does. In Blitz: holding it back until the turn starts, and +1 priority for the faster answer (`>quizspeed`) |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |

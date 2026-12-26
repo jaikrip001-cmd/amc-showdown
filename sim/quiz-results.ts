@@ -4,7 +4,7 @@ import { showPriorities } from './battle-counters';
 import type { Side } from './side';
 
 /**
- * Quiz Gate: `>quizresult p1 wrong atk` / `>quizresult p1 blank`
+ * Quiz Gate: `>quizresult p1 wrong atk` / `>quizresult p1 blank` (time ran out) / `>quizresult p1 skip` (Team Raid)
  * p1 is the player who answered. On "wrong", their opponent's active Pokemon gets +1 in the given stat.
  * An optional 4th word names the side that gets the boost.
  * Stat `none`: no boost (Team Raid: `>quizresult p2 wrong none`).
@@ -23,6 +23,10 @@ export function quizResult(battle: Battle, message: string, now = false) {
 	}
 	if (outcome === 'blank') {
 		battle.add('-message', `${side.name} didn't answer in time! A random move was used.`);
+		return;
+	}
+	if (outcome === 'skip') {
+		battle.add('-message', `${side.name} skipped the question! A random move was used.`);
 		return;
 	}
 	if (outcome === 'right') {

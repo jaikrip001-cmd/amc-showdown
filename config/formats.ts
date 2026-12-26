@@ -174,7 +174,8 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 				// only if it worked for the user (Mat Block after turn 1, Quick Guard twice in a row, etc. don't)
 				if (!source.side.sideConditions[move.sideCondition]) return;
 				for (const side of otherSides) side.addSideCondition(move.sideCondition, source, move);
-				// the client labels some teammates' sides as "opposing", which reads like the boss got it too
+				// Reflect and the like already say so (see sim/raid-log.ts); Quick Guard and the like don't
+				if (this.log[this.log.length - 1].includes('the whole raid party')) return;
 				this.add('-message', `${move.name} covers the whole raid party. The Raid Boss is not affected.`);
 			} else if (move.onHitSide) {
 				for (const side of otherSides) move.onHitSide.call(this, side, source, move);

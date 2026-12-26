@@ -648,26 +648,27 @@ export function renderPartResolved(
 	return `<div class="infobox">${head}&#8987; <b>Expired.</b> ${was}</div>`;
 }
 
+/** the pieces of the Fullscreen tab that change while you're answering */
+const PAGE_CLOCK = 'amcraid-clock';
+const PAGE_STATUS = 'amcraid-status';
 /**
  * The Fullscreen tab (/join view-amcraid): your open part, or Team Meteor, big, with a big answer box. The raid
- * redraws it when the round changes and every few seconds for the clock.
+ * redraws it when the question changes. While you're answering, only the clock and the status line do.
  */
 export function renderFullPage(
 	q: TeamQuestion, label: Label, meteor: boolean, left: number, total: number, roomid: string, status = '', note = '',
 	picked: PickedHit | null = null
 ): string {
-	const clock = q.mathcounts ? `The clock is in the battle chat: this page can't redraw it without clearing what you're typing.` :
-		`The clock here refreshes every few seconds; the live bar is in the battle chat.`;
 	const heading = meteor ? meteorBanner(label) + METEOR_PAYOFF :
 		`<h2 style="margin:0 0 6px">&#9876;&#65039; You answer ${partName(label)}</h2>`;
 	return `<div class="pad" style="max-width:1100px;margin:0 auto">${heading}` +
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`}</small>` +
-		(q.mathcounts ? `` : QuizGate.renderTimer(left, total, 1000)) +
+		`<div id="${PAGE_CLOCK}">${QuizGate.renderTimer(left, total, 1000)}</div>` +
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` + noteLine(note) +
 		answerForm(roomid, q, label, true, picked ? renderBadge(picked, total) : '') + (picked ? renderHitNote(picked) : ``) +
 		status +
 		`<div style="margin:12px 0">${QuizGate.roomLink(roomid, '&#8617; Back to battle', QuizGate.ROW_BUTTON)} ` +
-		`${QuizGate.reportButton(`team:${q.id}`, roomid, QuizGate.ROW_BUTTON)} <small>Pick your move in the battle. ${clock}</small></div></div>`;
+		`${QuizGate.reportButton(`team:${q.id}`, roomid, QuizGate.ROW_BUTTON)}</div></div>`;
 }
 export function renderFullPageWaiting(
 	roomid: string | null, status = '', note = 'No raid question for you right now.'
@@ -763,8 +764,9 @@ interface PartQuestion {
 	startAt: number;
 	endAt: number;
 	total: number;
-	/** MATHCOUNTS: why the last answer was sent back, and whether the Fullscreen tab shows the question as it is now */
+	/** MATHCOUNTS: why the last answer was sent back */
 	note?: string;
+	/** the Fullscreen tab shows the question as it is now, so redrawing it would only clear what they're typing */
 	onPage?: boolean;
 	/** the move and multiplier on the card (see badgeId), to notice when they pick another one */
 	badge?: string;
@@ -816,6 +818,8 @@ interface Round {
 		timeout: NodeJS.Timeout | null,
 		ticker: NodeJS.Timeout | null,
 		endAt: number,
+		/** slots whose Fullscreen tab shows it */
+		onPage: Set<string>,
 	} | null;
 	done: boolean;
 }
@@ -856,6 +860,8 @@ export class RaidController {
 	logs = new Map<string, RaidLogEntry[]>();
 	round: Round | null = null;
 	roundCount = 0;
+	/** the tag on the last Team Meteor's answers, to recognize one that came too late */
+	lastMeteor = '';
 	/** the boss, packed: some teammate bots' Pokemon take the form it's weakest to */
 	bossTeam = '';
 	/** players who have the "Invite from active" list open, while the raid waits for its third player */
@@ -933,7 +939,7 @@ export class RaidController {
 	/**
 	 * A player's client joined the battle room (the battle starting, a refresh or a reconnect). What was sent only to
 	 * them before they were in the room never arrived: the host's menus (sent as the battle is made, before the
-	 * players join it) and their open question. Send those again.
+	 * players join it) and their open question or Team Meteor. Send those again.
 	 */
 	onConnect(player: RoomBattlePlayer, to: { sendTo(roomid: RoomID, data: string): void }) {
 		const roomid = this.battle.roomid;
@@ -946,6 +952,15 @@ export class RaidController {
 				const left = Math.max(1, Math.ceil((pq.endAt - Date.now()) / 1000));
 				to.sendTo(roomid, `|uhtml|${id}|${this.partCard(player, round, pq)}`);
 				to.sendTo(roomid, `|uhtml|${id}t|${this.partTimer(player, pq, Math.min(left, pq.total))}`);
+			} catch {}
+		}
+		const meteor = round && !round.done ? round.meteor : null;
+		if (round && meteor && !meteor.answers.has(player.slot)) {
+			try {
+				const id = `raidm${round.num}`;
+				const left = Math.max(1, Math.ceil((meteor.endAt - Date.now()) / 1000));
+				to.sendTo(roomid, `|uhtml|${id}|${renderMeteor(round.q, roomid)}`);
+				to.sendTo(roomid, `|uhtml|${id}t|${QuizGate.renderTimer(Math.min(left, METEOR_SECONDS), METEOR_SECONDS)}`);
 			} catch {}
 		}
 	}
@@ -1108,7 +1123,7 @@ export class RaidController {
 					continue;
 				}
 				p.sendRoom(`|uhtmlchange|raidq${round.num}t|${this.partTimer(p, pq, left)}`);
-				if (left % 3 === 0) this.refreshFullPage();
+				this.updatePageClock(p, left, pq.total);
 			}
 		}, 1000);
 		this.startBots(round);
@@ -1221,6 +1236,7 @@ export class RaidController {
 		if (meteor) {
 			if (meteor.answers.has(player.slot)) return renderFullPageWaiting(roomid, status, 'Team Meteor answer locked in.');
 			const left = Math.max(0, Math.ceil((meteor.endAt - Date.now()) / 1000));
+			meteor.onPage.add(player.slot);
 			return renderFullPage(round.q, meteorLabel(round.q) ?? 'D', true, left, METEOR_SECONDS, roomid, status);
 		}
 		const pq = round.open.get(player.slot);
@@ -1229,17 +1245,40 @@ export class RaidController {
 			return renderFullPageWaiting(roomid, status, done ? 'Answer in! Waiting for your teammates.' : undefined);
 		}
 		const left = Math.max(0, Math.ceil((pq.endAt - Date.now()) / 1000));
-		pq.onPage = !!pq.q.mathcounts;
+		pq.onPage = true;
 		const hit = this.pickedHit(player, pq.choice);
 		return renderFullPage(pq.q, pq.label, false, left, pq.total, roomid, status, pq.note,
 			hit && this.badgeFor(player, round, pq, hit));
 	}
-	/** Redraw everyone's Fullscreen tab, except one with a MATHCOUNTS question already on it: that would clear their typing. */
+	/** Players whose Fullscreen tab already shows the question they're answering. */
+	typingOnPage(): RoomBattlePlayer[] {
+		const round = this.round;
+		if (!round || round.done) return [];
+		const meteor = round.meteor;
+		return this.humans().filter(p => meteor ?
+			meteor.onPage.has(p.slot) && !meteor.answers.has(p.slot) : round.open.get(p.slot)?.onPage);
+	}
+	/**
+	 * Redraw everyone's Fullscreen tab, except one with the player's question already on it: that would clear what they're
+	 * typing, so only the status line above it changes.
+	 */
 	refreshFullPage() {
-		const typing = [...this.round?.open.values() || []].filter(pq => pq.onPage).map(pq => pq.userid as ID);
+		const typing = this.typingOnPage();
 		try {
-			Chat.refreshPageFor('amcraid', this.battle.room, false, typing);
+			Chat.refreshPageFor('amcraid', this.battle.room, false, typing.map(p => p.id as ID));
 		} catch {}
+		if (!typing.length) return;
+		const status = renderStatus(this.round!.num, this.statusRows(this.round!));
+		for (const p of typing) this.updatePage(p, PAGE_STATUS, status);
+	}
+	/** Change one piece of a player's Fullscreen tab, leaving the answer box alone. */
+	updatePage(player: RoomBattlePlayer, piece: string, html: string) {
+		for (const conn of player.getUser()?.connections || []) {
+			if (conn.openPages?.has('amcraid')) conn.send(`>view-amcraid\n|selectorhtml|#${piece}|${html}`);
+		}
+	}
+	updatePageClock(player: RoomBattlePlayer, left: number, total: number) {
+		this.updatePage(player, PAGE_CLOCK, QuizGate.renderTimer(left, total, 1000));
 	}
 
 	statusRows(round: Round): RaidStatusRow[] {
@@ -1312,6 +1351,8 @@ export class RaidController {
 			// the question is up: the move waits for the answer (re-picking just changes the move)
 			open.choice = choice;
 			open.rqid = rqid;
+			// their Fullscreen tab gets the new move's multiplier
+			if (!open.q.mathcounts) open.onPage = false;
 			this.showStatus(round, true);
 			return;
 		}
@@ -1383,7 +1424,7 @@ export class RaidController {
 		if (outcome !== 'correct' && request.rqid === pq.rqid) {
 			choice = QuizGate.randomMoveChoice(request.request) || choice;
 			// no boost for the boss on a wrong answer: the 0x damage is the penalty
-			void this.battle.stream.write(`>quizresult ${player.slot} ${outcome === 'wrong' ? 'wrong none' : 'blank'}`);
+			void this.battle.stream.write(`>quizresult ${player.slot} ${outcome === 'wrong' ? 'wrong none' : timedOut ? 'blank' : 'skip'}`);
 		}
 		if (this.battle.ended || request.rqid !== pq.rqid || request.isWait !== false) return this.showStatus(round, true);
 		this.hold(player, choice);
@@ -1427,6 +1468,7 @@ export class RaidController {
 			timeout: setTimeout(() => this.finishRound(round, meteor), seconds * 1000),
 			ticker: null,
 			endAt: Date.now() + seconds * 1000,
+			onPage: new Set(),
 		};
 		round.meteor = meteor;
 		const id = `raidm${round.num}`;
@@ -1444,8 +1486,11 @@ export class RaidController {
 		meteor.ticker = setInterval(() => {
 			if (round.meteor !== meteor || round.done || this.battle.ended) return this.stopTicker(meteor);
 			const left = Math.max(0, Math.ceil((meteor.endAt - Date.now()) / 1000));
-			for (const p of this.party()) p.sendRoom(`|uhtmlchange|${id}t|${QuizGate.renderTimer(left, seconds)}`);
-			if (left % 3 === 0) this.refreshFullPage();
+			for (const p of this.party()) {
+				if (meteor.answers.has(p.slot)) continue;
+				p.sendRoom(`|uhtmlchange|${id}t|${QuizGate.renderTimer(left, seconds)}`);
+				this.updatePageClock(p, left, seconds);
+			}
 		}, 1000);
 	}
 
@@ -1490,6 +1535,7 @@ export class RaidController {
 		if (meteor) {
 			if (meteor.timeout) clearTimeout(meteor.timeout);
 			this.stopTicker(meteor);
+			this.lastMeteor = `${round.q.id}:${meteorLabel(round.q) || 'Q'}`;
 			const id = `raidm${round.num}`;
 			const label = meteorLabel(round.q) ?? 'D';
 			for (const p of this.party()) {
@@ -1544,21 +1590,43 @@ export class RaidController {
 		return true;
 	}
 
+	/** Every Pokemon this player brought has fainted: no more moves or parts, but Team Meteor is still theirs to answer. */
+	isOut(player: RoomBattlePlayer) {
+		try {
+			const pokemon: { condition: string }[] = JSON.parse(player.request.request).side.pokemon;
+			return pokemon.length > 0 && pokemon.every(p => p.condition.endsWith(' fnt'));
+		} catch {
+			return false;
+		}
+	}
+
 	/** /answer from a party member: their open part, or Team Meteor. */
 	answer(player: RoomBattlePlayer, data: string) {
 		const round = this.round;
 		// From a button: "/answer <text> <questionId>:<part>"; typed: "/answer <text>"
 		let text = data.trim();
 		let tag = '';
-		const m = /\s+(\S+:[A-DQ])$/.exec(text);
+		const m = /(?:^|\s+)(\S+:[A-DQ])$/.exec(text);
 		if (m) {
 			tag = m[1];
 			text = text.slice(0, m.index).trim();
 		}
 		const skip = text.toLowerCase() === 'skip';
 		if (skip) text = '';
+		// the last Team Meteor's card, sent as its time ran out
+		if (tag && tag === this.lastMeteor && !(round && !round.done && round.meteor)) {
+			player.sendRoom(`|error|Team Meteor's ${METEOR_SECONDS} seconds were already up, so that answer didn't count. ` +
+				`The next question shows up here when it's your turn to answer.`);
+			return;
+		}
 		if (!round || round.done) {
-			player.sendRoom(`|error|You don't have a raid question right now. Pick a move first!`);
+			player.sendRoom(this.isOut(player) ? `|error|You're out of Pokémon, so there's no question for you right now. You can still answer the next Team Meteor!` :
+				`|error|You don't have a raid question right now. Pick a move first!`);
+			return;
+		}
+		// an empty box from the card is a slip, not an answer (sendBack does the same for MATHCOUNTS)
+		if (tag && !text && !skip && !round.q.mathcounts) {
+			player.sendRoom(`|error|Type an answer first, or press Skip.`);
 			return;
 		}
 		const pq = round.open.get(player.slot);
@@ -1568,7 +1636,7 @@ export class RaidController {
 		}
 		const meteorTag = `${round.q.id}:${meteorLabel(round.q) || 'Q'}`;
 		if (tag && !(round.meteor && tag === meteorTag)) {
-			player.sendRoom(`|error|That question is already over. Answer the current one!`);
+			player.sendRoom(`|error|That question is already over.${pq ? ` Answer the current one!` : ``}`);
 			return;
 		}
 		if (round.meteor && (!tag || tag === meteorTag)) return this.answerMeteor(player, text);

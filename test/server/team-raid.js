@@ -282,6 +282,45 @@ describe('Team Raid', () => {
 			}
 		});
 
+		it('says it once when a side move covers the whole party, and names teams when it doesn\'t', () => {
+			const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
+				[{ species: 'Wynaut', moves: ['splash', 'rapidspin'] }],
+				[{ species: 'Wynaut', moves: ['reflect', 'quickguard', 'splash'] }],
+				[{ species: 'Wynaut', moves: ['splash'] }],
+				[{ species: 'Snorlax', moves: ['stealthrock', 'spikes', 'sleeptalk'] }],
+			]);
+			battle.sides.forEach((side, i) => { side.name = ['Ann', 'Bo', 'Cy', 'Boss'][i]; });
+			const turn = (...choices) => {
+				const from = battle.log.length;
+				battle.makeChoices(...choices);
+				return battle.log.slice(from);
+			};
+			const said = lines => lines.filter(line => line.startsWith('|-message|')).map(line => line.slice(10));
+			let lines = turn('move splash', 'move reflect', 'move splash', 'move stealthrock');
+			assert.deepEqual(said(lines).sort(), [
+				'Pointed stones float in the air around the whole raid party!',
+				'Reflect made the whole raid party stronger against physical moves!',
+			]);
+			const rocks = lines.filter(line => line.startsWith('|-sidestart|') && line.includes('Stealth Rock'));
+			assert.equal(rocks.length, 3, 'the client still draws the rocks on all three sides');
+			assert(rocks.every(line => line.endsWith('|[silent]')));
+			for (const side of battle.sides.slice(0, 3)) assert(side.sideConditions.stealthrock);
+			assert(!battle.p4.sideConditions.stealthrock);
+
+			lines = turn('move rapidspin', 'move quickguard', 'move splash', 'move sleeptalk');
+			assert.deepEqual(said(lines).filter(line => line.includes('stones')), [`The pointed stones disappeared from around Ann's team!`]);
+			assert.equal(lines.filter(line => line.startsWith('|-singleturn|')).length, 1);
+			assert(said(lines).includes('Quick Guard covers the whole raid party. The Raid Boss is not affected.'));
+
+			// each layer of Spikes says so again
+			for (let i = 0; i < 2; i++) {
+				lines = turn('move splash', 'move splash', 'move splash', 'move spikes');
+				assert.deepEqual(said(lines).filter(line => line.includes('Spikes')), ['Spikes were scattered on the ground all around the whole raid party!']);
+			}
+			lines = turn('move splash', 'move splash', 'move splash', 'move sleeptalk');
+			assert.deepEqual(said(lines), [`The whole raid party's Reflect wore off!`]);
+		});
+
 		it('speeds up every party member with Tailwind, never the boss', () => {
 			const battle = raid(['tailwind']);
 			const before = battle.sides.map(side => side.active[0].getActionSpeed());
@@ -1333,6 +1372,98 @@ describe('Team Raid', () => {
 			assert.match(TeamRaid.renderMeteor(round.q, room.roomid), /border:3px solid.*TEAM METEOR!.*name="raidanswer".*Report.*all 3 right 3x/);
 			battle.answer(users[0], '11/5');
 			assert.match(page(), /Team Meteor answer locked in/);
+		});
+
+		describe('Team Meteor for a player who is out', () => {
+			let round, sent, conn, send, card;
+			const key = { A: '11', B: '1/30', C: '55' };
+			beforeEach(async () => {
+				for (const user of users) Users.users.set(user.id, user);
+				create('Algebra I');
+				await sleep(50);
+				round = battle.raid.round;
+				// p1's last Pokemon fainted: no request to answer, and no part
+				battle.p1.request.isWait = true;
+				const request = JSON.parse(battle.p1.request.request);
+				for (const mon of request.side.pokemon) mon.condition = '0 fnt';
+				battle.p1.request.request = JSON.stringify(request);
+				round.assign.delete('p1');
+				sent = [];
+				conn = users[0].connections[0];
+				send = conn.send;
+				conn.send = msg => sent.push(msg);
+				users[0].joinRoom(room, conn);
+				sent.length = 0;
+				card = (typed, q = round.q) => battle.answer(users[0], `${typed} ${q.id}:D`);
+			});
+			afterEach(() => { conn.send = send; });
+			function others() {
+				for (const n of [2, 3]) {
+					battle.choose(users[n - 1], 'move 4');
+					battle.answer(users[n - 1], key[round.assign.get(`p${n}`).label]);
+				}
+				assert(round.meteor);
+			}
+
+			it('gets the card and all 30 seconds, and the answer counts', () => {
+				battle.answer(users[0], '11/5');
+				assert.match(sent.join('\n'), /don't have a raid question right now/);
+				others();
+				assert.match(sent.join('\n'), /\|uhtml\|raidm1\|.*TEAM METEOR!/);
+				assert(round.meteor.endAt - Date.now() > 29000);
+				card('');
+				assert.match(sent.join('\n'), /Type an answer first, or press Skip/);
+				assert(!round.meteor.answers.has('p1'), 'an empty box is not an answer');
+				card('11/5');
+				assert.equal(round.meteor.answers.get('p1'), '11/5');
+			});
+
+			it('gets the card again after a refresh', () => {
+				others();
+				const to = [];
+				battle.raid.onConnect(battle.p1, { sendTo: (r, msg) => to.push(msg) });
+				assert(to.some(msg => msg.startsWith('|uhtml|raidm1|') && msg.includes('TEAM METEOR!')));
+				card('11/5');
+				to.length = 0;
+				battle.raid.onConnect(battle.p1, { sendTo: (r, msg) => to.push(msg) });
+				assert(!to.some(msg => msg.startsWith('|uhtml|raidm1|')), 'already answered');
+			});
+
+			it('never redraws the Fullscreen tab under what they type, only its clock', async () => {
+				others();
+				conn.openPages = new Set(['amcraid']);
+				battle.raid.fullPage(battle.p1);
+				sent.length = 0;
+				await sleep(3300);
+				const page = sent.filter(msg => msg.startsWith('>view-amcraid'));
+				assert(page.length >= 3);
+				assert(page.every(msg => msg.includes('|selectorhtml|#amcraid-')), page.map(msg => msg.slice(0, 80)).join('\n'));
+				card('11/5');
+				await sleep(20);
+				assert(sent.some(msg => msg.includes('Team Meteor answer locked in')), 'then it moves on');
+				conn.openPages = null;
+			});
+
+			it('says so when the answer came after the time was up', () => {
+				others();
+				const q = round.q;
+				battle.raid.finishRound(round, round.meteor);
+				sent.length = 0;
+				card('11/5', q);
+				assert.match(sent.join('\n'), /Team Meteor's 30 seconds were already up/);
+			});
+		});
+
+		it('says skipped for a skip, not that time ran out', async () => {
+			create('Algebra I');
+			await sleep(50);
+			battle.choose(users[0], 'move 4');
+			battle.answer(users[0], 'skip');
+			battle.choose(users[1], 'move 4');
+			battle.raid.timeout(battle.p2);
+			await sleep(50);
+			assert.match(log(), /Raider 1 skipped the question! A random move was used/);
+			assert.match(log(), /Raider 2 didn't answer in time! A random move was used/);
 		});
 
 		it('gives a player whose turn loaded late the same question and the part nobody has', async () => {

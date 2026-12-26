@@ -26,6 +26,7 @@ import { BattleQueue, type Action } from './battle-queue';
 import { BattleActions } from './battle-actions';
 import { countHit, showHit } from './battle-counters';
 import { addHitPreviews } from './hit-preview';
+import { addRaidLine } from './raid-log';
 import { startBlitzTurn } from './quiz-results';
 import { Utils } from '../lib/utils';
 declare const __version: any;
@@ -3203,6 +3204,7 @@ export class Battle {
 	}
 
 	add(...parts: (Part | (() => { side: SideID, secret: string, shared: string }))[]) {
+		if ((this as any).raidDamageMod !== undefined && addRaidLine(this, parts)) return;
 		if (!parts.some(part => typeof part === 'function')) {
 			this.log.push(`|${parts.join('|')}`);
 			return;
