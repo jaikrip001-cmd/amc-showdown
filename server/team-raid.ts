@@ -518,11 +518,13 @@ function title(q: TeamQuestion) {
 	return `${esc(q.exam)} #${q.num}`;
 }
 
-/** Which part is yours, big, right of the answer box (it wraps below the box when the chat is narrow). */
+/** Which part is yours: a green callout between the question and the answer box, with the letter as a badge. */
 function yourPartOnly(label: Label) {
 	if (!label) return ``;
-	return `<div style="display:inline-block;vertical-align:middle;font-size:24px;line-height:30px;margin:4px 0">` +
-		`<b>Only part ${label} counts for you.</b></div>`;
+	return `<div style="margin:8px 0;padding:8px 12px;border-left:5px solid #2e9e4f;border-radius:4px;` +
+		`background:rgba(46,158,79,0.16);font-size:20px;line-height:30px"><b>Only part ` +
+		`<span style="display:inline-block;padding:0 10px;border-radius:4px;background:#1f7a3d;color:#fff">${label}</span> ` +
+		`counts for you</b></div>`;
 }
 
 export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomid: string, note = ''): string {
@@ -533,9 +535,7 @@ export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomi
 		`<small>(your move is picked: answer to land it)</small> ` +
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		noteLine(note) +
-		`<div style="display:inline-block;vertical-align:middle;margin-right:20px">` +
-		answerForm(roomid, q, label) + FULLSCREEN + report(q) + `</div>` + yourPartOnly(label) +
+		yourPartOnly(label) + noteLine(note) + answerForm(roomid, q, label) + FULLSCREEN + report(q) +
 		`<div style="margin-top:4px"><small>Right within ${fast}s: 2x damage to the boss, within ${medium}s: 1x, after that: 0.5x. ` +
 		`Skip or time runs out: random move at 0.5x. Wrong: random move that does no damage to the boss. ` +
 		`${typing}You can also type <code>/answer 12</code>.</small></div></div>`;

@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.25** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.26** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -472,6 +472,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.26: Clearer part callout in raids
+- **"Only part A counts for you"** on a raid question is now a green callout right above the answer box, with your letter in
+  a badge, so you see it after the question and before you type.
 
 ### 2.12.25: Steadier raid test
 - Nothing changes in the game. The automated MATHCOUNTS Team Raid test failed about half the time, because it used random teams and the
