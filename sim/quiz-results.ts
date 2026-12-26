@@ -1,0 +1,95 @@
+/** What a quiz answer does in the battle: `>quizresult` (see sim/battle-stream.ts). */
+import type { Battle } from './battle';
+import type { Side } from './side';
+
+/**
+ * Quiz Gate: `>quizresult p1 wrong atk` / `>quizresult p1 blank`
+ * p1 is the player who answered. On "wrong", their opponent's active Pokemon gets +1 in the given stat.
+ * An optional 4th word names the side that gets the boost.
+ * Stat `none`: no boost (Team Raid: `>quizresult p2 wrong none`).
+ * In Blitz it waits until the turn starts (see BLITZ_EVENTS), so the other player learns nothing while they pick.
+ */
+export function quizResult(battle: Battle, message: string, now = false) {
+	const hold: { [sideid: string]: string } | undefined = (battle as any).quizHold;
+	const [slot, outcome, stat, foeSlot] = message.trim().split(/\s+/);
+	const sideIndex = parseInt(slot.slice(1)) - 1;
+	const side = battle.sides[sideIndex];
+	if (!side) return;
+	if (hold && !now) {
+		hold[side.id] = message;
+		return;
+	}
+	if (outcome === 'blank') {
+		battle.add('-message', `${side.name} didn't answer in time! A random move was used.`);
+		return;
+	}
+	if (outcome === 'right') {
+		// the 1v1 quiz bot's right answers: `>quizresult p2 right AMC 10 2019 A #14`
+		const label = message.trim().split(/\s+/).slice(2).join(' ');
+		battle.add('-message', `${side.name} got ${label || 'the problem'} right!`);
+		return;
+	}
+	if (outcome !== 'wrong') return;
+	if (stat === 'none') {
+		battle.add('-message', `${side.name} got the answer wrong! A random move was used.`);
+		return;
+	}
+	if (!['atk', 'def', 'spa', 'spd'].includes(stat)) {
+		battle.add(`||<<< Error: Invalid quizresult stat "${stat}" (only atk, def, spa, spd)`);
+		return;
+	}
+	const foe = foeSlot && /^p[1-4]$/.test(foeSlot) ?
+		battle.sides[parseInt(foeSlot.slice(1)) - 1] : battle.sides[sideIndex % 2 === 0 ? 1 : 0];
+	quizBoost(battle, side, foe, stat, 1, `${side.name} got the answer wrong! A random move was used`);
+}
+/** A wrong answer: `foe`'s active Pokemon gets the boost, or a Dunce Cap holder on `side` takes the drop instead. */
+export function quizBoost(
+	battle: Battle, side: Side, foe: Side | null, stat: string, stages: number, message: string
+) {
+	const names: Record<string, string> = { atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def' };
+	// Dunce Cap: the holder takes the -1 itself instead of boosting the foe (same random stat)
+	const dunce = side.active.find(p => p && !p.fainted && p.hasItem('duncecap'));
+	if (dunce) {
+		battle.add('-message', `${message}.`);
+		if (dunce.hasAbility('contrary')) {
+			// easter egg: Contrary flips the drop into a rise
+			battle.add('-message', `${dunce.name}'s Dunce Cap activated! Wait—Contrary turned its confusion into confidence!`);
+			const rise = dunce.boostBy({ [stat]: stages } as SparseBoostsTable);
+			if (rise) battle.add('-boost', dunce, stat, rise, '[silent]');
+			return;
+		}
+		battle.add('-message', `${dunce.name}'s Dunce Cap activated! Its ${names[stat]} fell!`);
+		const change = dunce.boostBy({ [stat]: -stages } as SparseBoostsTable);
+		// keep the client's stat display in step, without its own "fell" line
+		if (change) battle.add('-unboost', dunce, stat, -change, '[silent]');
+		return;
+	}
+	const target = foe?.active.find(p => p && !p.fainted);
+	if (!target) {
+		battle.add('-message', `${message}.`);
+		return;
+	}
+	battle.add('-message', `${message}, and ${foe!.name}'s ${target.name} gets +${stages} ${names[stat]}!`);
+	battle.boost({ [stat]: stages } as SparseBoostsTable, target);
+}
+
+/**
+ * MATHCOUNTS Blitz: nobody can see that the other player answered, or how it went, until both moves are locked in.
+ * For the Blitz formats (config/formats.ts). The MATHCOUNTS Blitz Mod rule (data/rulesets.ts) does the same.
+ */
+export const BLITZ_EVENTS = {
+	onBegin(this: Battle) {
+		(this as any).quizHold = {};
+	},
+	onBeforeTurn(this: Battle) {
+		startBlitzTurn(this);
+	},
+};
+/** both moves are locked in: say what the answers did */
+export function startBlitzTurn(battle: Battle) {
+	const held: { [sideid: string]: string } = (battle as any).quizHold || {};
+	(battle as any).quizHold = {};
+	for (const side of battle.sides) {
+		if (held[side.id]) quizResult(battle, held[side.id], true);
+	}
+}

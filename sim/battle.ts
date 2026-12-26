@@ -23,6 +23,7 @@ import { type MoveRequest, type ChoiceRequest, Side } from './side';
 import { State } from './state';
 import { BattleQueue, type Action } from './battle-queue';
 import { BattleActions } from './battle-actions';
+import { startBlitzTurn } from './quiz-results';
 import { Utils } from '../lib/utils';
 declare const __version: any;
 
@@ -2349,6 +2350,11 @@ export class Battle {
 			nextMod = this.trunc(nextMod * 4096);
 		}
 		return ((previousMod * nextMod + 2048) >> 12) / 4096; // M'' = ((M * M') + 0x800) >> 12
+	}
+
+	/** for data/rulesets.ts, which can't import code (see sim/quiz-results.ts) */
+	startBlitzTurn() {
+		startBlitzTurn(this);
 	}
 
 	chainModify(numerator: number | number[], denominator = 1) {

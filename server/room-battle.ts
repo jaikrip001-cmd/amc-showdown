@@ -365,7 +365,7 @@ export class RoomBattleTimer {
 		if (grace < 0) grace = 0;
 		player.sendRoom(`|inactive|Time left: ${secondsLeft} sec this turn | ${player.secondsLeft - grace} sec total` + (grace ? ` | ${grace} sec grace` : ``));
 		if (secondsLeft <= 30 && secondsLeft < this.settings.starting) {
-			room.add(`|inactive|${player.name} has ${secondsLeft} seconds left this turn.`);
+			this.addCountdown(player, `|inactive|${player.name} has ${secondsLeft} seconds left this turn.`);
 		}
 		if (this.debug) {
 			room.add(`||${player.name} | Time left: ${secondsLeft} sec this turn | ${player.secondsLeft} sec total`);
@@ -383,6 +383,11 @@ export class RoomBattleTimer {
 		player.secondsLeft = Math.max(player.secondsLeft, player.turnSecondsLeft + 30);
 		if (!this.timerRequesters.size) return;
 		player.sendRoom(`|inactive|Time left: ${player.turnSecondsLeft} sec this turn | ${player.secondsLeft} sec total`);
+	}
+	/** In Blitz only the player sees their own countdown: one that stops tells the opponent that they've answered. */
+	addCountdown(player: RoomBattlePlayer, message: string) {
+		if (this.battle.blitz) player.sendRoom(message);
+		else this.battle.room.add(message);
 	}
 	nextTick() {
 		if (this.timer) clearTimeout(this.timer);
@@ -419,7 +424,7 @@ export class RoomBattleTimer {
 			} else {
 				// regular turn timer shown
 				if (secondsLeft % 30 === 0 || secondsLeft <= 20) {
-					room.add(`|inactive|${player.name} has ${secondsLeft} seconds left.`);
+					this.addCountdown(player, `|inactive|${player.name} has ${secondsLeft} seconds left.`);
 				}
 			}
 			if (this.debug) {
@@ -472,7 +477,7 @@ export class RoomBattleTimer {
 				player.knownActive = true;
 				if (this.timerRequesters.size) {
 					let timeLeft = ``;
-					if (!player.request.isWait) {
+					if (!player.request.isWait && !this.battle.blitz) {
 						timeLeft = ` and has ${player.turnSecondsLeft} seconds left`;
 					}
 					this.battle.room.add(`|inactive|${player.name} reconnected${timeLeft}.`).update();

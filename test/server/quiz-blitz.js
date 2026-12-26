@@ -185,6 +185,43 @@ describe('MATHCOUNTS Blitz', () => {
 		assert.match(log, /Blitzer 1 got the answer wrong/);
 		assert.match(log, /Blitzer 2 didn't answer in time/);
 	});
+	it('says nothing about an answer until both moves are locked in', async () => {
+		const log = () => room.log.log.join('\n');
+		const before = log();
+		battle.choose(users[0], 'move 1');
+		battle.answer(users[0], '5');
+		await sleep(100);
+		assert.equal(log(), before, 'a wrong answer is not in the public log');
+		battle.choose(users[1], 'move 1');
+		battle.answer(users[1], '3/4');
+		await sleep(100);
+		const lines = log().slice(before.length);
+		assert.match(lines, /Blitzer 1 got the answer wrong! A random move was used, and Blitzer 2's .+ gets \+1/);
+		assert(lines.indexOf('got the answer wrong') < lines.indexOf('|move|'));
+		assert.equal(lines.match(/got the answer wrong/g).length, 1);
+	});
+	it('lets a player who answered right change their move until the other one is done', async () => {
+		battle.choose(users[0], 'move 1');
+		battle.answer(users[0], '3/4');
+		const before = room.log.log.length;
+		battle.undo(users[0], '');
+		await sleep(50);
+		assert.equal(battle.p1.request.isWait, false);
+		battle.choose(users[0], 'move 2');
+		assert(battle.p1.quiz);
+		assert.equal(room.log.log.length, before);
+	});
+	it('shows a countdown only to the player it is for', () => {
+		const sent = [[], []];
+		for (const i of [0, 1]) battle.players[i].sendRoom = message => sent[i].push(message);
+		const before = room.log.log.length;
+		battle.p1.turnSecondsLeft = 25;
+		battle.p1.knownActive = true;
+		battle.timer.nextTick();
+		assert(sent[0].some(message => message.includes('Blitzer 1 has 20 seconds left')));
+		assert(!sent[1].some(message => message.includes('Blitzer 1')));
+		assert.equal(room.log.log.length, before);
+	});
 	it('escapes what players type', () => {
 		const q = QuizGate.blitzBank()[0];
 		for (const html of [QuizGate.renderResolved(q, '<img>', 'wrong'), QuizGate.renderReview([{ q, picked: '<img>', outcome: 'wrong' }]),

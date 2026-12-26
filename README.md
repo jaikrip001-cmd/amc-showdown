@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.39** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.40** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -158,6 +158,7 @@ A fast 1v1 format with only MATHCOUNTS Sprint and Countdown problems, about 6,35
 - You type the answer. Any finished form of the exact value counts: `3/4` or `0.75`, `1 1/4`, `2sqrt3`, `3pi`. Units are optional.
 - An answer that isn't finished (`6/8`, `17*23`) or can't be read is sent back so you can fix it, while the clock keeps running.
 - Right and wrong answers do the same as in any 1v1 battle, and switching takes an easier problem.
+- Nobody else can see that you answered, or how it went, until both moves are locked in.
 - Your answers count toward your math rating.
 - **Start:** the **Blitz** tab of the `/amchome` card, or Find a battle: **[Gen 9] MATHCOUNTS Blitz** (random teams) or
   **[Gen 9] MATHCOUNTS Blitz (Chosen Teams)** (your own team, OU rules). Mr. Commuting plays both. For any other format, pick
@@ -472,6 +473,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.40: Blitz keeps answers secret
+- In **Blitz**, a wrong or skipped answer and the boost it gives show up when the turn starts, not while your opponent is still picking.
+  Before, they could see it and change their move. You still see your own result right away.
+- Mr. Commuting's answers wait too, and only you see your own countdown.
 
 ### 2.12.39: Bigger Team Meteor
 - **Team Meteor** lasts 30 seconds instead of 15.
@@ -1251,6 +1257,7 @@ A few other things you might notice:
 | `server/chat-plugins/amc-quiz.ts` | New: the Fullscreen problem tab (`/join view-amcquiz`) |
 | `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (modes, click-to-pick menus, start buttons, `?` rules tooltips and a Commands view), and what Showdown's own Battle! button does |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe). `>quizskill`: the same for Skills |
+| `sim/quiz-results.ts`  | What `>quizresult` does, and holding it back until the turn starts in Blitz |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |
 | `data/rulesets.ts` | `Skills Mod`: the damage multipliers in battle. `MATHCOUNTS Blitz Mod`: Blitz in any format |

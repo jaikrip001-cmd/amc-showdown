@@ -16,6 +16,7 @@ If you specify a section that already exists, your format will be added to the b
 New sections will be added to the bottom of the specified column.
 The column value will be ignored for repeat sections.
 */
+import { BLITZ_EVENTS } from '../sim/quiz-results';
 
 /**
  * Team Raid (see server/team-raid.ts): p1-p3 are the raid party, p4 is the boss bot.
@@ -356,6 +357,7 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 		desc: `Random teams, and every move takes a MATHCOUNTS Sprint or Countdown problem: type the answer within 45 seconds.`,
 		mod: 'gen9',
 		team: 'random',
+		...BLITZ_EVENTS,
 		ruleset: [
 			'[Gen 9] Random Battle',
 			// about 30 seconds to pick a move; server/room-battle.ts then adds the question's own 45
@@ -367,6 +369,7 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 		name: "[Gen 9] MATHCOUNTS Blitz (Chosen Teams)",
 		desc: `MATHCOUNTS Blitz with your own team (OU rules): every move takes a Sprint or Countdown problem, typed within 45 seconds.`,
 		mod: 'gen9',
+		...BLITZ_EVENTS,
 		ruleset: [
 			'[Gen 9] OU',
 			// the same clock as Blitz with random teams, and 30 seconds more for Team Preview

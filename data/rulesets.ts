@@ -3266,6 +3266,12 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 		name: 'MATHCOUNTS Blitz Mod',
 		desc: "MATHCOUNTS Blitz: every move takes a Sprint or Countdown problem, typed within 45 seconds",
 		// the problems and the clock are in server/room-battle.ts
+		onBegin() {
+			(this as any).quizHold = {};
+		},
+		onBeforeTurn() {
+			this.startBlitzTurn();
+		},
 	},
 	skillsmod: {
 		effectType: 'Rule',
