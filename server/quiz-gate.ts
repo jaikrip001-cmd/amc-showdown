@@ -961,19 +961,23 @@ export function renderQuestion(
 /**
  * The box for typing an answer, with Submit and Skip: 1v1 and Team Raid. `cmd` gets the answer (or "skip") and then `tag`,
  * which says what it answers. `field`: the box's name in the form. `big`: for the fullscreen pages.
+ * The box is one block and Submit and Skip are another of the same width, so on a narrow chat they wrap together, and Skip
+ * ends exactly where the box does.
  */
 export function answerForm({ cmd, tag, field, placeholder = 'Your answer', unit = '', big = false }: {
 	cmd: string, tag: string, field: string, placeholder?: string, unit?: string, big?: boolean,
 }) {
-	const [box, submit] = big ?
-		['font-size:20px;padding:8px;width:280px', 'font-size:18px;padding:8px 22px'] :
-		['font-size:18px;padding:8px;width:180px', 'font-size:18px;padding:8px 16px'];
-	const unitHtml = unit ? `<small>in <b>${esc(unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b></small> ` : '';
-	return `<form data-submitsend="${esc(cmd)} {${field}} ${tag}" style="margin:4px 0 8px">` +
-		`<input name="${field}" class="textbox" placeholder="${esc(placeholder)}" style="${box};text-align:center" autocomplete="off" /> ${unitHtml}` +
-		`<button class="button" type="submit" style="${submit};text-align:center"><b>Submit</b></button> ` +
+	const [width, line, boxFont, submitPad] = big ? [300, 26, 20, 22] : [200, 22, 18, 16];
+	const block = `display:inline-block;vertical-align:top;width:${width}px;max-width:100%;margin:0 4px 8px 0`;
+	const unitHtml = unit ? `<small style="display:inline-block;line-height:${line + 18}px;margin-right:4px">` +
+		`in <b>${esc(unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b></small> ` : '';
+	return `<form data-submitsend="${esc(cmd)} {${field}} ${tag}" style="margin:8px 0 0">` +
+		`<div style="${block}"><input name="${field}" class="textbox" placeholder="${esc(placeholder)}" autocomplete="off" ` +
+		`style="font-size:${boxFont}px;line-height:${line}px;padding:8px;width:100%;box-sizing:border-box;text-align:center" /></div> ${unitHtml}` +
+		`<div style="${block}"><button class="button" type="submit" ` +
+		`style="font-size:18px;line-height:${line}px;padding:8px ${submitPad}px;vertical-align:top;text-align:center"><b>Submit</b></button>` +
 		`<button class="button" name="send" value="${esc(cmd)} skip ${tag}" ` +
-		`style="${SMALL_SKIP};margin:4px 0 4px 36px;text-align:center">Skip</button></form>`;
+		`style="${SMALL_SKIP};float:right;margin-top:${(line - 10) / 2}px;text-align:center">Skip</button></div></form>`;
 }
 function typedForm(q: QuizQuestion, roomid: string, big = false) {
 	return answerForm({ cmd: `/msgroom ${roomid},/answer`, tag: q.id, field: 'quizanswer', unit: q.unit, big });

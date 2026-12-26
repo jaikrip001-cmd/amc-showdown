@@ -1223,7 +1223,7 @@ describe('Team Raid', () => {
 			assert.match(page(), /name="raidanswer"/);
 			// the same answer row as a typed 1v1 card, then the line, then Fullscreen and Report
 			assert.match(TeamRaid.renderPart(round.q, 'A', 75, room.roomid),
-				/placeholder="Answer to part A" style="[^"]*text-align:center".*Submit.*Skip.*border-top.*Fullscreen.*Report/);
+				/placeholder="Answer to part A"[^>]*text-align:center".*Submit.*Skip.*border-top.*Fullscreen.*Report/);
 			const key = { A: '11', B: '1/30', C: '55' };
 			for (const [i, user] of users.entries()) {
 				battle.choose(user, 'move 4');

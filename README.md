@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.46** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.47** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -480,6 +480,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.47: Answer box and buttons line up
+- On typed problems (Team Raid, Team Meteor, AIME, MATHCOUNTS and Blitz), there's a gap between the answer box and **Submit** when they don't fit
+  on one row, and **Skip** ends exactly where the answer box does.
 
 ### 2.12.46: Cleaner problem pictures
 - Fixed 165 **Team Raid** pictures that were cut off, showed a cover sheet or held pieces of another question, and
