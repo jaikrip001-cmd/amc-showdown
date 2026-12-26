@@ -434,7 +434,7 @@ A-E (E = NOTA) tests from the January/February/March Regionals, the Invitational
 - `/famatdivision Algebra I | Geometry | Algebra II | Theta | Precalculus | Calculus | Statistics | all` (short forms: `alg 2`, `calc`, `geo`)
 - `/famattest February Regional | March Invitational | State | regional | invitational | any` (short forms: `feb reg`, `mar inv`)
 Both switch you into FAMAT mode, and the problem card has click-to-pick menus for them behind the ⚙️.
-When a battle starts, each player also gets a setup card with the level, division and test menus, so you can pick
+When a battle starts, each player also gets a setup card with the level menu (plus division and test on FAMAT), so you can pick
 before your first move; it folds into one line once your first problem appears. (Not in Team Raids, which use `/raid division`.)
 Timer: 45s for #1 rising to 150s for #30.
 After the battle, the review shows the worked solution under each FAMAT problem you missed (where the test has one),

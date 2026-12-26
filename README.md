@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.28** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.29** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -472,6 +472,13 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.29: Skip is harder to hit by accident
+- **A** to **E** stay on one row, even in a narrow chat. **Skip** is at the far right, or on its own row below with a gap.
+- **Skip** is further from **Submit** on typed problems, and from the answers on the Fullscreen tab.
+- The **⚙️** is now small, in the top right corner of the card, and its menus open under the title. The line is thinner.
+- The **Pick your problems** card at the start of a battle shows **Division** and **Test** only when **Problems from** is FAMAT, and its "Now: ..."
+  line is gone.
 
 ### 2.12.28: Fullscreen and Report match
 - **Fullscreen** and **Report** are the same height on every problem card, Team Raid and Blitz included. So are **Back to battle** and

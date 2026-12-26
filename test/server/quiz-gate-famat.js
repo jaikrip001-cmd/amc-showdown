@@ -84,7 +84,7 @@ describe('Quiz gate: FAMAT mode', () => {
 		assert(!html.includes('name="send" value="/famatdivision'));
 	});
 
-	it('puts the menus behind the gear, below the answers and the Fullscreen/Report row', () => {
+	it('puts the menus behind the gear at the top, then the answers, a line and the Fullscreen/Report row', () => {
 		const q = QuizGate.famatBank()[0];
 		const inOrder = (html, parts) => parts.reduce((from, part) => {
 			const at = html.indexOf(part, from);
@@ -92,12 +92,12 @@ describe('Quiz gate: FAMAT mode', () => {
 			return at;
 		}, 0);
 		inOrder(QuizGate.renderQuestion(q, 60, 'famat', QuizGate.getFamat('famattester')), [
-			`/answer A ${q.id}`, `/answer skip ${q.id}`, 'border-top', 'Fullscreen', 'Report', 'title="Problem options"',
-			'Next problems from', 'Division', 'Test:', '</details></div>',
+			'title="Problem options"', 'Next problems from', 'Division', 'Test:', '<img',
+			`/answer A ${q.id}`, `/answer skip ${q.id}`, 'border-top', 'Fullscreen', 'Report',
 		]);
 		const typed = { ...q, typed: true };
 		inOrder(QuizGate.renderTypedQuestion(typed, 60, 'battle-1', false, '', 'target'), [
-			'Submit', 'Skip', 'border-top', 'Fullscreen', 'Report', 'title="Problem options"', 'Next problems from',
+			'title="Problem options"', 'Next problems from', '<img', 'Submit', 'Skip', 'border-top', 'Fullscreen', 'Report',
 		]);
 		// Blitz has no menus, so no gear
 		assert(!QuizGate.renderTypedQuestion(typed, 60, 'battle-1').includes('Problem options'));

@@ -72,7 +72,7 @@ describe('Quiz gate: picking the FAMAT division at battle start', () => {
 		for (const user of users) {
 			const cards = lines(user, '|uhtml|quizsetup|');
 			assert.equal(cards.length, 1);
-			assert(cards[0].includes(`value="/msgroom ${battle.roomid},/famatdivision Geometry">Geometry</button>`));
+			assert(!cards[0].includes('/famatdivision'), 'division and test are only for FAMAT');
 			assert(cards[0].includes(`value="/msgroom ${battle.roomid},/quizlevel `));
 		}
 		for (const user of users) battle.choose(user, 'team 1');
@@ -89,7 +89,8 @@ describe('Quiz gate: picking the FAMAT division at battle start', () => {
 		const redraw = lines(u1, '|uhtmlchange|quizsetup|');
 		assert.equal(redraw.length, 1);
 		assert(redraw[0].includes('disabled>Geometry</button>'));
-		assert(redraw[0].includes('Now: <b>FAMAT (Geometry, any test)</b>'));
+		assert(redraw[0].includes(`value="/msgroom ${battle.roomid},/famatdivision Calculus">Calculus</button>`));
+		assert(redraw[0].includes(`value="/msgroom ${battle.roomid},/famattest February Regional">`));
 
 		for (const user of users) battle.choose(user, 'team 1');
 		await sleep(50);

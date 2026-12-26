@@ -879,19 +879,15 @@ export function renderFamatMenus(f: FamatFilter, roomid = ''): string {
 }
 
 /**
- * The setup card each player gets when a battle starts, before their first problem: the level plus the FAMAT
- * division and test, all as dropdowns. Picking a division or test switches that player to FAMAT. The card is
- * redrawn after each pick and folds into one line when the first problem shows up.
+ * The setup card each player gets when a battle starts, before their first problem: the level, plus the division and
+ * test when it's FAMAT, all as dropdowns. The card is redrawn after each pick, so those two come and go with the level,
+ * and folds into one line when the first problem shows up.
  */
 export function renderSetup(level: Level, famat: FamatFilter, roomid = ''): string {
 	const levelMenu = dropdown('Problems from', 'quizlevel', '/quizlevel',
 		LEVELS.map(l => [l, levelLabel(l)] as [string, string]), level, roomid);
 	return `<div class="infobox"><b>📐 Pick your problems for this battle</b>` +
-		`<div style="margin:4px 0">${levelMenu}</div>` +
-		`<div style="margin:4px 0"><small><b>FAMAT</b> (picking a division or test switches you to FAMAT):</small></div>` +
-		renderFamatMenus(famat, roomid) +
-		`<small>Now: <b>${esc(setupName(level, famat))}</b>. ` +
-		`You can change this any time with the &#9881;&#65039; on the problem card.</small></div>`;
+		`<div style="margin:4px 0">${levelMenu}</div>${level === 'famat' ? renderFamatMenus(famat, roomid) : ''}</div>`;
 }
 function setupName(level: Level, famat: FamatFilter) {
 	if (level === 'famat') return `FAMAT (${famatFilterName(famat)})`;
@@ -913,17 +909,20 @@ function nextLevelMenu(level: Level, roomid: string) {
 }
 
 /**
- * The bottom of a problem card: the answer row, a line, then Fullscreen and Report. `menus` (where the next problems come
- * from) sit behind a gear on the right and open below, across the whole card. The gear is placed over the corner, so
- * opening it doesn't move the answer buttons.
+ * The top of a problem card. `menus` (where the next problems come from) sit behind a gear in the top right corner and open
+ * under the title. The empty float keeps the title clear of the gear. The card around it needs position:relative.
  */
-function cardControls(q: QuizQuestion, answerRow: string, menus: string) {
-	const room = menus ? 'margin-right:60px;' : '';
+function cardTop(title: string, small: string, rulesHtml: string, menus: string) {
+	const spacer = menus && `<div style="float:right;width:40px;height:32px"></div>`;
 	const gear = menus && `<details><summary class="button" title="Problem options" aria-label="Problem options" ` +
-		`style="position:absolute;top:24px;right:0;width:46px;padding:6px 0;font-size:24px;line-height:30px;` +
-		`list-style:none;box-sizing:border-box">&#9881;&#65039;</summary><div style="margin-top:8px">${menus}</div></details>`;
-	return `<div style="position:relative;margin:8px 0;min-height:70px"><div style="${room}">${answerRow}</div>` +
-		`<div style="${room}margin-top:6px;padding-top:8px;border-top:2px solid #8899aa">${cardButtons('view-amcquiz', q.id)}</div>${gear}</div>`;
+		`style="position:absolute;top:3px;right:4px;width:32px;padding:3px 0;font-size:16px;line-height:20px;` +
+		`list-style:none;box-sizing:border-box">&#9881;&#65039;</summary>${menus}</details>`;
+	return `${spacer}<b>${title}</b> <small>${small}</small>${topRules(rulesHtml)}${gear}`;
+}
+/** The bottom of a problem card: the answer row, a line, then Fullscreen and Report. */
+function cardControls(q: QuizQuestion, answerRow: string) {
+	return `<div style="margin:8px 0">${answerRow}<div style="padding-top:8px;border-top:1px solid #8899aa">` +
+		`${cardButtons('view-amcquiz', q.id)}</div></div>`;
 }
 
 /** `rulesHtml`: rules shown above the picture instead of the usual line below it (Skills: what the question is worth). */
@@ -931,20 +930,24 @@ export function renderQuestion(
 	q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10', famat?: FamatFilter, roomid = '',
 	forSwitch = false, rulesHtml = ''
 ): string {
-	const answerButtons = LETTERS.map(l =>
-		`<button class="button" name="send" value="/answer ${l} ${q.id}" style="font-size:20px;padding:9px 0;width:56px;margin:2px"><b>${l}</b></button>`).join(' ');
-	const skip = `<button class="button" name="send" value="/answer skip ${q.id}" ` +
-		`style="font-size:20px;padding:9px 0;width:120px;margin:2px">Skip</button>`;
+	const answerButtons = LETTERS.map(l => `<button class="button" name="send" value="/answer ${l} ${q.id}" ` +
+		`style="font-size:20px;padding:9px 0;width:18%;margin:0 2% 0 0;box-sizing:border-box"><b>${l}</b></button>`).join('');
+	// A to E share one row at any width. Skip is at the far right, or drops to its own row, so nobody hits it by accident
+	const answerRow = `<div style="overflow:hidden"><div style="float:left;width:100%;max-width:330px;margin-bottom:16px">${answerButtons}</div>` +
+		`<div style="float:right;padding:0 2px 8px 40px"><button class="button" name="send" value="/answer skip ${q.id}" ` +
+		`style="font-size:20px;padding:9px 0;width:110px">Skip</button></div></div>`;
 	const levelMenu = nextLevelMenu(level, roomid);
 	const famatRows = level === 'famat' && famat ? renderFamatMenus(famat, roomid) : '';
 	const mode = level === 'famat' && famat ? `FAMAT: ${esc(famatFilterName(famat))}` : level === 'mix' ? 'mixed levels' : 'AMC ' + level;
 	const rules = rulesHtml ? '' : forSwitch ?
 		`Right: you switch. Wrong, skip or timeout: you stay in and use a random move. ` :
 		`Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. `;
-	return `<div class="infobox"><b>📐 ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}</b> <small>${esc(q.exam)} #${q.num} &middot; ` +
-		`${mode} &middot; ${seconds}s</small>${topRules(rulesHtml)}` +
+	const top = cardTop(`📐 ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}`,
+		`${esc(q.exam)} #${q.num} &middot; ${mode} &middot; ${seconds}s`, rulesHtml,
+		`<div style="margin:4px 0">${levelMenu}</div>${famatRows}`);
+	return `<div class="infobox" style="position:relative">${top}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		cardControls(q, `${answerButtons} ${skip}`, `<div style="margin:4px 0">${levelMenu}</div>${famatRows}`) +
+		cardControls(q, answerRow) +
 		`<small>${rules}` +
 		`You can also type <code>/answer C</code>.</small></div>`;
 }
@@ -953,10 +956,10 @@ export function renderQuestion(
 function typedForm(q: QuizQuestion, roomid: string, big = false) {
 	const cmd = `/msgroom ${roomid},/answer`;
 	const [box, submit, skip] = big ?
-		['font-size:20px;padding:8px;width:280px', 'font-size:18px;padding:8px 22px', 'font-size:16px;padding:8px 16px'] :
-		['font-size:18px;padding:8px;width:180px', 'font-size:18px;padding:8px 20px', 'font-size:18px;padding:8px 20px'];
+		['font-size:20px;padding:8px;width:280px', 'font-size:18px;padding:8px 22px', 'font-size:16px;padding:8px 16px;margin:4px 0 4px 36px'] :
+		['font-size:18px;padding:8px;width:180px', 'font-size:18px;padding:8px 16px', 'font-size:18px;padding:8px 16px;margin:4px 0 4px 36px'];
 	const unit = q.unit ? `<small>in <b>${esc(q.unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b></small> ` : '';
-	return `<form data-submitsend="${esc(cmd)} {quizanswer} ${q.id}" style="margin:4px 0">` +
+	return `<form data-submitsend="${esc(cmd)} {quizanswer} ${q.id}" style="margin:4px 0 8px">` +
 		`<input name="quizanswer" class="textbox" placeholder="Your answer" style="${box}" autocomplete="off" /> ${unit}` +
 		`<button class="button" type="submit" style="${submit}"><b>Submit</b></button> ` +
 		`<button class="button" name="send" value="${esc(cmd)} skip ${q.id}" style="${skip}">Skip</button></form>`;
@@ -979,10 +982,11 @@ export function renderTypedQuestion(
 		`Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. `;
 	const levelMenu = level ? nextLevelMenu(level, roomid) : '';
 	const calculator = isTarget(q) ? 'Calculators are allowed, as in the real Target round. ' : '';
-	return `<div class="infobox"><b>${isTarget(q) ? '&#127919;' : '&#9889;'} ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}</b> ` +
-		`<small>${esc(q.exam)} #${q.num} &middot; ${seconds}s</small>${topRules(rulesHtml)}` +
+	const top = cardTop(`${isTarget(q) ? '&#127919;' : '&#9889;'} ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}`,
+		`${esc(q.exam)} #${q.num} &middot; ${seconds}s`, rulesHtml, levelMenu);
+	return `<div class="infobox" style="position:relative">${top}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		typedNote(note) + cardControls(q, typedForm(q, roomid), levelMenu) +
+		typedNote(note) + cardControls(q, typedForm(q, roomid)) +
 		`<small>${rules}${calculator}` + (q.contest === 'aime' ?
 			`The answer is a whole number from 0 to 999. You can also type <code>/answer 42</code>.` :
 			`Any finished form counts, like <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, ` +
@@ -1016,8 +1020,8 @@ export function renderFullPage(q: QuizQuestion, left: number, total: number, roo
 	const answerButtons = LETTERS.map(l =>
 		`<button class="button" name="send" value="${send(l)}" style="font-size:22px;padding:10px 26px;margin:4px"><b>${l}</b></button>`).join(' ');
 	const answer = q.typed ? typedNote(note) + typedForm(q, roomid, true) :
-		`<div style="margin:8px 0">${answerButtons} &nbsp; <button class="button" name="send" value="${send('skip')}" ` +
-		`style="font-size:16px;padding:10px 18px;margin:4px">Skip</button></div>`;
+		`<div style="margin:8px 0">${answerButtons} <button class="button" name="send" value="${send('skip')}" ` +
+		`style="font-size:16px;padding:10px 18px;margin:14px 4px 4px 40px">Skip</button></div>`;
 	const clock = q.typed ? `The clock is in the battle chat: this page can't redraw it without clearing what you're typing.` :
 		`The time shown here refreshes every few seconds; the exact live bar is in the battle chat.`;
 	return `<div class="pad" style="max-width:1100px;margin:0 auto">` +
