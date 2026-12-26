@@ -1,7 +1,7 @@
 /**
  * The multiplier counter in the battle log of Team Raid and Skills: everything that multiplied a hit's damage. Just for
  * fun: it reads what the battle worked out (Battle#traceHits) and changes nothing. Only the random damage roll and the
- * moves' own power are left out.
+ * moves' own power are left out. Blitz has the priority number instead (showPriorities).
  */
 import { Utils } from '../lib/utils';
 import type { Battle } from './battle';
@@ -84,4 +84,41 @@ export function showBestHit(battle: Battle) {
 	const best: Hit | null = (battle as any).counterBest;
 	if (!best) return;
 	battle.add('-message', `Biggest multiplier of the raid: ${multText(best.mult)}, from ${best.name}'s ${best.move}!`);
+}
+
+/**
+ * Blitz: each player's priority number for the move they just locked in, and where it comes from. Only they see it, so
+ * it gives nothing away about their moves, items and abilities.
+ */
+export function showPriorities(battle: Battle) {
+	// BeforeTurn runs once for each active Pokemon
+	if ((battle as any).priorityTurn === battle.turn) return;
+	(battle as any).priorityTurn = battle.turn;
+	const slowFirst = 'trickroom' in battle.field.pseudoWeather;
+	for (const action of battle.queue.list) {
+		if (action.choice !== 'move') continue;
+		const { pokemon, move, fractionalPriority } = action;
+		const own = battle.dex.moves.get(move.id).priority;
+		// fractional priority (Quick Claw, Lagging Tail, ...) only counts among moves with the same number
+		const total = Math.round(action.priority - fractionalPriority);
+		const signed = (n: number) => `${n > 0 ? '+' : ''}${n}`;
+		const parts = [`${move.name} <b>${signed(own)}</b>`];
+		if (total !== own) {
+			const source = move.id === 'grassyglide' ? 'Grassy Terrain' : pokemon.getAbility().name;
+			parts.push(`${source} <b>${signed(total - own)}</b>`);
+		}
+		let tie = `Same number as your opponent: the ${slowFirst ? 'slower' : 'faster'} Pok&eacute;mon goes first`;
+		if (slowFirst) tie += ` (Trick Room)`;
+		if (fractionalPriority) {
+			const item = pokemon.getItem();
+			const source = (item as any).onFractionalPriority ? item.name : pokemon.getAbility().name;
+			tie = `${source}: you go ${fractionalPriority > 0 ? 'first' : 'last'} if your opponent has the same number`;
+		}
+		const color = total > 0 ? '#2f6fd6' : total < 0 ? '#b45309' : '#6b7280';
+		const chip = `display:inline-block;padding:1px 8px;border-radius:10px;background:${color};color:#fff;` +
+			`font-weight:bold;font-size:14px`;
+		const html = `<div style="padding:2px 0"><span style="${chip}">${signed(total)}</span> ` +
+			`<small><b>Your priority</b>: ${parts.join(' + ')}<br />${tie}.</small></div>`;
+		battle.addSplit(pokemon.side.id, ['raw', html]);
+	}
 }

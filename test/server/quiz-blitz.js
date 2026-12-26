@@ -200,6 +200,34 @@ describe('MATHCOUNTS Blitz', () => {
 		assert(lines.indexOf('got the answer wrong') < lines.indexOf('|move|'));
 		assert.equal(lines.match(/got the answer wrong/g).length, 1);
 	});
+	it('shows each player only their own priority number, once the turn starts', () => {
+		const common = require('../common');
+		const mons = [
+			[{ species: 'Sableye', ability: 'prankster', item: 'laggingtail', moves: ['thunderwave', 'fakeout', 'knockoff'] }],
+			[{ species: 'Rillaboom', ability: 'grassysurge', moves: ['grassyglide', 'dragontail', 'grassyterrain'] }],
+		];
+		const blitz = common.createBattle({ formatid: 'gen9customgame@@@MATHCOUNTS Blitz Mod' }, mons);
+		blitz.makeChoices();
+		const turn = (a, b) => {
+			const from = blitz.log.length;
+			blitz.makeChoices(a, b);
+			const lines = blitz.log.slice(from);
+			const at = lines.map((line, i) => line.includes('Your priority') ? i : -1).filter(i => i >= 0);
+			assert.equal(at.length, 2);
+			assert(at.every(i => i < lines.findIndex(line => line.startsWith('|move|'))));
+			// nothing in the public copy
+			assert(at.every(i => lines[i + 1] === ''));
+			return ['p1', 'p2'].map(side => lines[at.find(i => lines[i - 1] === `|split|${side}`)].replace(/<[^>]+>/g, ''));
+		};
+		let [p1, p2] = turn('move thunderwave', 'move grassyterrain');
+		assert.match(p1, /\+1 Your priority: Thunder Wave 0 \+ Prankster \+1Lagging Tail: you go last/);
+		assert.match(p2, /\|0 Your priority: Grassy Terrain 0Same number as your opponent: the faster/);
+		[p1, p2] = turn('move fakeout', 'move grassyglide');
+		assert.match(p1, /\+3 Your priority: Fake Out \+3/);
+		assert.match(p2, /\+1 Your priority: Grassy Glide 0 \+ Grassy Terrain \+1/);
+		[, p2] = turn('move knockoff', 'move dragontail');
+		assert.match(p2, /-6 Your priority: Dragon Tail -6/);
+	});
 	it('lets a player who answered right change their move until the other one is done', async () => {
 		battle.choose(users[0], 'move 1');
 		battle.answer(users[0], '3/4');

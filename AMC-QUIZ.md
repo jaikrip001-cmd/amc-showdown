@@ -109,6 +109,8 @@ problem. No other format uses those two rounds. The rules for right, wrong, skip
 - **Answers that aren't numbers:** expressions in any equal form (`x+2`, `72/c`), times (`4:30`), days, names and letters.
 - **Sent back, not marked wrong:** answers that aren't finished (`6/8`, `17*23`, `2^10`, `sqrt12`) or can't be read. The card says
   why without saying if it's right, and the clock keeps running. This also stops the answer box from doing the arithmetic.
+- **Priority number:** at the start of the turn each player sees their own move's priority and its pieces (`showPriorities` in
+  `sim/battle-counters.ts`). Answers don't change priority.
 - **Secret until both moves are in:** what an answer does (`>quizresult`: the message and the boost) is held until the turn starts
   (`BLITZ_EVENTS` in `sim/quiz-results.ts`), because a player who answered right can still Cancel and pick again until the other one
   is done. Countdowns ("has 20 seconds left") only go to the player they're for.
@@ -469,7 +471,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `server/quiz-history.ts`, `server/chat-plugins/amc-stats.ts` (new): the My stats tab and Study mode, worked out from the saved
   answers. What Study mode can ask is the `STUDY_SOURCES` list in `server/quiz-history.ts`
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
-- `sim/battle-counters.ts` (new), with `traceHits` in `sim/battle.ts` and `sim/battle-actions.ts`: the multiplier counter
+- `sim/battle-counters.ts` (new), with `traceHits` in `sim/battle.ts` and `sim/battle-actions.ts`: the multiplier counter, and the priority number in Blitz
 - `sim/battle-stream.ts` and `sim/quiz-results.ts` (new): `>quizresult` command (public battle-log message + the boost; replay-safe)
 - `server/quiz-skills.ts` (new), `Skills Mod` in `data/rulesets.ts` and `>quizskill` in `sim/battle-stream.ts`: Skills
 - `server/chat-commands/core.ts`: `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/rating`

@@ -1,5 +1,6 @@
 /** What a quiz answer does in the battle: `>quizresult` (see sim/battle-stream.ts). */
 import type { Battle } from './battle';
+import { showPriorities } from './battle-counters';
 import type { Side } from './side';
 
 /**
@@ -92,4 +93,5 @@ export function startBlitzTurn(battle: Battle) {
 	for (const side of battle.sides) {
 		if (held[side.id]) quizResult(battle, held[side.id], true);
 	}
+	showPriorities(battle);
 }
