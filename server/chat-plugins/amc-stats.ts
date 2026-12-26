@@ -106,7 +106,7 @@ function checkbox(cmd: string, label: string, checked: boolean) {
 	const box = `<span style="display:inline-block;width:14px;height:14px;line-height:14px;margin-right:6px;border-radius:3px;text-align:center;` +
 		`font-size:11px;font-weight:bold;color:#fff;border:1px solid ${checked ? '#1f4f9e;background:#2f6fd6' : 'rgba(128,128,128,0.9)'}">` +
 		`${checked ? '&#10003;' : '&nbsp;'}</span>`;
-	return `<button name="send" value="/mystats ${esc(cmd)}" style="background:none;border:0;padding:2px 0;color:inherit;font-size:9pt;cursor:pointer" ` +
+	return `<button name="send" value="/mystats ${esc(cmd)}" style="background:none;border:0;padding:2px 0;color:inherit;font-size:9pt;font-family:Verdana,Helvetica,Arial,sans-serif;cursor:pointer" ` +
 		`aria-label="${esc(label)}: ${checked ? 'on' : 'off'}">${box}${label}</button>`;
 }
 function ago(time: number) {
@@ -460,6 +460,11 @@ function answerStudy(userid: string, round: StudyRound, text: string, giveUp = f
 	});
 }
 
+/** The Study page is red and yellow, apart from the /amchome card's green and purple. White text reads on the red, dark on the yellow. */
+const STUDY_COLORS = {
+	missed: { bar: '#d03a2b', main: 'background:#d03a2b;border-color:#96251a;color:#fff', option: 'background:#fde4e0;color:#7c1d13;border:1px solid #d03a2b' },
+	aime: { bar: '#f2b705', option: 'background:#ffd84d;color:#3d2c00;border:1px solid #b88700' },
+};
 /** A box for one way to study, like the ones for starting a battle on the /amchome card. */
 function studyCard(color: string, title: string, html: string) {
 	return `<div style="margin:10px 0;padding:8px 12px 10px;border:1px solid rgba(128,128,128,0.35);border-left:5px solid ${color};` +
@@ -475,25 +480,25 @@ function renderStudyMenu(userid: string) {
 	const missed = choices(false);
 	const all = missed.find(({ id }) => id === 'all');
 	const pills = missed.filter(choice => choice !== all).map(({ id, name, count }) => send(id, `${name} (${count})`,
-		'margin:2px 4px 2px 0;padding:3px 10px;border-radius:12px;background:#dff3e4;color:#17512a;border:1px solid #2e9e4f;text-shadow:none'));
+		'margin:2px 4px 2px 0;padding:3px 10px;border-radius:12px;text-shadow:none;' + STUDY_COLORS.missed.option));
 	const main = all && send('all', `Study ${all.count === 1 ? 'the 1 missed question' : `all ${all.count} missed questions`}`,
 		'display:block;width:100%;max-width:340px;box-sizing:border-box;margin:8px 0;padding:10px;border-radius:6px;' +
-		'background:#2e9e4f;border-color:#1f7238;color:#fff;text-shadow:none;font-size:12pt;font-weight:bold');
+		`text-shadow:none;font-size:12pt;font-weight:bold;${STUDY_COLORS.missed.main}`);
 	let html = `${main || `<p>You have no missed questions right now. Nice!</p>`}<div>${pills.join('')}</div>`;
 	if (main) {
 		html += `<div style="margin-top:6px"><small>One at a time, with no clock, and your ratings don't change. ` +
 			`Get one right and it's off your Missed list.</small></div>`;
 	}
-	html = studyCard('#2e9e4f', '&#128214; Study missed', html);
+	html = studyCard(STUDY_COLORS.missed.bar, '&#128214; Study missed', html);
 
 	const aime = choices(true);
 	if (aime.length) {
 		// a table, so they're all as wide and stay on one row
 		const cells = aime.map(({ id, name, count }) => {
 			const label = `<b>${name}</b><br /><small>${count} left</small>`;
-			return `<td style="width:${100 / aime.length}%;padding:0 4px 0 0">${send(id, label, 'width:100%;box-sizing:border-box;padding:6px 2px')}</td>`;
+			return `<td style="width:${100 / aime.length}%;padding:0 4px 0 0">${send(id, label, `width:100%;box-sizing:border-box;padding:6px 2px;text-shadow:none;${STUDY_COLORS.aime.option}`)}</td>`;
 		});
-		html += studyCard('#7446c4', '&#127942; Practice the AIME', `<table style="width:100%;border-spacing:0;margin:8px 0 6px"><tr>${cells.join('')}</tr></table>` +
+		html += studyCard(STUDY_COLORS.aime.bar, '&#127942; Practice the AIME', `<table style="width:100%;border-spacing:0;margin:8px 0 6px"><tr>${cells.join('')}</tr></table>` +
 		`<small>Every AIME problem you haven't gotten right yet, new ones too. Answers are whole numbers from 0 to 999. No clock here either.</small>`);
 	}
 	return html;
