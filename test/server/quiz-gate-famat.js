@@ -84,6 +84,25 @@ describe('Quiz gate: FAMAT mode', () => {
 		assert(!html.includes('name="send" value="/famatdivision'));
 	});
 
+	it('puts the menus behind the gear, below the answers and the Fullscreen/Report row', () => {
+		const q = QuizGate.famatBank()[0];
+		const inOrder = (html, parts) => parts.reduce((from, part) => {
+			const at = html.indexOf(part, from);
+			assert(at >= 0, `${part} is missing or out of order`);
+			return at;
+		}, 0);
+		inOrder(QuizGate.renderQuestion(q, 60, 'famat', QuizGate.getFamat('famattester')), [
+			`/answer A ${q.id}`, `/answer skip ${q.id}`, 'border-top', 'Fullscreen', 'Report', 'title="Problem options"',
+			'Next problems from', 'Division', 'Test:', '</details></div>',
+		]);
+		const typed = { ...q, typed: true };
+		inOrder(QuizGate.renderTypedQuestion(typed, 60, 'battle-1', false, '', 'target'), [
+			'Submit', 'Skip', 'border-top', 'Fullscreen', 'Report', 'title="Problem options"', 'Next problems from',
+		]);
+		// Blitz has no menus, so no gear
+		assert(!QuizGate.renderTypedQuestion(typed, 60, 'battle-1').includes('Problem options'));
+	});
+
 	it('leaves out the FAMAT menus outside FAMAT mode', () => {
 		const html = QuizGate.renderQuestion(QuizGate.famatBank()[0], 60, '10', QuizGate.getFamat('famattester'));
 		assert(html.includes('name="send" value="/quizlevel 8"'));

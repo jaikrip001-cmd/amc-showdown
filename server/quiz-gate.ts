@@ -879,7 +879,7 @@ export function renderSetup(level: Level, famat: FamatFilter, roomid = ''): stri
 		`<div style="margin:4px 0"><small><b>FAMAT</b> (picking a division or test switches you to FAMAT):</small></div>` +
 		renderFamatMenus(famat, roomid) +
 		`<small>Now: <b>${esc(setupName(level, famat))}</b>. ` +
-		`You can change this any time from the problem card.</small></div>`;
+		`You can change this any time with the &#9881;&#65039; on the problem card.</small></div>`;
 }
 function setupName(level: Level, famat: FamatFilter) {
 	if (level === 'famat') return `FAMAT (${famatFilterName(famat)})`;
@@ -888,7 +888,7 @@ function setupName(level: Level, famat: FamatFilter) {
 /** The one line the setup card folds into once the first problem is up. */
 export function renderSetupDone(level: Level, famat: FamatFilter): string {
 	return `<div class="infobox"><small>📐 Problems this battle: <b>${esc(setupName(level, famat))}</b>. ` +
-		`Change it from the problem card.</small></div>`;
+		`Change it with the &#9881;&#65039; on the problem card.</small></div>`;
 }
 
 function topRules(rulesHtml: string) {
@@ -900,15 +900,30 @@ function nextLevelMenu(level: Level, roomid: string) {
 		LEVELS.map(l => [l, levelLabel(l)] as [string, string]), level, roomid);
 }
 
+/**
+ * The bottom of a problem card: the answer row, a line, then Fullscreen and Report. `menus` (where the next problems come
+ * from) sit behind a gear on the right and open below, across the whole card. The gear is placed over the corner, so
+ * opening it doesn't move the answer buttons.
+ */
+function cardControls(q: QuizQuestion, answerRow: string, menus: string) {
+	const room = menus ? 'margin-right:60px;' : '';
+	const full = `<button class="button" name="joinRoom" value="view-amcquiz">&#128421; Fullscreen</button>`;
+	const gear = menus && `<details><summary class="button" title="Problem options" aria-label="Problem options" ` +
+		`style="position:absolute;top:24px;right:0;width:46px;padding:6px 0;font-size:24px;line-height:30px;` +
+		`list-style:none;box-sizing:border-box">&#9881;&#65039;</summary><div style="margin-top:8px">${menus}</div></details>`;
+	return `<div style="position:relative;margin:8px 0;min-height:70px"><div style="${room}">${answerRow}</div>` +
+		`<div style="${room}margin-top:6px;padding-top:8px;border-top:2px solid #8899aa">${full} ${reportButton(q.id)}</div>${gear}</div>`;
+}
+
 /** `rulesHtml`: rules shown above the picture instead of the usual line below it (Skills: what the question is worth). */
 export function renderQuestion(
 	q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10', famat?: FamatFilter, roomid = '',
 	forSwitch = false, rulesHtml = ''
 ): string {
 	const answerButtons = LETTERS.map(l =>
-		`<button class="button" name="send" value="/answer ${l} ${q.id}" style="min-width:36px"><b>${l}</b></button>`).join(' ');
-	const skip = `<button class="button" name="send" value="/answer skip ${q.id}">Skip</button>`;
-	const full = `<button class="button" name="joinRoom" value="view-amcquiz">&#128421; Fullscreen</button>`;
+		`<button class="button" name="send" value="/answer ${l} ${q.id}" style="font-size:20px;padding:9px 0;width:56px;margin:2px"><b>${l}</b></button>`).join(' ');
+	const skip = `<button class="button" name="send" value="/answer skip ${q.id}" ` +
+		`style="font-size:20px;padding:9px 0;width:120px;margin:2px">Skip</button>`;
 	const levelMenu = nextLevelMenu(level, roomid);
 	const famatRows = level === 'famat' && famat ? renderFamatMenus(famat, roomid) : '';
 	const mode = level === 'famat' && famat ? `FAMAT: ${esc(famatFilterName(famat))}` : level === 'mix' ? 'mixed levels' : 'AMC ' + level;
@@ -918,8 +933,7 @@ export function renderQuestion(
 	return `<div class="infobox"><b>📐 ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}</b> <small>${esc(q.exam)} #${q.num} &middot; ` +
 		`${mode} &middot; ${seconds}s</small>${topRules(rulesHtml)}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		`<div style="margin:4px 0">${answerButtons} &nbsp; ${skip} &nbsp; ${full} ${reportButton(q.id)}</div>` +
-		`<div style="margin:4px 0">${levelMenu}</div>${famatRows}` +
+		cardControls(q, `${answerButtons} ${skip}`, `<div style="margin:4px 0">${levelMenu}</div>${famatRows}`) +
 		`<small>${rules}` +
 		`You can also type <code>/answer C</code>.</small></div>`;
 }
@@ -929,7 +943,7 @@ function typedForm(q: QuizQuestion, roomid: string, big = false) {
 	const cmd = `/msgroom ${roomid},/answer`;
 	const [box, submit, skip] = big ?
 		['font-size:20px;padding:8px;width:280px', 'font-size:18px;padding:8px 22px', 'font-size:16px;padding:8px 16px'] :
-		['width:160px', '', ''];
+		['font-size:18px;padding:8px;width:180px', 'font-size:18px;padding:8px 20px', 'font-size:18px;padding:8px 20px'];
 	const unit = q.unit ? `<small>in <b>${esc(q.unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b></small> ` : '';
 	return `<form data-submitsend="${esc(cmd)} {quizanswer} ${q.id}" style="margin:4px 0">` +
 		`<input name="quizanswer" class="textbox" placeholder="Your answer" style="${box}" autocomplete="off" /> ${unit}` +
@@ -949,17 +963,15 @@ function typedNote(note: string) {
 export function renderTypedQuestion(
 	q: QuizQuestion, seconds: number, roomid: string, forSwitch = false, note = '', level?: Level, rulesHtml = ''
 ): string {
-	const full = `<button class="button" name="joinRoom" value="view-amcquiz">&#128421; Fullscreen</button>`;
 	const rules = rulesHtml ? '' : forSwitch ?
 		`Right: you switch. Wrong, skip or timeout: you stay in and use a random move. ` :
 		`Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. `;
-	const levelMenu = level ? `<div style="margin:4px 0">${nextLevelMenu(level, roomid)}</div>` : '';
+	const levelMenu = level ? nextLevelMenu(level, roomid) : '';
 	const calculator = isTarget(q) ? 'Calculators are allowed, as in the real Target round. ' : '';
 	return `<div class="infobox"><b>${isTarget(q) ? '&#127919;' : '&#9889;'} ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}</b> ` +
 		`<small>${esc(q.exam)} #${q.num} &middot; ${seconds}s</small>${topRules(rulesHtml)}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		typedNote(note) + typedForm(q, roomid) +
-		`<div style="margin:4px 0">${full} ${reportButton(q.id)}</div>${levelMenu}` +
+		typedNote(note) + cardControls(q, typedForm(q, roomid), levelMenu) +
 		`<small>${rules}${calculator}` + (q.contest === 'aime' ?
 			`The answer is a whole number from 0 to 999. You can also type <code>/answer 42</code>.` :
 			`Any finished form counts, like <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, ` +

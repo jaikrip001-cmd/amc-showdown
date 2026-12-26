@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.26** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.27** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -63,7 +63,7 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **A welcome for new players**: a name the server hasn't seen gets 3 numbered steps on its card, and one tip in its first battle.
   `/tutorial` (or **Tutorial** at the bottom of the card) shows them again.
 - **Click to answer**: each problem card has A-E buttons (or a box to type in, for MATHCOUNTS and AIME), a Skip button and a
-  click-to-pick difficulty menu (typing `/answer C` still works). Once answered, the card collapses into a one-line result.
+  ⚙️ gear that opens the difficulty menus (typing `/answer C` still works). Once answered, the card collapses into a one-line result.
 - **Scaled timer with a live countdown**: more time for later, harder problems, and a bar that goes green, yellow, then red.
 - **Fullscreen questions**: a **Fullscreen** button on each card opens a wide tab with a much bigger problem and large answer buttons.
 - **Pick your difficulty**: `/quizlevel 8|10|12|mix|famat|target|aime`, per player, so a friend on AMC 8 can battle you on AMC 12.
@@ -472,6 +472,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.27: Bigger answer buttons
+- **A** to **E** and **Skip** are much bigger on the problem card, and so are the answer box, **Submit** and **Skip** on typed problems.
+- A line separates them from **Fullscreen** and **Report** below.
+- **Next problems from**, **Division** and **Test** are behind a **⚙️** button on the right. Opening it doesn't move the answer buttons.
 
 ### 2.12.26: Clearer part callout in raids
 - **"Only part A counts for you"** on a raid question is now a green callout right above the answer box, with your letter in

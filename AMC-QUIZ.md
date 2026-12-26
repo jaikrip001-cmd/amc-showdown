@@ -27,7 +27,7 @@ can't pick again and get a fresh problem. After a right answer, Cancel works as 
   click a choice, and it applies at once (no Go/Apply button). In Team Raid mode the set is the host's choice for the whole party: hosting a lobby, it applies to the lobby
   at once; in someone else's lobby the card shows their set instead.
 
-Every problem card has clickable buttons for these (A-E and Skip, plus a click-to-pick menu for AMC 8 / 10 / 12 / Mix / FAMAT / MATHCOUNTS Target / AIME); typing works too.
+Every problem card has clickable buttons for these (A-E and Skip, plus a click-to-pick menu behind the ⚙️ for AMC 8 / 10 / 12 / Mix / FAMAT / MATHCOUNTS Target / AIME); typing works too.
 - `/answer A-E`, `/skip`
 - `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest); `famat`, `target` and `aime` switch to those contests
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
@@ -433,7 +433,7 @@ rclone's built-in Google sign-in is being shut down, so make your own. Use a per
 A-E (E = NOTA) tests from the January/February/March Regionals, the Invitationals, State and Nationals.
 - `/famatdivision Algebra I | Geometry | Algebra II | Theta | Precalculus | Calculus | Statistics | all` (short forms: `alg 2`, `calc`, `geo`)
 - `/famattest February Regional | March Invitational | State | regional | invitational | any` (short forms: `feb reg`, `mar inv`)
-Both switch you into FAMAT mode, and the problem card shows click-to-pick menus for them.
+Both switch you into FAMAT mode, and the problem card has click-to-pick menus for them behind the ⚙️.
 When a battle starts, each player also gets a setup card with the level, division and test menus, so you can pick
 before your first move; it folds into one line once your first problem appears. (Not in Team Raids, which use `/raid division`.)
 Timer: 45s for #1 rising to 150s for #30.

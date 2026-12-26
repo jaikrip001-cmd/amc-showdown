@@ -94,7 +94,7 @@ export function renderTip({ typed, forSwitch, levelMenu }: TipOptions = {}): str
 		typed ? `<b>Submit</b>: type your answer in the box first.` : `<b>A</b> to <b>E</b>: click your answer.`,
 		`<b>Skip</b>: gives up on this problem. You use a random move.`,
 		`<b>&#128421; Fullscreen</b>: makes the problem big. <b>Back to battle</b> brings you back here.`,
-		levelMenu ? `<b>Next problems from</b>: makes the next ones easier or harder.` : ``,
+		levelMenu ? `<b>&#9881;&#65039; Gear</b>: opens <b>Next problems from</b>, to make the next ones easier or harder.` : ``,
 		`<b>&#128681; Report</b>: tells us something is wrong with the problem.`,
 	].filter(Boolean);
 	return `<div class="infobox" style="border:2px solid #2f6fd6">` +
