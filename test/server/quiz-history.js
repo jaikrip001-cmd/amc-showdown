@@ -130,6 +130,27 @@ describe('My stats', () => {
 			for (const part of ['Math rating', '50%', '3 of 6', 'By question set', 'Last 7 days']) assert(page.includes(part), part);
 		});
 
+		it('has a number, a detail and a Pokemon in all four boxes, and the Study button outside of them', async () => {
+			for (let n = 1; n <= 6; n++) answer(user.id, n, n % 2 ? 'right' : 'wrong');
+			const page = await run('/mystats');
+			const boxes = page.slice(page.indexOf('<table', page.indexOf('</h2>')), page.indexOf('</table></div>', page.indexOf('Still missed')));
+			assert.equal(boxes.split('<psicon').length - 1, 4, boxes);
+			assert(boxes.includes('Best: FAMAT') && boxes.includes('Most: FAMAT') && !boxes.includes('<button'), boxes);
+			assert(page.includes('Study the 3 you missed'));
+		});
+
+		it('finds the last battle in the saved answers, not only after one ends', async () => {
+			assert(!(await run('/mystats view battle')).includes('in this battle'));
+			answer(user.id, 1, 'wrong', { battle: 'battle-old-1' });
+			answer(user.id, 2, 'right', { battle: 'battle-new-2' });
+			answer(user.id, 3, 'wrong', { battle: 'battle-new-2' });
+			answer(user.id, 4, 'wrong', { mode: 'study' });
+			assert((await run('/mystats view battle')).includes('1/2 right'));
+			answer(user.id, 5, 'right', { battle: 'battle-newer-3' });
+			assert((await run('/mystats view battle')).includes('1/1 right'), 'and a newer one takes over');
+			assert.equal(History.historyOf(user.id).lastBattle(id => id === 'battle-newer-3'), 'battle-new-2');
+		});
+
 		it('reports a question without leaving the tab', async () => {
 			answer(user.id, 1, 'wrong');
 			await run('/mystats view questions');

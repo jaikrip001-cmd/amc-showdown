@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.31** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.32** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -472,6 +472,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.32: Matching boxes in My stats
+- The four boxes at the top of **My stats** are built the same way: a number, a detail, and a Pokémon with a name. **Right** shows the
+  set you're best at (of those with 5 or more answers), and **Still missed** shows the set you have the most missed in.
+- The button to study the ones you missed is under the boxes.
+- **Last battle** shows your latest battle even after the server restarts. It used to be empty until you finished another one.
 
 ### 2.12.31: Tidier card header
 - **My stats**, **Study** and **Ranks** on the `/amchome` card stay on one row. The title is shorter to make room.

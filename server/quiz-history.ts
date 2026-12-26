@@ -76,6 +76,10 @@ export class PlayerHistory {
 	battle(id: string) {
 		return this.answers.filter(a => a.battle === id);
 	}
+	/** The latest battle with an answer in it, from the saved answers ('' = none). `skip`: ones that don't count, like one still going. */
+	lastBattle(skip: (id: string) => boolean = () => false) {
+		return this.answers.findLast(a => a.battle && !skip(a.battle))?.battle || '';
+	}
 }
 
 export function buildHistories(text: string) {

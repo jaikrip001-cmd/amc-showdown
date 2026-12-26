@@ -250,34 +250,71 @@ function tallyTable(first: string, rows: string[]) {
 	return `<div class="ladder"><table style="width:100%"><tr>${heads.join('')}</tr>${rows.join('')}</table></div>`;
 }
 
-/** A player's rank, or how far off their first one is. */
-function rankLine(player: QuizRatings.PlayerRatings, kind: QuizRanks.RatingKind) {
+/** a set needs this many answers to be the one a player is best at */
+const BEST_MIN = 5;
+
+/** One of the boxes at the top: they all have a big number, a detail and a Pokemon with a name, so that they match. */
+interface StatBox { title: string; value: string; detail: string; badge: string }
+
+function ratingBox(player: QuizRatings.PlayerRatings, kind: QuizRanks.RatingKind): StatBox {
 	const rank = QuizRanks.rankOf(player, kind);
-	if (rank) return QuizRanks.renderRank(rank);
+	const box = { title: BOARDS[kind], badge: QuizRanks.renderRank(rank) };
+	if (!QuizRatings.isRated(player, kind)) {
+		return { ...box, value: '&ndash;', detail: kind === 'math' ? 'answer one in a 1v1 battle' : 'play a ranked battle' };
+	}
 	const left = QuizRanks.PLACEMENT[kind] - QuizRanks.countOf(player, kind);
-	return `${QuizRanks.renderRank(null)}<br />${left} more ${UNITS[kind]}${left === 1 ? '' : 's'} for a rank`;
+	const { rd } = player[kind];
+	const settled = rd > QuizRatings.PROVISIONAL_RD ? 'still settling in' : `&plusmn;${Math.round(rd)}`;
+	return {
+		...box, value: QuizRatings.showRating(player[kind]),
+		detail: rank ? settled : `${left} more ${UNITS[kind]}${left === 1 ? '' : 's'} for a rank`,
+	};
+}
+/** A set's Pokemon and name, in the same shape as a rank. */
+function setBadge(label: string, set: QuizHistory.QuestionSet) {
+	return `<b style="white-space:nowrap">${setIcon(set, true)} ${label}: ${QuizHistory.SET_NAMES[set].replace('MATHCOUNTS ', '')}</b>`;
+}
+function renderBoxes(boxes: StatBox[]) {
+	// the badges have a row of their own, so they line up even when a detail takes two lines
+	const row = (cell: (box: StatBox) => string) => `<tr>${boxes.map(cell).join('')}</tr>`;
+	return `<div class="ladder"><table style="width:100%">${row(box => `<th style="width:25%">${box.title}</th>`)}` +
+		row(box => `<td style="vertical-align:top;border-bottom:0"><div style="font-size:16pt;font-weight:bold">${box.value}</div><small>${box.detail}</small></td>`) +
+		`${row(box => `<td style="border-top:0;padding:8px 5px 6px"><small>${box.badge}</small></td>`)}</table></div>`;
 }
 
 function renderStats(userid: string, history: QuizHistory.PlayerHistory) {
 	const totals = QuizHistory.totals(history);
 	const book = QuizRatings.ratings();
 	const now = book.current(userid);
-	const settling = (rating: { rd: number }) => rating.rd > QuizRatings.PROVISIONAL_RD ? 'still settling in' : `&plusmn;${Math.round(rating.rd)}`;
-	const missed = history.list({ missed: true }).length;
-	const cells = [
-		['Math rating', ...(QuizRatings.isRated(now, 'math') ? [QuizRatings.showRating(now.math), `${settling(now.math)}<div style="margin-top:8px">${rankLine(now, 'math')}</div>`] : ['&ndash;', 'answer one in a 1v1 battle'])],
-		['Battle rating', ...(QuizRatings.isRated(now, 'battle') ? [QuizRatings.showRating(now.battle), `${settling(now.battle)}<div style="margin-top:8px">${rankLine(now, 'battle')}</div>`] : ['&ndash;', 'play a ranked battle'])],
-		['Right', ...(totals.all.count ? [`${percent(totals.all)}%`, `${totals.all.right} of ${totals.all.count}`] : ['&ndash;', 'none yet'])],
-		['Still missed', `${missed}`, missed ? button('view study', 'Study them') : 'all caught up'],
-	];
-	let html = `<div class="ladder"><table style="width:100%"><tr>${cells.map(c => `<th style="width:25%">${c[0]}</th>`).join('')}</tr>` +
-		`<tr>${cells.map(c => `<td style="vertical-align:top"><div style="font-size:16pt;font-weight:bold">${c[1]}</div><small>${c[2]}</small></td>`).join('')}</tr></table></div>`;
+	const missed = history.list({ missed: true });
+	const setNamed = (name: string) => QuizHistory.SETS.find(s => QuizHistory.SET_NAMES[s] === name)!;
+	const best = Utils.sortBy(totals.sets.filter(t => t.count >= BEST_MIN), t => -t.right / t.count)[0];
+	const missedIn = (set: QuizHistory.QuestionSet) => missed.filter(entry => entry.set === set).length;
+	const most = Utils.sortBy([...QuizHistory.SETS], set => -missedIn(set))[0];
+	let html = renderBoxes([
+		ratingBox(now, 'math'),
+		ratingBox(now, 'battle'),
+		{
+			title: 'Right',
+			value: totals.all.count ? `${percent(totals.all)}%` : '&ndash;',
+			detail: totals.all.count ? `${totals.all.right} of ${totals.all.count}` : 'none yet',
+			badge: best ? setBadge('Best', setNamed(best.name)) : '<b>Best: &ndash;</b>',
+		},
+		{
+			title: 'Still missed',
+			value: `${missed.length}`,
+			detail: missed.length ? `of ${history.entries.size} different questions` : 'all caught up',
+			badge: missed.length ? setBadge('Most', most) : '<b>Most: &ndash;</b>',
+		},
+	]);
+	if (missed.length) {
+		html += `<p>${button('view study', `<i class="fa fa-${VIEW_ICONS.study}" aria-hidden="true"></i> Study the ${missed.length === 1 ? 'one' : missed.length} you missed`)}</p>`;
+	}
 	const ratings = book.mathHistory.get(userid) || [];
 	if (ratings.length >= CHART_MIN) html += header('Math rating') + ratingChart(ratings);
 	if (totals.all.count) {
 		const sets = totals.sets.flatMap(set => {
-			const id = QuizHistory.SETS.find(s => QuizHistory.SET_NAMES[s] === set.name)!;
-			return [tallyRow(set, setIcon(id)), ...(set.parts || []).map(part => tallyRow(part, '', true))];
+			return [tallyRow(set, setIcon(setNamed(set.name))), ...(set.parts || []).map(part => tallyRow(part, '', true))];
 		});
 		html += header('By question set') + tallyTable('Set', sets) +
 			header('Lately') + tallyTable('When', totals.periods.map(t => tallyRow(t)));
@@ -348,7 +385,7 @@ function renderBattle(history: QuizHistory.PlayerHistory, state: StatsState, roo
 		return renderRow(entry, answer, state);
 	});
 	const back = room ? ` ${QuizGate.roomLink(room.roomid, '&#8617; Back to battle')}` : ``;
-	return `<p><b>${right}/${answers.length} right</b> in this battle${back}</p>${rows.join('')}`;
+	return `<p><b>${right}/${answers.length} right</b> in this battle <small>&middot; ${ago(answers[answers.length - 1].time)}</small>${back}</p>${rows.join('')}`;
 }
 
 function renderQuestions(history: QuizHistory.PlayerHistory, state: StatsState) {
@@ -514,6 +551,15 @@ function setBattle(userid: string, battle: string) {
 	state.open = new Set([...new Set(missed)].slice(0, OPEN_AFTER_BATTLE));
 }
 
+/** The battle a player finished last. One that's still going isn't it yet. */
+function lastBattle(userid: string) {
+	const going = new Set([...Users.get(userid)?.games || []].filter(roomid => {
+		const battle = Rooms.get(roomid)?.battle;
+		return !!battle && !battle.ended;
+	}).map(QuizAnswers.battleId));
+	return QuizHistory.historyOf(userid).lastBattle(id => going.has(id));
+}
+
 /** Open the tab and switch to it. The client only switches to a tab that's new to it, so one that's open closes first. */
 function openTab(user: User, connection: Connection) {
 	if (connection.openPages?.has(PAGE_ID)) connection.send(`>view-${PAGE_ID}\n|deinit`);
@@ -666,6 +712,8 @@ export const commands: Chat.ChatCommands = {
 		case 'view':
 			if (!Object.hasOwn(VIEWS, arg)) return this.parse('/help mystats');
 			state.view = arg as View;
+			// looked up each time: it's not in memory after a restart, and the tab may not have opened after the latest one
+			if (state.view === 'battle') setBattle(user.id, lastBattle(user.id));
 			break;
 		case 'board':
 			if (!Object.hasOwn(BOARDS, arg)) return this.parse('/help leaderboard');
