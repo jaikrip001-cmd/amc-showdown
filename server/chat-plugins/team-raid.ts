@@ -566,7 +566,7 @@ export const commands: Chat.ChatCommands = {
 		`Add Player box. Or open a lobby with /raid new. The boss (p4) is always a random bot.`,
 		`In the battle: each player answers their part (A, B or C) of a FAMAT Team question to land their move, with 75 seconds ` +
 		`on the clock. Right within 25s deals 2x damage to the boss, 50s 1x, 75s 0.5x; wrong, skip or timeout deals none. ` +
-		`If the question has a part D, everyone gets 15 seconds for Team Meteor (1/2/3 right: 1.25x/1.5x/3x damage that turn).`,
+		`If the question has a part D, everyone gets ${TeamRaid.METEOR_SECONDS} seconds for Team Meteor (1/2/3 right: 1.25x/1.5x/3x damage that turn).`,
 	],
 };
 

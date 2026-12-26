@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.38** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.39** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -240,7 +240,7 @@ up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Tea
   move after 2 minutes gets a random one at 0.5x, so one away player can't stall the raid.
 - **MATHCOUNTS Team questions** (**MATHCOUNTS Team** in the **Problems** menu of the `/amchome` card's Team Raid tab, or MATHCOUNTS as the division) are played whole, with 120 seconds: within 40s 2x, within
   80s 1x, after that 0.5x. An unfinished answer like `6/8` is sent back to fix. No Team Meteor.
-- **Team Meteor**: all three get 15 seconds to answer the question's final answer (the parts put together, like
+- **Team Meteor**: all three get 30 seconds to answer the question's final answer (the parts put together, like
   "DC/AB"), or part D when the key only has the parts. 1 right gives the party 1.25x
   damage that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed bonus. No part D, no Team Meteor.
 - **Answers are free response**: `11`, `-3/4`, `2sqrt3`, `2√3`, `3pi` and equivalent forms like `0.75` all work.
@@ -472,6 +472,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.39: Bigger Team Meteor
+- **Team Meteor** lasts 30 seconds instead of 15.
+- Its card has a purple outline and a big purple **TEAM METEOR!** banner, on the Fullscreen tab too. The damage for 1, 2 or 3 right
+  is on its own line.
 
 ### 2.12.38: Team Raid card matches the AIME card
 - Raid questions and **Team Meteor** have the same big answer box and **Submit**, small **Skip** and thin line as AIME and MATHCOUNTS

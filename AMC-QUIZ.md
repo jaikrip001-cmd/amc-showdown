@@ -171,7 +171,7 @@ Each turn is a round built from one FAMAT Team question:
   shows who has answered and picked. A right answer's speed sets that player's damage against the boss that turn: within 25s 2x, within 50s 1x,
   after that 0.5x. Skip or timeout: random move at 0.5x (players with no move 2 minutes into the turn get a random
   one). Wrong: random move that does no damage to the boss (0x). The boss never gets boosts from wrong answers.
-- If the question has a part D, all three players then get 15 seconds for **Team Meteor**: 1 right gives the party
+- If the question has a part D, all three players then get 30 seconds for **Team Meteor**: 1 right gives the party
   1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed multiplier.
   No part D: no Team Meteor.
 - Questions with no per-part answers are used whole: all three players get the same Team question, graded on its final answer.

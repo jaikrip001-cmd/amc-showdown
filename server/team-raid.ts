@@ -17,7 +17,7 @@ import type { RoomBattle, RoomBattlePlayer } from './room-battle';
  *    rotating each round). Every part gets a 75-second countdown, and how fast a right answer comes in
  *    sets that player's damage against the boss for the turn: within 25s 2x, within 50s 1x, within 75s 0.5x.
  *    Wrong: random legal move that deals no damage to the boss (0x). Skip or timeout: random move at 0.5x.
- *  - Then all three get 15 seconds for "Team Meteor": the question's final answer (what it combines the parts into)
+ *  - Then all three get 30 seconds for "Team Meteor": the question's final answer (what it combines the parts into)
  *    when the key has it, else part D.
  *    How many got it right sets the party's damage against the boss for that turn:
  *    0: 1x, 1: 1.25x, 2: 1.5x, 3: 3x, on top of each player's speed multiplier.
@@ -40,7 +40,7 @@ export const PART_LABELS = ['A', 'B', 'C'] as const;
 export type PartLabel = 'A' | 'B' | 'C' | 'D';
 /** '' = the whole question (graded on its final answer) */
 export type Label = PartLabel | '';
-export const METEOR_SECONDS = 15;
+export const METEOR_SECONDS = 30;
 /** how long the party has to pick moves before anyone still picking gets a random one (an away player can't stall the raid) */
 export const PICK_SECONDS = 120;
 /** the countdown for each part (or whole question) */
@@ -552,14 +552,23 @@ function meteorWhat(label: Label) {
 	return label ? `part ${label}` : `the final answer`;
 }
 
+/** The purple banner on Team Meteor's card and Fullscreen tab, so nobody takes it for another raid question. */
+function meteorBanner(label: Label) {
+	return `<div style="padding:8px 10px;border-radius:4px;background:#7d3cb5;color:#fff;text-align:center">` +
+		`<div style="font-size:22px;line-height:28px"><b>&#9732;&#65039; TEAM METEOR!</b></div>` +
+		`<div style="font-size:14px;line-height:20px">Everyone answers <b>${meteorWhat(label)}</b> in ${METEOR_SECONDS} seconds</div></div>`;
+}
+/** What the party gets for it. */
+const METEOR_PAYOFF = `<div style="margin:6px 0 2px"><b>Damage to the boss this turn:</b> 1 right 1.25x &middot; 2 right 1.5x &middot; ` +
+	`<b>all 3 right 3x</b></div>`;
+
 export function renderMeteor(q: TeamQuestion, roomid: string): string {
 	const label = meteorLabel(q) ?? 'D';
 	const hint = label ? `` : `<small>Put the parts together: the answer the question asks for at the end.</small><br />`;
-	return `<div class="infobox"><b>&#9732;&#65039; Team Meteor! Everyone answers ${meteorWhat(label)} (${METEOR_SECONDS}s)</b> ` +
-		`<small>${title(q)}</small>` +
+	return `<div class="infobox" style="border:3px solid #7d3cb5;padding:4px">${meteorBanner(label)}` +
+		`<div style="margin-top:4px"><small>${title(q)}</small></div>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` + hint +
-		cardControls(roomid, q, label) +
-		`<small>1 right: 1.25x damage to the boss this turn &middot; 2 right: 1.5x &middot; all 3 right: 3x.</small></div>`;
+		cardControls(roomid, q, label) + `${METEOR_PAYOFF}</div>`;
 }
 
 export function renderPartResolved(
@@ -595,9 +604,9 @@ export function renderFullPage(
 ): string {
 	const clock = q.mathcounts ? `The clock is in the battle chat: this page can't redraw it without clearing what you're typing.` :
 		`The clock here refreshes every few seconds; the live bar is in the battle chat.`;
-	const what = meteor ? `Team Meteor! Everyone answers ${meteorWhat(label)}` : `You answer ${partName(label)}`;
-	return `<div class="pad" style="max-width:1100px;margin:0 auto">` +
-		`<h2 style="margin:0 0 6px">${meteor ? '&#9732;&#65039;' : '&#9876;&#65039;'} ${what}</h2>` +
+	const heading = meteor ? meteorBanner(label) + METEOR_PAYOFF :
+		`<h2 style="margin:0 0 6px">&#9876;&#65039; You answer ${partName(label)}</h2>`;
+	return `<div class="pad" style="max-width:1100px;margin:0 auto">${heading}` +
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`}</small>` +
 		(q.mathcounts ? `` : QuizGate.renderTimer(left, total, 1000)) +
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` + noteLine(note) +

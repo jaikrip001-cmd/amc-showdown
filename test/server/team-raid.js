@@ -1203,7 +1203,8 @@ describe('Team Raid', () => {
 				if (i === 0) assert.match(page(), /Waiting for your teammates|picking a move|Raid round/);
 			}
 			assert(round.meteor);
-			assert.match(page(), /Team Meteor! Everyone answers part D/);
+			assert.match(page(), /TEAM METEOR!.*Everyone answers <b>part D<\/b> in 30 seconds/);
+			assert.match(TeamRaid.renderMeteor(round.q, room.roomid), /border:3px solid.*TEAM METEOR!.*name="raidanswer".*Report.*all 3 right 3x/);
 			battle.answer(users[0], '11/5');
 			assert.match(page(), /Team Meteor answer locked in/);
 		});

@@ -306,7 +306,7 @@ const RAID_RULES = [
 	`Three players team up against a raid boss bot that attacks back.`,
 	`Each round is one FAMAT Team question. Each player answers their own part (A, B or C), ` +
 	`free response like <code>3/4</code>. Right = your move lands.`,
-	`If the question has a part D, everyone gets 15 seconds for <b>Team Meteor</b>: ` +
+	`If the question has a part D, everyone gets ${TeamRaid.METEOR_SECONDS} seconds for <b>Team Meteor</b>: ` +
 	`1/2/3 right = 1.25x/1.5x/3x damage to the boss that turn.`,
 	`Or pick <b>MATHCOUNTS Team</b> as the question set: everyone answers the same whole question, with ` +
 	`${TeamRaid.MATHCOUNTS_SECONDS} seconds. Within 40 = 2x damage, within 80 = 1x, after that 0.5x.`,
