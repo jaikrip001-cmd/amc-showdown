@@ -110,8 +110,15 @@ twice per page), so the cropper runs in `pixel_bounds` mode:
 - Separator rules and stray specks at the top and bottom of a crop are trimmed.
 - A test that has both a condensed document and a one-question-per-page one is cropped from both and the one giving
   more questions is kept, so the two never overwrite each other's images.
-- A crop that still holds two copies of a question (a line of five or more words twice) or two questions with the
-  same number is dropped.
+- A crop that still holds two copies of a question (its first line, or two lines in a row, repeated) or two questions
+  with the same number is dropped. One repeated line is not enough: parts A and B often share their wording.
+- Cover sheets ("Statistics Bowl Question #7" with clip art) are skipped, so the question comes from its own page.
+- A page with question headings is always read as one column. Otherwise a gap in the middle (a figure beside the text)
+  split the page and cut off its right half.
+- A box drawn around the whole page is removed. Tables and other closed boxes stay.
+- `SKIP_TESTS` and `KNOWN_BAD` list tests and questions dropped after a check by eye: their equations or figures are
+  missing in the PDF itself ("A.  B.  C." with nothing after them), or the key belongs to another question.
+  `KNOWN_CUT` and `KNOWN_BOX` list the few crops cut by hand.
 - `team-build-log-*.txt` lists every test and every drop.
 Keys: a question's final answer is the value on its numbered line (of an answer list, or of a worked solution when it
 stands alone or is set off by "---" or a wide gap), or a "The answer is ..." line; parts are "A = 11", "A: 11" or a
@@ -128,7 +135,7 @@ OCR values need confirming: a value read from a scanned key counts like a text v
 document give it; otherwise a second key document must agree, as before. Parts count as named in the question when
 it says "A is ...", or has one "Let ... be" line per part (the letters were typed as equations and are missing from
 the text layer). A true/false list ("3. 1 — False ...") is not read as the answer 1.
-About 2,210 of the roughly 16,000 Team questions in the source come out (Update 1.4.0; 2,045 before), 329 with parts.
+About 2,170 of the roughly 16,000 Team questions in the source come out (Update 2.12.46; 2,211 before), 319 with parts.
 Most of the rest have keys that can't be read as text: equations typed as pictures, handwritten 1990s scans, or
 answers only inside the working.
 

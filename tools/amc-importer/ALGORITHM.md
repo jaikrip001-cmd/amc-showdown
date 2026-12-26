@@ -51,6 +51,7 @@ segment is named by majority vote over its footer and link evidence (a consisten
   expected number), which removes false hits without per-layout x thresholds.
 - Each problem runs from its anchor to the next anchor, continuing across page breaks. Wide 2-up landscape sheets
   are split into two half-page views first. Text-free scanned pages are skipped.
+- Problem 25 ends at its own answer choices: pages after them in the exam's range are not part of it.
 
 ## 4. Answer keys
 - **AMC 8**: one grid page. Each letter is assigned to the nearest year column (by x) and the nearest row number (by y).

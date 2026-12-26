@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.45** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.46** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -480,6 +480,14 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.46: Cleaner problem pictures
+- Fixed 165 **Team Raid** pictures that were cut off, showed a cover sheet or held pieces of another question, and
+  added 19 questions that were missed before.
+- Took out 58 Team Raid questions nobody could answer, mostly because their equations are missing in the original
+  test file. There are 2,172 now.
+- **2005 AMC 10A #25** is one short picture instead of two giant pages.
+- The new pictures come in `problem-pictures-2.12.46.zip`, which goes into `data/`.
 
 ### 2.12.45: Readable report notices
 - The message admins get for each problem report or feedback is a plain white box now, like the player's "Thanks!"

@@ -34,12 +34,28 @@ ONLY = set(sys.argv[2].split(',')) if len(sys.argv) > 2 else None
 MAX_H = 2200          # px at 150 dpi; Team questions run longer than Individual ones
 PARTS = 'ABCD'
 # tests whose page layout the cropper gets wrong (pieces of other questions end up in the crops)
-SKIP_TESTS = {'T1791'}
+# (T1905: two tests are interleaved in the file and the key numbers neither of them)
+SKIP_TESTS = {'T1791', 'T1905'}
+
+# questions dropped after a check by eye: the equations or the figure are missing from the PDF itself ("Let A = ",
+# "Find ."), only a heading is left, part of the text is cut off, or the page also shows the answers
+KNOWN_BAD = {f'T{t}-{n:02d}' for t, ns in {
+    2019: [5, 10], 2025: [13], 2318: [2, 12], 2501: [14], 2549: [11], 2552: [10], 2693: [7, 12], 2810: [14], 2912: [6], 2916: [2],
+    2910: [1, 3, 4, 6, 9, 11], 2943: [9], 2951: [5], 3015: [1, 2, 5, 8], 3022: [4], 3078: [15], 3093: [2], 3149: [4, 5, 6, 7, 9, 11, 15],
+    3180: [1, 2, 4, 5, 6, 7, 10, 12, 13, 14, 15], 3190: [9], 3268: [11], 3313: [5], 3562: [13], 3617: [10],
+    1426: [4], 1650: [5], 1736: [12], 367: [1]}.items() for n in ns}
+# crops that need one more cut, in pixel rows: T3700 #14 has the test's whole answer table under it ("ABCD ="), and
+# T2318 #3 starts with the end of #2
+KNOWN_CUT = {'T3700-14': (0, 128), 'T2318-03': (148, None)}
+# questions cut from the page by hand: page of the merged test file and top and bottom in points. T3470 puts a picture
+# cover above every question, and T3067 #10 has blank space between its text and its table
+KNOWN_BOX = {f'T3470-{n:02d}': (1364 + 2 * n, 74, 412) for n in (1, 2, 3, 4, 9, 13, 14)}
+KNOWN_BOX['T3067-10'] = (939, 80, 239)
 
 
 class TeamAnchor:
     """'QUESTION #3', 'Question 3', 'Question No. 3', '#3' or '3.' / '3)' at a line start. group(1) is the number."""
-    RE = re.compile(r'^\s*(?:(?:question|problem|prob\.?)\s*(?:#|no\.?|number)?\s*:?\s*(\d{1,2})\b|#\s*(\d{1,2})\b|'
+    RE = re.compile(r'^\s*(?:(?:ques(?:ti|\S)on|problem|prob\.?)\s*(?:#|no\.?|number)?\s*:?\s*(\d{1,2})\b|#\s*(\d{1,2})\b|'
                     r'team\s*(?:#|no\.?)?\s*(\d{1,2})\s*$|'
                     r'[(\[]?(\d{1,2})\s*[.):,]\s*(?!\d))', re.I)
 
@@ -49,7 +65,7 @@ class TeamAnchor:
             if i != 1: return self.m.group(i)
             return self.num or next(g for g in self.m.groups() if g)
 
-    PREFIXED = re.compile(r'^(.{3,200}?)\s(?:question|problem)\s*(?:#|no\.?|number)?\s*:?\s*(\d{1,2})\b', re.I)
+    PREFIXED = re.compile(r'^(.{3,200}?)\s(?:ques(?:ti|\S)on|problem)\s*(?:#|no\.?|number)?\s*:?\s*(\d{1,2})\b', re.I)
 
     def match(self, s):
         m = self.RE.match(s)
@@ -63,7 +79,7 @@ class TeamAnchor:
 
 ANCHOR = TeamAnchor()
 crop.ANCHOR = ANCHOR      # the cropper and its column finder read this module global
-_HEADING = re.compile(r'^\s*(?:question|problem|prob\.?)\s*(?:#|no\.?|number)?\s*:?\s*\d{1,2}\b|^\s*#\s*\d{1,2}\b|'
+_HEADING = re.compile(r'^\s*(?:ques(?:ti|\S)on|problem|prob\.?)\s*(?:#|no\.?|number)?\s*:?\s*\d{1,2}\b|^\s*#\s*\d{1,2}\b|'
                       r'^\s*team\s*(?:#|no\.?)?\s*\d{1,2}\s*$', re.I)      # "Team 3": a Tallahassee heading
 
 
@@ -88,7 +104,10 @@ _columns, _candidates = crop.columns, crop.candidates
 
 def team_columns(lines, W, solutions=False, scanned=False):
     # "QUESTION #3" headings are often centered: they are not a second column
-    return _columns([l for l in lines if not HEADING.match(l[4])], W, solutions, scanned)
+    # (a page headed "Question N" holds one question across its whole width)
+    if not scanned and not solutions and any(HEADING.match(l[4]) for l in lines):
+        return [min(l[0] for l in lines)]
+    return _columns([l for l in lines if not HEADING.match(l[4])], W, solutions, scanned, team=not solutions)
 
 
 def team_candidates(body, cols, W):
@@ -106,6 +125,9 @@ _page_info = crop.page_info
 _seen_pages = set()
 
 
+COVER = re.compile(r'^\s*(?:(?:algebra|geometry|pre-?calculus|calculus|statistics|theta|alpha|mu|open|team|bowl|round|ii?|[12])\s*)+$', re.I)
+
+
 def team_page_info(doc, pno, scanned_ok=True, doc_key='', solutions=False):
     # many Team tests repeat every page (one copy per team member): skip a page whose text was already seen
     page, W, H, body, cols, scanned = _page_info(doc, pno, scanned_ok, doc_key, solutions)
@@ -120,6 +142,10 @@ def team_page_info(doc, pno, scanned_ok=True, doc_key='', solutions=False):
         later = [heads[k] for k in heads if heads[k] > y]
         y_stop = min(later) if later else 1e9
         body = [l for l in body if not (y - 30 <= l[1] < y_stop)]
+    # a cover sheet ("Statistics / Bowl / Question #7" and a picture): the question is on the next page
+    if not scanned and any(HEADING.match(l[4]) for l in body) and sum(len(l[4].split()) for l in body) <= 14 and \
+            all(HEADING.match(l[4]) or COVER.match(l[4]) for l in body):
+        return page, W, H, [], cols, scanned
     sig = re.sub(r'\W+', '', ''.join(l[4] for l in body)).lower()
     if len(sig) > 40:
         if sig in _seen_pages: return page, W, H, [], cols, scanned
@@ -562,11 +588,15 @@ def crop_doc(div, t, keydocs):
         if num in info['dubious']: continue
         k = key.get(num, {'ans': None, 'parts': {}})
         text = info['texts'].get(num, '')
+        if f"{t['tid']}-{num:02d}" in KNOWN_BAD:
+            log.append(f'{t["tid"]} #{num}: known bad, dropped'); continue
         if sum(1 for l in text.split('\n') if (m := ANCHOR.match(l)) and m.group(1) == str(num)) > 1:
             log.append(f'{t["tid"]} #{num}: crop holds two questions numbered {num}, dropped'); continue
         # the same line of the question twice: a second copy of the question got into the crop
         long_lines = [re.sub(r'\W+', '', l).lower() for l in text.split('\n') if len(l.split()) >= 5]
-        if len(long_lines) != len(set(long_lines)):
+        # (its first line again, or two lines in a row: parts A and B may share one line of wording)
+        pairs = list(zip(long_lines, long_lines[1:]))
+        if long_lines and (long_lines[0] in long_lines[1:] or len(pairs) != len(set(pairs))):
             log.append(f'{t["tid"]} #{num}: crop holds two copies of the question, dropped'); continue
         parts = {L: v for L, v in k['parts'].items()}
         # parts must be named in the question (catches A, B, C, D used as points or labels in a solution)
@@ -583,6 +613,12 @@ def crop_doc(div, t, keydocs):
         if not parts and not k['ans']: continue
         if im.height * 1000 / max(im.width, 1000) > MAX_H:
             log.append(f'{t["tid"]} #{num}: crop too tall, dropped'); continue
+        if f"{t['tid']}-{num:02d}" in KNOWN_BOX:
+            pg, y0, y1 = KNOWN_BOX[f"{t['tid']}-{num:02d}"]
+            im = crop.trim(crop.render(doc[pg - 1], pymupdf.Rect(0, y0, doc[pg - 1].rect.width, y1), False))
+        if f"{t['tid']}-{num:02d}" in KNOWN_CUT:
+            y0, y1 = KNOWN_CUT[f"{t['tid']}-{num:02d}"]
+            if im.height > y0 + 20: im = crop.trim(im.crop((0, y0, im.width, y1 or im.height)))
         pid = f"famatteam-{slug(div)}-{t['tid'].lower()}-{num:02d}"
         e = {'id': pid, 'contest': 'famat', 'level': 0, 'division': div, 'round': t['round'], 'host': t['host'],
              'exam': name, 'year': t['year'], 'num': num, 'of': n, 'sol': '', 'scan': bool(info['scanned'])}

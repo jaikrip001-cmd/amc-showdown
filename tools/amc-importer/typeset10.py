@@ -64,7 +64,7 @@ def has_text(page, xlo, xhi):
 
 def crop_exam(doc, p0, p1):
     """Return {num: PIL image} for problem pages [p0, p1) (1-based)."""
-    probs = {}; cur = None; parts = []; expected = 1
+    probs = {}; cur = None; parts = []; expected = 1; seen = ''
     def flush():
         nonlocal parts, cur
         if cur is not None:
@@ -80,8 +80,12 @@ def crop_exam(doc, p0, p1):
             def rend(y0, y1):
                 pix = page.get_pixmap(clip=pymupdf.Rect(xlo + 10, y0, xhi - 10, y1), dpi=DPI)
                 return Image.frombytes('RGB', (pix.width, pix.height), pix.samples)
+            text = lambda y0, y1: page.get_textbox(pymupdf.Rect(xlo, y0, xhi, y1))
             if not anchors:
-                if cur is not None: parts.append(rend(HB, H - 8))
+                # after the last problem's five choices, the pages left in the exam's range (notices, order forms) are
+                # not part of it: they used to be glued under #25
+                if cur is not None and not (cur == 25 and '(E)' in seen):
+                    parts.append(rend(HB, H - 8)); seen += text(HB, H - 8)
                 continue
             if cur is not None and anchors[0][1] - HB > 6:
                 parts.append(rend(HB, anchors[0][1] - 2))
@@ -89,7 +93,7 @@ def crop_exam(doc, p0, p1):
                 flush()
                 cur = num
                 y_end = anchors[i + 1][1] - 2 if i + 1 < len(anchors) else H - 8
-                parts.append(rend(y - 2, y_end))
+                parts.append(rend(y - 2, y_end)); seen = text(y - 2, y_end)
     flush()
     return probs
 

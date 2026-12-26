@@ -57,18 +57,24 @@ def norm_num(text, scanned):
 SOL_COL_ANCHOR = re.compile(r'^\s*\d{1,2}\s*[.)]\s+\S')
 
 
-def columns(lines, W, solutions=False, scanned=False):
+def columns(lines, W, solutions=False, scanned=False, team=False):
     """Left edges of text columns: 1 or 2. A second column needs several lines starting near mid-page."""
     if not lines: return [0.0]
     left = min(l[0] for l in lines)
     pat = SOL_COL_ANCHOR if solutions else ANCHOR
     mid = [l for l in lines if 0.40 * W < l[0] < 0.62 * W and pat.match(l[4])]
+    num = lambda l: int(re.match(r'\D*(\d+)', l[4]).group(1)) if re.match(r'\D*(\d+)', l[4]) else 0
     if len(mid) >= (3 if solutions else 2) and not scanned:
+        if team:
+            # a list set in two columns inside a one-column question ("(2) a + b > 0    (4) ab > 0", "3. Range
+            # 4. Standard deviation"): the right column of a real two-column page goes on from the left one
+            lnums = [num(l) for l in lines if l[0] < 0.40 * W and pat.match(l[4])]
+            # (the same numbers on both sides, from 1: questions on the left, answers on the right)
+            if lnums and min(lnums) < min(num(l) for l in mid) <= max(lnums): return [left]
         return [left, min(l[0] for l in mid)]
     if len(mid) >= (3 if solutions else 2):
         # on a scan, the right column continues the left one: its numbers are distinct and larger (OCR reads stray
         # "1." and "5." off math and the column rule of a one-column scan)
-        num = lambda l: int(re.match(r'\D*(\d+)', l[4]).group(1)) if re.match(r'\D*(\d+)', l[4]) else 0
         lnums = [num(l) for l in lines if l[0] < 0.40 * W and pat.match(l[4])]
         if lnums: mid = [l for l in mid if num(l) > min(lnums)]
         mnums = [num(l) for l in mid]
@@ -159,6 +165,10 @@ def pixel_cut(page, x0, x1, floor, y, scanned, lines=(), gap_pt=2.4, barriers=()
     top = max(floor, y - 70)
     if y - top < 3: return y
     prose = [l[3] for l in lines if top < l[3] <= y + 1 and l[1] < y - 2 and len(PROSE.findall(l[4])) >= 2]
+    # (or a short last line at the left edge, "75, then X + Y = D.")
+    left = min((l[0] for l in lines), default=0)
+    prose += [l[3] for l in lines if top < l[3] <= y + 1 and l[1] < y - 2 and l[0] < left + 6 and
+              len(l[4].split()) >= 4 and PROSE.search(l[4]) and l[4].rstrip().endswith('.')]
     prose += [b for b in barriers if top < b <= y + 1]
     if prose: top = max(top, max(prose) - 2)
     if y - top < 3: return y
@@ -210,6 +220,33 @@ def strip_rules(im, thresh=170):
     return trim(g.crop((0, max(0, bands[0][0] - 2), W, min(H, bands[-1][1] + 2))))
 
 
+def strip_frame(im, thresh=170):
+    """Take off the box some Team tests draw around each question: its sides run down the left and right edge of the
+    crop, and its bottom (and the top of the next copy's box) lies below the text."""
+    if im is None: return None
+    g = im.convert('L')
+    W, H = g.size
+    px = g.load()
+    edge = max(8, int(0.045 * W))
+    def side(xs):
+        # columns that are almost all ink over a long stretch
+        out = []
+        for x in xs:
+            run = best = 0
+            for y in range(H):
+                run = run + 1 if px[x, y] < thresh else 0
+                best = max(best, run)
+            if best >= max(150, 0.6 * H): out.append(x)
+        return out
+    left, right = side(range(0, min(edge, W))), side(range(max(0, W - edge), W))
+    if not left or not right: return im
+    # only the page's own box, which is open at the top (its heading was cut off): not a table, or a box in a figure
+    if side(range(max(left) + 6, min(right) - 6)): return im
+    if any(sum(px[x, y] < thresh for x in range(0, W, 2)) * 2 > 0.7 * W for y in range(min(H, 12))): return im
+    g = g.crop((max(left) + 2, 0, min(right) - 1, H))
+    return trim(g)
+
+
 def stitch(parts):
     w = max(p.width for p in parts); h = sum(p.height for p in parts)
     out = Image.new('L', (w, h), 255); y = 0
@@ -222,10 +259,22 @@ TEAM_HEADER = re.compile(r'famat|regional|invitational|statewide|convention|thet
                          r'question\s*(#|no\.?)?\s*\d|\b(january|february|march|april|november)\b', re.I)
 
 
+# "Buchholz Invitational March 2014   Algebra I Team Round Question 10", "2014 Mu Alpha Theta March Invitational - ..."
+RUNNING_HEADER = re.compile(r'\b(invitational|regional|convention)\b.*\b(team|bowl)\b|\b(team|bowl)\b.*\b(invitational|regional|convention)\b', re.I)
+
+
+# a bare "Question #13" below a question's text: a second copy of it follows
+COPY_HEAD = re.compile(r'^\s*(question|problem)\s*(#|no\.?|number)?\s*:?\s*\d{1,2}\s*$', re.I)
+
+
 def is_team_header(text):
     """A short running-header line of a FAMAT Team test, not a line of a question."""
     t = text.strip()
-    if not TEAM_HEADER.search(t) or len(t.split()) > 9 or t.endswith(('?', ':')): return False
+    # (a header with the contest on the left and "Algebra I Team Round Question 10" on the right is read as one line)
+    if not TEAM_HEADER.search(t) or t.endswith(('?', ':')): return False
+    # "Bowl   950 ounces": a row of a table about soup, not "Statistics Bowl"
+    if re.match(r'bowl\s+\d', t, re.I): return False
+    if len(t.split()) > (14 if RUNNING_HEADER.search(t) else 9): return False
     # "Question 2 Theta Bowl" opens a problem's page but is a header; "2. Find the team's ..." is a question
     if not ANCHOR.match(t): return True
     rest = re.sub(r'^\W*(question\s*)?(#|no\.?)?\s*\d{1,2}\W*', '', t, flags=re.I)
@@ -256,11 +305,16 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
     restarts = 0
     mc_test = not solutions and not pixel_bounds      # an Individual test: its problems end with answer choices
 
+    def head_line(t):
+        # (a Team question's last line can be alone at the top of a page: "D = the probability that Lu places in all
+        # 4 tests" is not a header, though it says "tests")
+        return HEADER_WORDS.search(t) and (not pixel_bounds or len(t.split()) <= 9 or is_team_header(t))
+
     def flush():
         nonlocal parts, ptxt
         if cur is not None:
             ims = [t for t in (trim(x) for x in parts) if t]
-            if pixel_bounds: ims = [t for t in (strip_rules(x) for x in ims) if t]
+            if pixel_bounds: ims = [t for t in (strip_rules(strip_frame(x)) for x in ims) if t]
             if ims and cur in prefaces: ims.insert(0, prefaces[cur])
             if ims:
                 probs[cur] = stitch(ims); texts[cur] = '\n'.join(ptxt)
@@ -316,7 +370,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
                 started = False
                 for l in sorted((l for l in lines_all if x0 - 2 <= l[0] < x1 and y0 - 1 <= l[1] < y1),
                                 key=lambda l: l[1]):
-                    if is_team_header(l[4]):
+                    if is_team_header(l[4]) or started and COPY_HEAD.match(l[4]):
                         if started:
                             y1 = l[1] - 2; break
                         y0 = max(y0, l[3] + 1)
@@ -324,15 +378,17 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
                         started = True
                 # a second copy of the question with no header between: cut where the copy starts
                 own = sorted((l for l in lines_all if x0 - 2 <= l[0] < x1 and y0 - 1 <= l[1] < y1), key=lambda l: l[1])
-                seen = {}
+                # (two or more lines repeated at the same distance: parts A and B can share one line of wording)
+                seen, again = {}, []
                 for l in own:
                     k = re.sub(r'\W+', '', l[4]).lower()
                     if len(l[4].split()) < 5: continue
-                    if k in seen:
-                        cut = l[1] - (seen[k][1] - own[0][1]) - 2
-                        if cut > y0 + 10: y1 = min(y1, cut)
-                        break
-                    seen[k] = l
+                    if k in seen: again.append((l[1] - seen[k][1], l[1] - (seen[k][1] - own[0][1]) - 2, k))
+                    else: seen[k] = l
+                first = next(iter(seen), None)
+                for d, cut, k in again:
+                    if cut > y0 + 10 and (k == first or sum(abs(d - e) < 3 for e, _, _ in again) > 1):
+                        y1 = min(y1, cut); break
                 ls = lines_in(x0, x1, y0, y1)
                 if not ls: return None, ''
             if scanned and not pixel_bounds:
@@ -346,7 +402,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
             # (a page number or footer well below the text; a lone "2" or "0" of a limit is not one)
             foot = [l[1] for l in lines_all if l[1] > bottom + 4 and l[1] > 0.85 * H and l not in body]
             bottom = min(foot) - 2 if foot else 0.95 * H
-        heads_top = [l[3] for l in body if l[1] < top_band + 0.10 * H and HEADER_WORDS.search(l[4]) and
+        heads_top = [l[3] for l in body if l[1] < top_band + 0.10 * H and head_line(l[4]) and
                      not ANCHOR.match(l[4]) and not (mc_test and CHOICE_ROW.match(l[4]))]
         floor0 = max(heads_top) + 1 if heads_top else 0
         if not scanned:
@@ -364,7 +420,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
             if cur is not None and (solutions or not CHOICE_E.search('\n'.join(ptxt))) and not (pno == p0 - 1):
                 x0, x1 = col_bounds(ci)
                 pre = [l for l in lines_in(x0, x1, 0, first_y - 2)
-                       if not (l[1] < top_band + 0.10 * H and HEADER_WORDS.search(l[4]) and
+                       if not (l[1] < top_band + 0.10 * H and head_line(l[4]) and
                                not (mc_test and CHOICE_ROW.match(l[4])))]
                 if pre:
                     y0 = min(l[1] for l in pre) - 3
@@ -393,6 +449,11 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
                     top = min(above)
                 return top
 
+            def anchor_line(y):
+                # the line of the anchor at y; of several pieces on one row ("January   Calculus   Question #1"), the heading
+                row = [l for l in body if l[1] == y]
+                return next((l for l in row if heading and heading(l[4])), row[0] if row else None)
+
             def start_of(i):
                 """Top of problem i in this column, in points."""
                 y = col_acc[i][1]
@@ -415,7 +476,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
                             (l[0] < x0c + 25 and not mc_test or mc_test and x0c - 2 <= l[0] < x1c and
                              (l[0] < x0c + 25 or CHOICE_ROW.match(l[4]) or CHOICE_E.search(l[4])))]
                     return min(t, pixel_cut(page, x0c, x1c, max(floor, t - 25), t, False, barriers=bars, fallback=t))
-                line = next((l for l in body if l[1] == y), None)
+                line = anchor_line(y)
                 if heading and line and heading(line[4]):
                     return y        # a heading line: the cut is above it, the crop starts below it (see y0)
                 floor = floor0 if i == 0 else col_acc[i - 1][1] + 4
@@ -428,7 +489,7 @@ def crop_test(doc, p0, p1, doc_key='', ocr=True, stop_on_restart=True, solutions
                 cur = n
                 y_end = start_of(i + 1) if i + 1 < len(col_acc) else bottom
                 y0 = start_of(i)
-                line = next((l for l in body if l[1] == y), None)
+                line = anchor_line(y)
                 if pixel_bounds and heading and line and heading(line[4]):
                     y0 = line[3] + 1
                 # in combined files the last problem is followed by the solutions heading: stop there
