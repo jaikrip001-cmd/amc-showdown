@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.30** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.31** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -472,6 +472,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.31: Tidier card header
+- **My stats**, **Study** and **Ranks** on the `/amchome` card stay on one row. The title is shorter to make room.
+- There's a bit more space between **Difficulty** and **Battle Mr. Commuting**.
+- On **Team Raid**, **Problems** and **Teams** are the same width, so their `?` buttons line up when a narrow chat puts one under the other.
 
 ### 2.12.30: Thinner lines on the card
 - The lines above and below the problems on the `/amchome` card are half as thick. They're still thicker than the ones inside each part.

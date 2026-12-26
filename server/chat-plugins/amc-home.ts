@@ -230,7 +230,7 @@ function botBox(userid: string, mode: Mode, randomCommand: string, formatName: s
 	const more = chosen ? '' : `<div><button class="button" ${pickAttributes(userid, mode, QuizBot.BOT_NAME)} ` +
 		`style="${OPTION_STYLES.bot}">More formats</button></div>`;
 	return startBox('bot', `${step(userid, 3)}<b>&#129302; Play the bot</b> ${helpIcon('botrules', BOT_RULES)}`,
-		`<div style="margin-top:4px">${QuizGate.picker('Difficulty', levels, difficulty, d => `/amchome bot ${d}`, OPTION_STYLES.bot)}</div>` +
+		`<div style="padding:4px 0 2px">${QuizGate.picker('Difficulty', levels, difficulty, d => `/amchome bot ${d}`, OPTION_STYLES.bot)}</div>` +
 		startButton('bot', chosen ? pickAttributes(userid, mode, QuizBot.BOT_NAME) : sendAttributes(randomCommand),
 			`&#129302; Battle ${QuizBot.BOT_NAME}`,
 			chosen ? 'Pick your format and team, then play' : `Starts right away in ${formatName}`) + more);
@@ -239,14 +239,14 @@ function botBox(userid: string, mode: Mode, randomCommand: string, formatName: s
  * Random or chosen teams, next to the problems, since both ways to start use it. On the 1v1 tabs, your
  * own team comes with a format, and both are picked in Showdown's own window when you press a start button.
  */
-function teamsMenu(userid: string, mode: Mode) {
+function teamsMenu(userid: string, mode: Mode, minWidth = 0) {
 	const raid = mode === 'raid';
 	const chosen = raid ? TeamRaid.getTeamMode(userid) === 'chosen' : teamModes.get(userid) === 'chosen';
 	const help = raid ? helpIcon('teamrules', TEAM_RULES) : helpIcon('chosenrules', CHOSEN_RULES);
 	const [label, random, own] = raid ? ['Teams', 'Random teams', 'Chosen teams'] :
 		['Format & team', 'Random Battle', 'Your own team'];
 	const menu = QuizGate.picker(label, [['random', random], ['chosen', own]], chosen ? 'chosen' : 'random',
-		value => `/amchome ${raid ? 'raidteams' : 'teams'} ${value}`, ACTIVE_STYLE, true);
+		value => `/amchome ${raid ? 'raidteams' : 'teams'} ${value}`, ACTIVE_STYLE, true, minWidth);
 	// kept together, so the "?" never wraps to a line of its own
 	return `<span style="display:inline-block;vertical-align:top">${menu}${menuStrut(ACTIVE_STYLE)}${help}</span>`;
 }
@@ -450,8 +450,10 @@ function raidSettings(userid: ID) {
 		const mathcounts = division === TeamRaid.MATHCOUNTS;
 		// MATHCOUNTS is a division to the raid code, but a contest of its own to players, so it's in the Problems menu. Changing
 		// contest starts from its whole set, since neither has the other's competitions; the active one keeps your picks.
+		// Problems and Teams are as wide as each other, so the "?" next to them line up when a narrow chat puts them on two rows
+		const menuWidth = mathcounts ? 275 : 235;
 		const contests = QuizGate.picker(`Problems (${count})`, [['any', 'FAMAT Team'], [TeamRaid.MATHCOUNTS, 'MATHCOUNTS Team']],
-			mathcounts ? TeamRaid.MATHCOUNTS : 'any', v => pick(v, 'any', 'any'), ACTIVE_STYLE, true);
+			mathcounts ? TeamRaid.MATHCOUNTS : 'any', v => pick(v, 'any', 'any'), ACTIVE_STYLE, true, menuWidth);
 		const famatDivisions = divisions.filter(v => v !== TeamRaid.MATHCOUNTS);
 		const menus = [
 			mathcounts ? '' :
@@ -460,7 +462,9 @@ function raidSettings(userid: ID) {
 			QuizGate.picker('Competition', testOptions(tests, 'Any competition', test), t, v => pick(d, v, y)),
 			QuizGate.picker('Year', yearOptions, y, v => pick(d, t, v)),
 		];
-		set = `<div>${step(userid, 2)}${menuStrut(ACTIVE_STYLE)}${contests}${helpIcon('setrules', SET_RULES)} ${teamsMenu(userid, 'raid')}</div>` +
+		const stepNumber = step(userid, 2);
+		set = `<div>${stepNumber}<div style="display:inline-block;vertical-align:top${stepNumber && ';max-width:90%'}">` +
+			`${menuStrut(ACTIVE_STYLE)}${contests}${helpIcon('setrules', SET_RULES)} ${teamsMenu(userid, 'raid', menuWidth)}</div></div>` +
 			`${THIN_LINE}<div>${menus.join('')}</div>`;
 	}
 	html += THICK_LINE + set + warning(note);
@@ -564,8 +568,9 @@ export function renderHome(userid: string, note = '') {
 		button('/amchome mode raid', '🛡️ Team Raid', { active: state.mode === 'raid' });
 	const modeRules = { battle: BATTLE_RULES, skills: SKILLS_RULES, blitz: BLITZ_RULES, raid: RAID_RULES }[state.mode];
 	// one small title line: rooms that show the card on joining leave out their intro (see getIntroMessage in rooms.ts)
-	const header = `<div><b>📐 Your AMC Showdown setup</b> &nbsp;${button('/mystats', '📊 My stats', { small: true })} ` +
-		`${button('/study', '📖 Study', { small: true })} ${button('/leaderboard', '🏆 Ranks', { small: true })}</div>${THIN_LINE}`;
+	// the buttons stay together: in a chat too narrow for the whole line, all three go under the title
+	const header = `<div><b>📐 AMC Showdown setup</b> <span style="white-space:nowrap">${button('/mystats', '📊 My stats', { small: true })} ` +
+		`${button('/study', '📖 Study', { small: true })} ${button('/leaderboard', '🏆 Ranks', { small: true })}</span></div>${THIN_LINE}`;
 	let body: string;
 	if (state.view === 'main') {
 		body = `<div style="margin:6px 0">${step(userid, 1)}${toggle} ${helpIcon('rules', modeRules)}</div>`;

@@ -851,15 +851,18 @@ export function renderSolution(q: QuizQuestion): string {
  * Same look as the Team Raid menus.
  */
 export function picker(label: string, options: [value: string, text: string][], current: string,
-	command: (value: string) => string, style = '', stacked = false) {
+	command: (value: string) => string, style = '', stacked = false, minWidth = 0) {
 	const now = options.find(([v]) => v === current)?.[1] || current;
 	const layout = stacked ? 'display:block;margin:3px 1px' : 'margin:1px';
 	const buttons = options.map(([v, t]) => v === current ?
 		`<button class="button disabled" style="${style && `${style};`}${layout};font-weight:bold" disabled>${esc(t)}</button>` :
 		`<button class="button" style="${layout}" name="send" value="${esc(command(v))}">${esc(t)}</button>`);
+	// menus of one width have their arrows at the right edge, so those line up too
+	const widthStyle = minWidth ? `;box-sizing:border-box;min-width:${minWidth}px;text-align:left` : '';
+	const arrow = minWidth ? `<span style="float:right;margin-left:6px">&#9662;</span>` : `&#9662;`;
 	return `<details style="display:inline-block;vertical-align:top;margin:2px 6px 2px 0">` +
-		`<summary class="button" style="display:inline-block;cursor:pointer${style && `;${style}`}"><small>${esc(label)}:</small> ` +
-		`<b>${esc(now)}</b> &#9662;</summary>` +
+		`<summary class="button" style="display:inline-block;cursor:pointer${style && `;${style}`}${widthStyle}"><small>${esc(label)}:</small> ` +
+		`<b>${esc(now)}</b> ${arrow}</summary>` +
 		`<div style="margin-top:8px;max-height:160px;overflow-y:auto;padding:3px 0;${stacked ? 'padding-right:8px' : 'max-width:420px'}">${buttons.join('')}</div></details>`;
 }
 /** A picker that runs `cmd value` (in the battle room when roomid is given). */
