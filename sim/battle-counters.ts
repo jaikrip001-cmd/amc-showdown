@@ -1,0 +1,87 @@
+/**
+ * The multiplier counter in the battle log of Team Raid and Skills: everything that multiplied a hit's damage. Just for
+ * fun: it reads what the battle worked out (Battle#traceHits) and changes nothing. Only the random damage roll and the
+ * moves' own power are left out.
+ */
+import { Utils } from '../lib/utils';
+import type { Battle } from './battle';
+import type { ActiveMove, HitFactor } from './dex-moves';
+import type { Pokemon } from './pokemon';
+
+type Factor = Pick<HitFactor, 'name' | 'mult' | 'effectType' | 'side'>;
+interface Hit { side: SideID; name: string; move: string; mult: number; factors: Factor[]; hits: number }
+
+/** the counter's color, from this multiplier up */
+const COLORS: [number, string][] = [[20, '#c2185b'], [10, '#7b1fa2'], [5, '#b45309'], [2, '#2f6fd6'], [0, '#6b7280']];
+
+export function multText(mult: number) {
+	return `${Number(mult.toFixed(mult < 10 ? 2 : 1))}x`;
+}
+const product = (factors: Factor[]) => factors.reduce((total, { mult }) => total * mult, 1);
+
+/** `quiz`: what the answers did. The format's or rule's own modifier is the same thing, so the rest leaves it out. */
+function readHit(source: Pokemon, target: Pokemon, move: ActiveMove, quiz: Factor[]): Hit | null {
+	const traced = target.getMoveHitData(move).factors;
+	// fixed damage, like Seismic Toss: nothing multiplies it
+	if (!traced || move.damage || move.damageCallback || move.ohko) return null;
+	const merged = new Map<string, Factor>();
+	for (const factor of [...quiz, ...traced]) {
+		if (['Format', 'Rule'].includes(factor.effectType!)) continue;
+		// weather names are run together, like RainDance
+		const name = factor.effectType === 'Weather' ? factor.name.replace(/([a-z])([A-Z])/g, '$1 $2') : factor.name;
+		const key = `${name}|${factor.side || ''}`;
+		merged.set(key, { ...factor, name, mult: (merged.get(key)?.mult || 1) * factor.mult });
+	}
+	const factors = [...merged.values()].filter(({ mult }) => Math.abs(mult - 1) > 0.005);
+	return { side: source.side.id, name: source.side.name, move: move.name, mult: product(factors), factors, hits: 1 };
+}
+
+function render(hit: Hit, factors = hit.factors, note = '') {
+	const mult = product(factors);
+	const color = COLORS.find(([min]) => mult >= min)![1];
+	const size = Math.min(12 + Math.floor(mult / 2), 22);
+	const parts = factors.map(factor => `<span style="white-space:nowrap${factor.mult < 1 ? `;opacity:.65` : ``}">` +
+		`${Utils.escapeHTML(factor.name)} <b>${multText(factor.mult)}</b></span>`);
+	return `<div style="padding:2px 0"><span style="display:inline-block;padding:1px 8px;border-radius:10px;` +
+		`background:${color};color:#fff;font-weight:bold;font-size:${size}px">${multText(mult)}</span> ` +
+		`<small><b>${Utils.escapeHTML(hit.name)}</b>'s ${Utils.escapeHTML(hit.move)}` +
+		`${hit.hits > 1 ? ` (best of ${hit.hits} hits)` : ``}</small>${note}` +
+		(parts.length ? `<br /><small>${parts.join(' &times; ')}</small>` : ``) + `</div>`;
+}
+
+/** Show the hit that's waiting, if there is one. Call it after every move (onAfterMove). */
+export function showHit(battle: Battle) {
+	const hit: Hit | null = (battle as any).counterHit;
+	if (!hit) return;
+	(battle as any).counterHit = null;
+	if ((battle as any).raidDamageMod !== undefined) {
+		// Team Raid: one party, so everybody sees everything, and there's a best hit to beat
+		const best: Hit | null = (battle as any).counterBest;
+		const record = !best || hit.mult > best.mult + 0.005;
+		if (record) (battle as any).counterBest = hit;
+		const note = !best ? `` : record ? ` <b>New raid best!</b>` :
+			` <small style="opacity:.65">Raid best: ${multText(best.mult)} by ${Utils.escapeHTML(best.name)}</small>`;
+		battle.add('raw', render(hit, hit.factors, note));
+		return;
+	}
+	// against a player: items and abilities stay secret, except your own
+	const seenBy = (side?: SideID) => hit.factors.filter(factor => !factor.side || factor.side === side);
+	battle.addSplit(hit.side, ['raw', render(hit, seenBy(hit.side))], ['raw', render(hit, seenBy())]);
+}
+/** A hit landed. A multi-hit move gets one counter, for its best hit, once it's over. */
+export function countHit(battle: Battle, source: Pokemon, target: Pokemon, move: ActiveMove, quiz: Factor[]) {
+	const hit = readHit(source, target, move, quiz);
+	if (!hit) return;
+	const last: Hit | null = move.multihit ? (battle as any).counterHit : null;
+	const best = last && last.mult >= hit.mult ? last : hit;
+	best.hits = (last?.hits || 0) + 1;
+	(battle as any).counterHit = best;
+	if (!move.multihit) showHit(battle);
+}
+/** The end of a raid: the hit with the biggest multiplier. */
+export function showBestHit(battle: Battle) {
+	showHit(battle);
+	const best: Hit | null = (battle as any).counterBest;
+	if (!best) return;
+	battle.add('-message', `Biggest multiplier of the raid: ${multText(best.mult)}, from ${best.name}'s ${best.move}!`);
+}

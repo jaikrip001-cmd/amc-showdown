@@ -16,6 +16,7 @@ If you specify a section that already exists, your format will be added to the b
 New sections will be added to the bottom of the specified column.
 The column value will be ignored for repeat sections.
 */
+import { countHit, showBestHit, showHit } from '../sim/battle-counters';
 import { BLITZ_EVENTS } from '../sim/quiz-results';
 
 /**
@@ -75,6 +76,7 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 		}
 		(this as any).raidDamageMod = 1;
 		(this as any).raidSpeedMods = {};
+		this.traceHits = true;
 		this.add('-message', `A raid boss appears! The raid party wins by knocking it out.`);
 		this.add('-message', `Status conditions and percentage-based moves don't work on the boss.`);
 	},
@@ -163,6 +165,7 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 	// Each player is their own side, so moves that cover "your side" or "your allies" would only cover the user.
 	// In a raid they cover the whole party: Reflect, Tailwind, Life Dew, Heal Bell and the like.
 	onAfterMove(source, target, move) {
+		showHit(this);
 		const boss = this.sides[3]!;
 		if (!source || source.side === boss) return;
 		const otherSides = this.sides.slice(0, 3).filter(side => side !== source.side);
@@ -219,11 +222,23 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 			return this.chainModify(mod);
 		}
 	},
+	onDamagingHit(damage, target, source, move) {
+		const boss = this.sides[3]!;
+		if (!source || source.side === boss || target.side !== boss) return;
+		const speed = (this as any).raidSpeedMods?.[source.side.id];
+		countHit(this, source, target, move, [
+			{ name: 'Answer speed', mult: speed > 0 ? speed : 1 },
+			{ name: 'Team Meteor', mult: (this as any).raidDamageMod || 1 },
+		]);
+	},
 	onFaint(pokemon) {
 		const boss = this.sides[3]!;
+		const party = this.sides.slice(0, 3).flatMap(side => side.pokemon);
+		if (pokemon.side !== boss && party.every(p => p === pokemon || p.fainted)) showBestHit(this);
 		if (pokemon.side !== boss || boss.pokemon.some(p => p !== pokemon && !p.fainted)) return;
 		const names = this.sides.slice(0, 3).map(s => s.name).filter(Boolean);
 		this.add('-message', `The raid boss is defeated!`);
+		showBestHit(this);
 		this.winner = this.sides[0]!.name;
 		this.add('');
 		this.add('win', names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names[0]);

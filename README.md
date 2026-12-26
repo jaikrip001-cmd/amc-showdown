@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.40** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.41** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -143,6 +143,7 @@ what it's worth, before you answer.
 - Skip or timeout: the same random move, and nothing for your opponent.
 - Switching takes an easy question, as in every 1v1 battle. Miss or skip it and you stay in with a random move at 0.5x damage.
 - Questions come from your usual setting (AMC, FAMAT or MATHCOUNTS Target), and your answers count toward your math rating.
+- A **multiplier counter** under every hit shows what multiplied it, question included. Your opponent's items and abilities stay hidden.
 - Moves that always do the same damage, like Seismic Toss, aren't multiplied, and status moves work as usual.
 - **Start:** the **Skills** tab of the `/amchome` card, or Find a battle: **[Gen 9] AMC Random Skills** (random teams) or
   **[Gen 9] AMC Skills** (your own team, OU rules). Mr. Commuting plays both. For any other format, pick **Your own team** on the card,
@@ -250,6 +251,8 @@ up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Tea
   Crackers), in both formats. They answer their own part of each question, and how often they're right follows the
   average math rating of the people in the raid (a new player counts as 1500) and how hard the question is. They never
   keep you waiting: once every person is done, so are they within 1.5 seconds.
+- **Multiplier counter**: under every hit on the boss, the battle log shows everything that multiplied it: answer speed, Team Meteor,
+  Helping Hand, stat boosts, items, abilities, weather, STAB, type matchups and critical hits. It keeps the raid's best hit. Just for fun.
 - **Recap**: when the raid ends you get every question, the answers, and the worked solution under each one you missed.
 
 Starting one:
@@ -473,6 +476,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.41: Multiplier counter
+- In **Team Raid** and **Skills**, the battle log shows a multiplier under every hit, like **13.5x**, and what it's made of: the question,
+  Team Meteor, Helping Hand, stat boosts, items, abilities, weather, STAB, type matchups and critical hits. It doesn't change any damage.
+- Team Raid keeps the raid's best hit and names it at the end.
+- In Skills, you don't see your opponent's items and abilities in it, and they don't see yours.
 
 ### 2.12.40: Blitz keeps answers secret
 - In **Blitz**, a wrong or skipped answer and the boost it gives show up when the turn starts, not while your opponent is still picking.
@@ -1257,6 +1266,7 @@ A few other things you might notice:
 | `server/chat-plugins/amc-quiz.ts` | New: the Fullscreen problem tab (`/join view-amcquiz`) |
 | `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (modes, click-to-pick menus, start buttons, `?` rules tooltips and a Commands view), and what Showdown's own Battle! button does |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe). `>quizskill`: the same for Skills |
+| `sim/battle-counters.ts` | The multiplier counter of Team Raid and Skills |
 | `sim/quiz-results.ts`  | What `>quizresult` does, and holding it back until the turn starts in Blitz |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |

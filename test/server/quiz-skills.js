@@ -241,6 +241,20 @@ describe('Skills in the battle engine', () => {
 		assert.equal(replay.battle.turn, 2);
 		assert.deepEqual(lines(replay.battle), lines(stream.battle));
 	});
+	it('counts what multiplied each hit, and shows an item only to its owner', () => {
+		const stream = battleWith('choiceband');
+		stream._writeLines(`${wrong}\n>p1 move 2\n>quizskill p2 {"result":"right","tier":"Hard","damage":2}\n>p2 move 2`);
+		const { log } = stream.battle;
+		const shown = side => {
+			const i = log.findIndex((line, at) => line === `|split|${side}` && log[at + 1].startsWith('|raw|'));
+			return log.slice(i + 1, i + 3).map(line => line.replace(/<[^>]+>/g, ''));
+		};
+		const [own, others] = shown('p2');
+		assert.match(own, /Hard question 2x.*Choice Band 1\.5x.*STAB 1\.5x|Hard question 2x.*STAB 1\.5x.*Choice Band 1\.5x/);
+		assert.match(others, /Hard question 2x.*STAB 1\.5x/);
+		assert.doesNotMatch(others, /Choice Band/);
+		assert.match(shown('p1')[0], /Missed question 0\.5x/);
+	});
 	it('ignores the command outside Skills formats', () => {
 		const stream = new BattleStream();
 		stream._writeLines(`>start {"formatid":"gen9randombattle"}\n>player p1 {"name":"a"}\n>player p2 {"name":"b"}`);

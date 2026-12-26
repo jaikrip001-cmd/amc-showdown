@@ -3280,6 +3280,7 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 		// skillsDamage is set by the >quizskill command (sim/battle-stream.ts) and only counts on the turn it was set for
 		onBegin() {
 			(this as any).skillsDamage = {};
+			this.traceHits = true;
 		},
 		onBeforeTurn() {
 			// said once the turn starts, so nobody can wait for it before picking their own move
@@ -3294,6 +3295,16 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 		onModifyDamage(damage, source, target) {
 			const skill = source && target && source.side !== target.side && (this as any).skillsDamage?.[source.side.id];
 			if (skill && skill.turn === this.turn && skill.damage !== 1) return this.chainModify(skill.damage);
+		},
+		onDamagingHit(damage, target, source, move) {
+			if (!source || source.side === target.side) return;
+			const skill = (this as any).skillsDamage?.[source.side.id];
+			const quiz = skill?.turn === this.turn ?
+				[{ name: skill.result === 'right' ? `${skill.tier || 'Easy'} question` : 'Missed question', mult: skill.damage }] : [];
+			this.countHit(source, target, move, quiz);
+		},
+		onAfterMove() {
+			this.showHit();
 		},
 	},
 };

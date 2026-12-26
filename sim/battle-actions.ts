@@ -1212,7 +1212,12 @@ export class BattleActions {
 			if (!target) continue;
 			this.battle.activeTarget = target;
 			damage[i] = undefined;
+			if (this.battle.traceHits) this.battle.hitFactors = [];
 			const curDamage = this.getDamage(source, target, moveData);
+			if (this.battle.hitFactors) {
+				target.getMoveHitData(moveData).factors = this.battle.hitFactors;
+				this.battle.hitFactors = null;
+			}
 			// getDamage has several possible return values:
 			//
 			//   a number:
@@ -1760,6 +1765,25 @@ export class BattleActions {
 		let attack = attacker.calculateStat(attackStat, atkBoosts, 1, source);
 		let defense = defender.calculateStat(defenseStat, defBoosts, 1, target);
 
+		if (this.battle.hitFactors) {
+			const wonderRoom = 'wonderroom' in this.battle.field.pseudoWeather;
+			const unboosted = (mon: Pokemon, stat: StatIDExceptHP) =>
+				mon.storedStats[!wonderRoom ? stat : stat === 'def' ? 'spd' : stat === 'spd' ? 'def' : stat];
+			const stage = (boost: number, stat: StatIDExceptHP) => `${boost > 0 ? '+' : ''}${boost} ${statTable[stat]}`;
+			if (atkBoosts) {
+				this.battle.hitFactors.push({
+					name: `${attacker === source ? '' : `${(attacker.illusion || attacker).name}'s `}${stage(atkBoosts, attackStat)}`,
+					mult: attack / unboosted(attacker, attackStat),
+				});
+			}
+			if (defBoosts) {
+				this.battle.hitFactors.push({
+					name: `${(defender.illusion || defender).name}'s ${stage(defBoosts, defenseStat)}`,
+					mult: unboosted(defender, defenseStat) / defense,
+				});
+			}
+		}
+
 		attackStat = (category === 'Physical' ? 'atk' : 'spa');
 
 		// Apply Stat Modifiers
@@ -1793,11 +1817,13 @@ export class BattleActions {
 			const spreadModifier = this.battle.gameType === 'freeforall' ? 0.5 : 0.75;
 			this.battle.debug(`Spread modifier: ${spreadModifier}`);
 			baseDamage = this.battle.modify(baseDamage, spreadModifier);
+			this.battle.hitFactors?.push({ name: 'Spread move', mult: spreadModifier });
 		} else if (move.multihitType === 'parentalbond' && move.hit > 1) {
 			// Parental Bond modifier
 			const bondModifier = this.battle.gen > 6 ? 0.25 : 0.5;
 			this.battle.debug(`Parental Bond modifier: ${bondModifier}`);
 			baseDamage = this.battle.modify(baseDamage, bondModifier);
+			this.battle.hitFactors?.push({ name: 'Second hit', mult: bondModifier });
 		}
 
 		// weather modifier
@@ -1806,7 +1832,9 @@ export class BattleActions {
 		// crit - not a modifier
 		const isCrit = target.getMoveHitData(move).crit;
 		if (isCrit) {
-			baseDamage = tr(baseDamage * (move.critModifier || (this.battle.gen >= 6 ? 1.5 : 2)));
+			const critModifier = move.critModifier || (this.battle.gen >= 6 ? 1.5 : 2);
+			baseDamage = tr(baseDamage * critModifier);
+			this.battle.hitFactors?.push({ name: 'Critical hit', mult: critModifier });
 		}
 
 		// random factor - also not a modifier
@@ -1848,12 +1876,15 @@ export class BattleActions {
 			}
 
 			baseDamage = this.battle.modify(baseDamage, stab);
+			const stabMult = Array.isArray(stab) ? stab[0] / stab[1] : stab;
+			if (stabMult !== 1) this.battle.hitFactors?.push({ name: 'STAB', mult: stabMult });
 		}
 
 		// types
 		let typeMod = target.runEffectiveness(move);
 		typeMod = this.battle.clampIntRange(typeMod, -6, 6);
 		target.getMoveHitData(move).typeMod = typeMod;
+		if (typeMod) this.battle.hitFactors?.push({ name: typeMod > 0 ? 'Super effective' : 'Resisted', mult: 2 ** typeMod });
 		if (typeMod > 0) {
 			if (!suppressMessages) this.battle.add('-supereffective', target);
 
@@ -1874,6 +1905,7 @@ export class BattleActions {
 		if (pokemon.status === 'brn' && move.category === 'Physical' && !pokemon.hasAbility('guts')) {
 			if (this.battle.gen < 6 || move.id !== 'facade') {
 				baseDamage = this.battle.modify(baseDamage, 0.5);
+				this.battle.hitFactors?.push({ name: 'Burn', mult: 0.5 });
 			}
 		}
 
@@ -1886,6 +1918,7 @@ export class BattleActions {
 		const bypassProtect = target.getMoveHitData(move).bypassProtect;
 		if (bypassProtect) {
 			baseDamage = this.battle.modify(baseDamage, 0.25);
+			this.battle.hitFactors?.push({ name: 'Protect', mult: 0.25 });
 			if (bypassProtect !== true && bypassProtect.effectType === 'Ability') {
 				this.battle.add('-ability', pokemon, bypassProtect.name);
 			}

@@ -95,6 +95,34 @@ describe('Team Raid', () => {
 			assert(battle.log.some(line => line.startsWith('|-singleturn|p3b: Magikarp|Helping Hand')));
 		});
 
+		it('counts what multiplied each hit on the boss, without changing any damage', () => {
+			const play = trace => {
+				const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID, seed: [1, 2, 3, 4] }, [
+					[{ species: 'Wynaut', moves: ['helpinghand'] }],
+					[{ species: 'Magikarp', item: 'lifeorb', moves: ['tackle'] }],
+					[{ species: 'Snorlax', item: 'choiceband', moves: ['tackle'] }],
+					[{ species: 'Snorlax', moves: ['sleeptalk'] }],
+				]);
+				if (!trace) battle.traceHits = false;
+				battle.raidDamageMod = 1.5;
+				battle.raidSpeedMods = { p2: 0.5, p3: 2 };
+				battle.p3.active[0].boosts.atk = 2;
+				battle.makeChoices('move helpinghand -2', 'move tackle', 'move tackle', 'move sleeptalk');
+				return battle.log.filter(line => !line.startsWith('|t:|'));
+			};
+			const log = play(true);
+			const counters = log.filter(line => line.startsWith('|raw|'));
+			assert.equal(counters.length, 2);
+			const text = counters.find(line => line.includes('Choice Band')).replace(/<[^>]+>/g, '');
+			for (const part of ['Answer speed 2x', 'Team Meteor 1.5x', 'Helping Hand 1.5x', '+2 Atk 2x', 'Choice Band 1.5x', 'STAB 1.5x', '+1 Def 0.67x']) {
+				assert(text.includes(part), `${part}: ${text}`);
+			}
+			assert(!text.includes('AMC Random Team Raid'));
+			// 2 * 1.5 * 1.5 * 2 * 1.5 * 1.5 / 1.5, and half as much again for a critical hit
+			assert(text.includes(text.includes('Critical hit') ? '|raw|20.3x' : '|raw|13.5x'), text);
+			assert.deepEqual(log.filter(line => !line.startsWith('|raw|')), play(false));
+		});
+
 		it('sends Helping Hand aimed at the boss to a teammate instead', () => {
 			const battle = raid();
 			battle.makeChoices('move helpinghand 2', 'move tackle', 'move tackle', 'move sleeptalk');

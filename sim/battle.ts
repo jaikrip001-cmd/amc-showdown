@@ -18,11 +18,13 @@ import { Dex, toID } from './dex';
 import { Teams } from './teams';
 import { Field } from './field';
 import { Pokemon, type EffectState, RESTORATIVE_BERRIES } from './pokemon';
+import type { HitFactor } from './dex-moves';
 import { PRNG, type PRNGSeed } from './prng';
 import { type MoveRequest, type ChoiceRequest, Side } from './side';
 import { State } from './state';
 import { BattleQueue, type Action } from './battle-queue';
 import { BattleActions } from './battle-actions';
+import { countHit, showHit } from './battle-counters';
 import { startBlitzTurn } from './quiz-results';
 import { Utils } from '../lib/utils';
 declare const __version: any;
@@ -114,6 +116,11 @@ type Part = string | number | boolean | Pokemon | Side | Effect | Move | null | 
 // An individual Side's request state is encapsulated in its `activeRequest` field.
 export type RequestState = 'teampreview' | 'move' | 'switch' | '';
 
+/** the events whose modifiers multiply a hit's damage, and whether a bigger one makes the hit stronger or weaker */
+const HIT_EVENTS: Readonly<Record<string, 1 | -1>> = {
+	BasePower: 1, ModifyAtk: 1, ModifySpA: 1, ModifyDef: -1, ModifySpD: -1, WeatherModifyDamage: 1, ModifyDamage: 1,
+};
+
 export class Battle {
 	readonly id: ID;
 	readonly debugMode: boolean;
@@ -128,6 +135,10 @@ export class Battle {
 	 * See header comment in side.ts for details.
 	 */
 	readonly activePerHalf: 1 | 2 | 3;
+	/** Keep what multiplied each hit's damage in its move hit data (see sim/battle-counters.ts) */
+	traceHits = false;
+	/** the multipliers of the hit being worked out right now, if `traceHits` is on */
+	hitFactors: HitFactor[] | null = null;
 	readonly field: Field;
 	readonly sides: [Side, Side] | [Side, Side, Side, Side];
 	readonly prngSeed: PRNGSeed;
@@ -919,8 +930,19 @@ export class Battle {
 				this.effectState = handler.state || this.initEffectState({});
 				this.effectState.target = effectHolder;
 
+				const parentModifier = this.event.modifier;
 				returnVal = handler.callback.apply(this, args);
-
+				if (this.hitFactors && HIT_EVENTS[eventid]) {
+					// most effects chain a modifier; a few, like Hustle, return the changed number instead
+					const returned = typeof returnVal === 'number' && returnVal && relayVar > 0 ? returnVal / relayVar : 1;
+					const mult = this.event.modifier / parentModifier * returned;
+					if (mult !== 1) {
+						this.hitFactors.push({
+							name: effect.name, effectType: effect.effectType, mult: mult ** HIT_EVENTS[eventid],
+							side: ['Item', 'Ability'].includes(effect.effectType) ? (effectHolder as Pokemon).side?.id : undefined,
+						});
+					}
+				}
 				this.effect = parentEffect;
 				this.effectState = parentEffectState;
 			} else {
@@ -2355,6 +2377,13 @@ export class Battle {
 	/** for data/rulesets.ts, which can't import code (see sim/quiz-results.ts) */
 	startBlitzTurn() {
 		startBlitzTurn(this);
+	}
+	/** the multiplier counter, for data/rulesets.ts too (see sim/battle-counters.ts) */
+	countHit(source: Pokemon, target: Pokemon, move: ActiveMove, quiz: { name: string, mult: number }[]) {
+		countHit(this, source, target, move, quiz);
+	}
+	showHit() {
+		showHit(this);
 	}
 
 	chainModify(numerator: number | number[], denominator = 1) {

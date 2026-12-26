@@ -300,7 +300,19 @@ interface MoveHitData {
 		 * (does 0.25x regular damage)
 		 */
 		bypassProtect: boolean | Effect,
+		/** What multiplied the last hit's damage; only filled in when `battle.traceHits` is on */
+		factors?: HitFactor[],
 	};
+}
+
+/** One multiplier of a hit's damage, like Helping Hand 1.5x */
+export interface HitFactor {
+	name: string;
+	mult: number;
+	/** the kind of effect it came from (Item, Ability, Format, ...); none for STAB, crits, stat boosts and the like */
+	effectType?: string;
+	/** whose item or ability it is */
+	side?: SideID;
 }
 
 type MutableMove = BasicEffect & MoveData;

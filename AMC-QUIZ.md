@@ -174,6 +174,10 @@ Each turn is a round built from one FAMAT Team question:
   shows who has answered and picked. A right answer's speed sets that player's damage against the boss that turn: within 25s 2x, within 50s 1x,
   after that 0.5x. Skip or timeout: random move at 0.5x (players with no move 2 minutes into the turn get a random
   one). Wrong: random move that does no damage to the boss (0x). The boss never gets boosts from wrong answers.
+- **Multiplier counter:** after each hit on the boss, a line in the battle log with the product of everything that multiplied it, and its
+  pieces (`sim/battle-counters.ts`). `Battle#traceHits` makes the battle engine note each modifier as it applies it; damage is unchanged.
+  A multi-hit move shows its best hit. Fixed damage (Seismic Toss) shows none. Skills has it too, with each player's items and
+  abilities only in their own copy.
 - If the question has a part D, all three players then get 30 seconds for **Team Meteor**: 1 right gives the party
   1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed multiplier.
   No part D: no Team Meteor.
@@ -465,6 +469,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `server/quiz-history.ts`, `server/chat-plugins/amc-stats.ts` (new): the My stats tab and Study mode, worked out from the saved
   answers. What Study mode can ask is the `STUDY_SOURCES` list in `server/quiz-history.ts`
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
+- `sim/battle-counters.ts` (new), with `traceHits` in `sim/battle.ts` and `sim/battle-actions.ts`: the multiplier counter
 - `sim/battle-stream.ts` and `sim/quiz-results.ts` (new): `>quizresult` command (public battle-log message + the boost; replay-safe)
 - `server/quiz-skills.ts` (new), `Skills Mod` in `data/rulesets.ts` and `>quizskill` in `sim/battle-stream.ts`: Skills
 - `server/chat-commands/core.ts`: `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/rating`
