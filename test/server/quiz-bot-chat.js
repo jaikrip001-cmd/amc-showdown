@@ -95,7 +95,7 @@ describe('What Mr. Commuting says', () => {
 
 		it('says them when it leads, even in a busy turn, and introduces it only once', () => {
 			const { entrance } = SIGNATURE_LINES.rabsca;
-			const enter = '|switch|p2a: Rabsca|Rabsca, L91|100/100';
+			const enter = '|switch|p2a: Daily Grind|Rabsca, L91|100/100';
 			const lead = new QuizBotChat('p2', QuizBot.TERA_RABSCA);
 			for (const line of ['|start', enter]) lead.read(line);
 			const intro = lead.flush().map(line => line.split('|')[3]);
@@ -103,12 +103,12 @@ describe('What Mr. Commuting says', () => {
 			assert(entrance.includes(intro[1]), intro[1]);
 			const said = chat(['|faint|p2b: A', '|faint|p2a: B', enter, '|turn|2', enter], new QuizBotChat('p2', QuizBot.TERA_RABSCA));
 			assert(entrance.includes(said[2]));
-			assert(LINES.switchIn.map(text => text.replace('{mon}', 'Rabsca')).includes(said[3]), said[3]);
+			assert(LINES.switchIn.map(text => text.replace('{mon}', 'Daily Grind')).includes(said[3]), said[3]);
 		});
 
 		it('are not said about anyone else', () => {
 			const others = [
-				'|switch|p1a: Rabsca|Rabsca, L91|100/100', '|-terastallize|p1a: Rabsca|Psychic', '|turn|2',
+				'|switch|p1a: Daily Grind|Rabsca, L91|100/100', '|-terastallize|p1a: Daily Grind|Psychic', '|turn|2',
 				'|switch|p2a: Mew|Mew, L80|100/100', '|turn|3', '|-terastallize|p2a: Mew|Fire',
 			];
 			const all = Object.values(SIGNATURE_LINES).flatMap(lines => [...lines.entrance, ...lines.power]);

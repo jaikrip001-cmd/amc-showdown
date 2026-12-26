@@ -137,7 +137,7 @@ export const TERA_RABSCA: Signature = {
 	species: 'Rabsca', power: 'tera', randomLevel: 91,
 	stats: { 'Rabsca': { spa: 120, spe: 150 } },
 	set: {
-		name: 'Rabsca', species: 'Rabsca', item: 'Twisted Spoon', ability: 'Psychic Surge', gender: '',
+		name: 'Daily Grind', species: 'Rabsca', item: 'Twisted Spoon', ability: 'Psychic Surge', gender: '',
 		moves: ['Expanding Force', 'Bug Buzz', 'Protect', 'Earth Power'], nature: 'Timid', teraType: 'Psychic',
 		evs: SPREAD({ hp: 4, spa: 252, spe: 252 }), ivs: IVS,
 	},
@@ -160,7 +160,7 @@ export const GMAX_ORBEETLE: Signature = {
 	stats: { 'Orbeetle': ORBEETLE_STATS, 'Orbeetle-Gmax': ORBEETLE_STATS },
 	set: {
 		// Psychic becomes the buffed G-Max Gravitas; Earth Power and Focus Blast never miss or get resisted under Gravity
-		name: 'EventHorizon', species: 'Orbeetle', item: 'Life Orb', ability: 'Orbital Command', gender: '', gigantamax: true,
+		name: 'Heavy Burden', species: 'Orbeetle', item: 'Life Orb', ability: 'Orbital Command', gender: '', gigantamax: true,
 		moves: ['Psychic', 'Earth Power', 'Focus Blast', 'Bug Buzz'], nature: 'Timid', teraType: 'Psychic',
 		evs: SPREAD({ hp: 4, spa: 252, spe: 252 }), ivs: IVS,
 	},
@@ -180,7 +180,7 @@ export const MEGA_HERACROSS: Signature = {
 	// the Ubers spread: 80 HP / 185 Atk / 100 Def / 40 SpA / 95 SpD / 125 Spe
 	stats: { 'Heracross-Mega': { atk: 185, def: 100, spa: 40, spd: 95, spe: 125 } },
 	set: {
-		name: 'Heracross', species: 'Heracross', item: 'Heracronite', ability: 'Moxie', gender: '',
+		name: 'Rush Hour', species: 'Heracross', item: 'Heracronite', ability: 'Moxie', gender: '',
 		moves: ['Close Combat', 'Megahorn', 'First Impression', 'Stone Edge'], nature: 'Jolly', teraType: 'Bug',
 		evs: SPREAD({ atk: 252, def: 4, spe: 252 }), ivs: IVS,
 	},
@@ -217,6 +217,7 @@ function signatureSet(sig: Signature, dex: ModdedDex, level?: number): PokemonSe
 
 /** how often Serperior, with its Dunce Cap, is one of the partners */
 const SERPERIOR_CHANCE = 1 / 3;
+export const SERPERIOR_NAME = 'Peter Principal';
 
 /** Shuffled random-battle sets for the signature's partners that exist in the format's gen. */
 function partnerSets(sig: Signature, format: Format): PokemonSet[] {
@@ -256,6 +257,13 @@ export function withDunceCap(set: PokemonSet, dex: ModdedDex): PokemonSet {
 	return { ...set, item: 'Dunce Cap' };
 }
 
+/** The finished team, packed, with a nickname for his Serperior (the signatures have theirs in their sets). */
+function packTeam(team: PokemonSet[], dex: ModdedDex) {
+	return Teams.pack(team.map(set => (
+		dex.species.get(set.species).id === 'serperior' ? { ...set, name: SERPERIOR_NAME } : set
+	)));
+}
+
 export interface BotTeam {
 	/** packed team, '' for "let the format make one" */
 	team: string;
@@ -293,7 +301,7 @@ export function makeBotTeam(
 			picked.push(withDunceCap(set, dex));
 			seen.add(base);
 		}
-		return { team: Teams.pack(Utils.shuffle(picked)), signature: sig };
+		return { team: packTeam(Utils.shuffle(picked), dex), signature: sig };
 	}
 	const validator = TeamValidator.get(format);
 	const ruleTable = validator.ruleTable;
@@ -338,10 +346,10 @@ export function makeBotTeam(
 		const problems = validator.validateTeam(Utils.deepClone(team))?.filter(problem =>
 			!(sig && team.length >= ruleTable.minTeamSize - 1 && problem.startsWith('You must bring at least')));
 		if (problems?.length) continue;
-		if (!sig) return { team: Teams.pack(team), signature: null };
+		if (!sig) return { team: packTeam(team, dex), signature: null };
 		const signed = [...team, signatureSet(sig, dex, level)];
 		// partners up front, the signature somewhere random among them
-		return { team: Teams.pack(Utils.shuffle(signed)), signature: sig };
+		return { team: packTeam(Utils.shuffle(signed), dex), signature: sig };
 	}
 	return null;
 }

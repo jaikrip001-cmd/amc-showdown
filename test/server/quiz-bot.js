@@ -60,6 +60,21 @@ describe(`Mr. Commuting's Serperior`, () => {
 		}
 	});
 
+	it('goes by its nickname, like the signature Pokemon', () => {
+		const names = { Rabsca: 'Daily Grind', Orbeetle: 'Heavy Burden', Heracross: 'Rush Hour', Serperior: 'Peter Principal' };
+		for (const format of ['gen9randombattle', 'gen9ou']) {
+			const seen = new Set();
+			for (let i = 0; i < 200 && seen.size < 4; i++) {
+				for (const set of Teams.unpack(QuizBot.makeBotTeam(format).team)) {
+					if (!names[set.species]) continue;
+					assert.equal(set.name, names[set.species]);
+					seen.add(set.species);
+				}
+			}
+			assert.equal(seen.size, 4, format);
+		}
+	});
+
 	for (const format of ['gen9randombattle', 'gen9amcrandomskills']) {
 		it(`gets stronger from his wrong answers in ${format}`, async () => {
 			user = makeUser('Cap Tester');
@@ -75,7 +90,8 @@ describe(`Mr. Commuting's Serperior`, () => {
 			const log = room.log.log.join('\n');
 			assert.match(log, /Serperior's Dunce Cap activated! Wait—Contrary turned its confusion into confidence!/);
 			assert.match(log, /\|-boost\|p2a: Serperior\|spa\|1/);
-			assert(!/\|-boost\|p1a/.test(log), 'and the player gets nothing');
+			// only from the answer on: the player's random lead can have an ability that boosts it
+			assert(!/\|-boost\|p1a/.test(log.slice(log.indexOf('got '))), 'and the player gets nothing');
 		});
 	}
 });

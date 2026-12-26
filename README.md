@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.42** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.43** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -193,16 +193,16 @@ How he plays:
   are easier than Calculus. Easy also picks moves more loosely; Hard plays sharply.
 - **His signature Pokémon**: every battle he brings one of three at random, in any format from Gen 4 on (the rest
   of his team is built around it from its partner list, then random):
-  - **Tera Rabsca**: 120 base Sp. Atk and 150 base Speed, Psychic Surge, Twisted Spoon, Tera Psychic, Expanding Force /
+  - **Tera Rabsca**, nicknamed **Daily Grind**: 120 base Sp. Atk and 150 base Speed, Psychic Surge, Twisted Spoon, Tera Psychic, Expanding Force /
     Bug Buzz / Protect / Earth Power. It Terastallizes on its first move; the rest of his team saves Tera for it.
-  - **G-Max Orbeetle**, nicknamed **EventHorizon**: 90 / 45 / 115 / 145 / 125 / 120, and the new ability **Orbital Command** (Gravity on switch-in,
+  - **G-Max Orbeetle**, nicknamed **Heavy Burden**: 90 / 45 / 115 / 145 / 125 / 120, and the new ability **Orbital Command** (Gravity on switch-in,
     Psychic and Ground moves 1.3x while Gravity is up). Life Orb, Timid, Psychic / Earth Power / Focus Blast / Bug Buzz.
     It Gigantamaxes on its first attack; its G-Max Gravitas hits at 150 power and lowers every foe's Sp. Def and evasion.
-  - **Mega Heracross** (Ubers spread): 80 / 185 / 100 / 40 / 95 / 125 and Speed Boost once it Mega Evolves. Jolly,
+  - **Mega Heracross**, nicknamed **Rush Hour** (Ubers spread): 80 / 185 / 100 / 40 / 95 / 125 and Speed Boost once it Mega Evolves. Jolly,
     252 Atk / 4 Def / 252 Spe, Close Combat / Megahorn / First Impression / Stone Edge (Pin Missile in Gen 6).
   - The signature skips the format's rules, and Tera, Gigantamax and Mega Evolution work for it in any gen. Each has
     15 singles and 15 doubles partners; the ones the format or gen allows come first.
-- On about 1 in 3 of his teams he has a Contrary Serperior holding [Dunce Cap](#dunce-cap): his wrong answers raise its stats
+- On about 1 in 3 of his teams he has a Contrary Serperior, **Peter Principal**, holding [Dunce Cap](#dunce-cap): his wrong answers raise its stats
   instead of yours.
 - **Bring 6, pick 4 (or 3)**: at team preview (VGC, Doubles, 1v1, BSS...) he always brings his signature and fills
   the rest with his best matchups against your team, leading with the best one.
@@ -478,6 +478,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.43: Nicknames for Mr. Commuting's aces
+- His signature Pokémon have new nicknames: Rabsca is **Daily Grind**, Orbeetle is **Heavy Burden** (it was EventHorizon) and
+  Heracross is **Rush Hour**. His Serperior is **Peter Principal**. His lines about them use the new names.
 
 ### 2.12.42: Priority number in Blitz
 - In **Blitz**, you see your move's priority number when the turn starts, like **+1**, and what it's made of: the move, an ability like

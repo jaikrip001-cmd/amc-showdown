@@ -184,38 +184,38 @@ export const LINES: Record<Moment, string[]> = {
 export const SIGNATURE_LINES: Record<string, Record<'entrance' | 'power', string[]>> = {
 	rabsca: {
 		entrance: [
-			`This is Rabsca. It pushes a ball around all day. We get along.`,
-			`Rabsca, buddy. You and me against the morning.`,
-			`Meet Rabsca. It carries its whole life in front of it. Mine's in a briefcase.`,
+			`This is Daily Grind. It pushes a ball around all day. We get along.`,
+			`Back to the Daily Grind. That's its name. It's also my morning.`,
+			`Meet Daily Grind. It carries its whole life in front of it. Mine's in a briefcase.`,
 		],
 		power: [
-			`Look at Rabsca shine. I got a new tie once. It wasn't like this.`,
-			`Everybody gets a midlife crisis. Rabsca's comes with crystals.`,
-			`Go on, Rabsca. Sparkle. One of us should.`,
+			`Look at Daily Grind shine. I got a new tie once. It wasn't like this.`,
+			`Everybody gets a midlife crisis. Daily Grind's comes with crystals.`,
+			`Go on, Daily Grind. Sparkle. One of us should.`,
 		],
 	},
 	orbeetle: {
 		entrance: [
-			`This is EventHorizon. Nothing escapes it. Like my inbox.`,
-			`I named it EventHorizon. I was going through something.`,
-			`EventHorizon's here. Feel that weight? That's every Sunday night for me.`,
+			`This is Heavy Burden. I've got a few of those. This one fights.`,
+			`I named it Heavy Burden. I was going through something.`,
+			`Heavy Burden's here. Feel that weight? That's every Sunday night for me.`,
 		],
 		power: [
-			`EventHorizon just got bigger than my mortgage.`,
+			`Heavy Burden just got bigger than my mortgage.`,
 			`Other guys buy a boat. I have a giant space beetle.`,
 			`Gigantamax. Finally, something in my life with some legroom.`,
 		],
 	},
 	heracross: {
 		entrance: [
-			`Heracross and I go way back. We both used to have better knees.`,
-			`Heracross, you're up. Show them what I was like at 22.`,
-			`This is Heracross. It lifts. I keep saying I'll start.`,
+			`Rush Hour and I go way back. We both used to have better knees.`,
+			`Here comes Rush Hour. For once I'm not the one stuck in it.`,
+			`This is Rush Hour. It lifts. I keep saying I'll start.`,
 		],
 		power: [
-			`Mega Heracross. This is what I thought 45 would look like.`,
+			`Mega Rush Hour. This is what I thought 45 would look like.`,
 			`It only gets faster from here. If only the train did that.`,
-			`See, Heracross? It's never too late to reinvent yourself. I'm still deciding.`,
+			`See, Rush Hour? It's never too late to reinvent yourself. I'm still deciding.`,
 		],
 	},
 };
