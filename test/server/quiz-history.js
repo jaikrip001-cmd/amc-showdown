@@ -151,6 +151,16 @@ describe('My stats', () => {
 			assert.equal(History.historyOf(user.id).lastBattle(id => id === 'battle-newer-3'), 'battle-new-2');
 		});
 
+		it('has one big button for every missed question, and a checkbox for opening by itself', async () => {
+			assert((await run('/mystats view study')).includes('no missed questions right now'));
+			for (let n = 1; n <= 3; n++) answer(user.id, n, 'wrong');
+			const page = await run('/mystats view study');
+			assert(page.includes('Study all 3 missed questions') && page.includes('FAMAT (3)') && !page.includes('Everything'));
+			assert(page.includes('value="/mystats auto off"') && page.includes('&#10003;'));
+			assert((await run('/mystats auto off')).includes('value="/mystats auto on"'));
+			await run('/mystats auto on');
+		});
+
 		it('reports a question without leaving the tab', async () => {
 			answer(user.id, 1, 'wrong');
 			await run('/mystats view questions');

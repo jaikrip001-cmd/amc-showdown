@@ -160,7 +160,7 @@ describe('AIME', () => {
 		it('has every problem, new or missed, until it\'s right', async () => {
 			const menu = await run('/study');
 			assert(menu.includes('no missed questions'));
-			for (const name of ['All AIME (16)', 'AIME #1-5 (6)', 'AIME #6-10 (5)', 'AIME #11-15 (5)']) assert(menu.includes(name), name);
+			for (const name of ['All AIME</b><br /><small>16 left', 'AIME #1-5</b><br /><small>6 left', 'AIME #6-10</b><br /><small>5 left', 'AIME #11-15</b><br /><small>5 left']) assert(menu.includes(name), name);
 
 			let page = await run('/study aimehard');
 			let key = current(page);
@@ -169,12 +169,12 @@ describe('AIME', () => {
 			assert(page.includes('Not quite.') && page.replaceAll('&#x2f;', '/').includes(`https://artofproblemsolving.com/wiki/${key.slice(0, -1)}`));
 			page = await run('/mystats stopstudy');
 			assert(page.includes('AIME (1)'), 'on the Missed list');
-			assert(page.includes('AIME #11-15 (5)'), 'still there to practice');
+			assert(page.includes('AIME #11-15</b><br /><small>5 left'), 'still there to practice');
 
 			page = await run('/study aimehard');
 			key = current(page);
 			assert((await run(`/mystats answer ${key} 042`)).includes('Correct!'));
-			assert((await run('/mystats stopstudy')).includes('AIME #11-15 (4)'));
+			assert((await run('/mystats stopstudy')).includes('AIME #11-15</b><br /><small>4 left'));
 			assert.equal(History.totals(History.historyOf(user.id)).all.count, 0, 'not counted with battles');
 		});
 		it('starts all of them with /study aime', async () => {

@@ -101,6 +101,14 @@ function button(cmd: string, label: string, active = false) {
 	return `<button class="button" name="send" value="/mystats ${esc(cmd)}" style="margin:1px${active ? `;${ACTIVE_STYLE}` : ''}">` +
 		`${active ? '&#10003; ' : ''}${label}</button>`;
 }
+/** The client takes real checkboxes out of chat HTML, so this is a button that looks like one. */
+function checkbox(cmd: string, label: string, checked: boolean) {
+	const box = `<span style="display:inline-block;width:14px;height:14px;line-height:14px;margin-right:6px;border-radius:3px;text-align:center;` +
+		`font-size:11px;font-weight:bold;color:#fff;border:1px solid ${checked ? '#1f4f9e;background:#2f6fd6' : 'rgba(128,128,128,0.9)'}">` +
+		`${checked ? '&#10003;' : '&nbsp;'}</span>`;
+	return `<button name="send" value="/mystats ${esc(cmd)}" style="background:none;border:0;padding:2px 0;color:inherit;font-size:9pt;cursor:pointer" ` +
+		`aria-label="${esc(label)}: ${checked ? 'on' : 'off'}">${box}${label}</button>`;
+}
 function ago(time: number) {
 	const min = Math.round((Date.now() - time) / 60000);
 	if (min < 1) return 'just now';
@@ -452,17 +460,43 @@ function answerStudy(userid: string, round: StudyRound, text: string, giveUp = f
 	});
 }
 
+/** A box for one way to study, like the ones for starting a battle on the /amchome card. */
+function studyCard(color: string, title: string, html: string) {
+	return `<div style="margin:10px 0;padding:8px 12px 10px;border:1px solid rgba(128,128,128,0.35);border-left:5px solid ${color};` +
+		`border-radius:6px;background:rgba(128,128,128,0.1)"><div style="font-size:12pt"><b>${title}</b></div>${html}</div>`;
+}
 function renderStudyMenu(userid: string) {
-	const rows = (fresh: boolean) => QuizHistory.STUDY_SOURCES.filter(source => !!source.fresh === fresh)
-		.map(source => ({ source, count: studyItems(source, userid).length }))
-		.filter(({ count }) => count)
-		.map(({ source, count }) => button(`study ${source.id}`, `${esc(source.name)} (${count})`));
-	const [missed, practice] = [rows(false), rows(true)];
-	const aime = practice.length ? `<p><b>Practice the AIME:</b> ${practice.join(' ')}<br />` +
-		`<small>Every AIME problem you haven't gotten right yet, new ones too. Answers are whole numbers from 0 to 999.</small></p>` : ``;
-	return `<p>Go over the questions you missed, one at a time. No clock, and your ratings don't change. ` +
-		`Get one right and it's off your Missed list.</p>` +
-		(missed.length ? `<p><b>Study:</b> ${missed.join(' ')}</p>` : `<p>You have no missed questions right now. Nice!</p>`) + aime;
+	const choices = (fresh: boolean) => QuizHistory.STUDY_SOURCES.filter(source => !!source.fresh === fresh)
+		.map(source => ({ id: source.id, name: esc(source.name), count: studyItems(source, userid).length }))
+		.filter(({ count }) => count);
+	const send = (id: string, html: string, style: string) =>
+		`<button class="button" name="send" value="/mystats study ${id}" style="${style}">${html}</button>`;
+
+	const missed = choices(false);
+	const all = missed.find(({ id }) => id === 'all');
+	const pills = missed.filter(choice => choice !== all).map(({ id, name, count }) => send(id, `${name} (${count})`,
+		'margin:2px 4px 2px 0;padding:3px 10px;border-radius:12px;background:#dff3e4;color:#17512a;border:1px solid #2e9e4f;text-shadow:none'));
+	const main = all && send('all', `Study ${all.count === 1 ? 'the 1 missed question' : `all ${all.count} missed questions`}`,
+		'display:block;width:100%;max-width:340px;box-sizing:border-box;margin:8px 0;padding:10px;border-radius:6px;' +
+		'background:#2e9e4f;border-color:#1f7238;color:#fff;text-shadow:none;font-size:12pt;font-weight:bold');
+	let html = `${main || `<p>You have no missed questions right now. Nice!</p>`}<div>${pills.join('')}</div>`;
+	if (main) {
+		html += `<div style="margin-top:6px"><small>One at a time, with no clock, and your ratings don't change. ` +
+			`Get one right and it's off your Missed list.</small></div>`;
+	}
+	html = studyCard('#2e9e4f', '&#128214; Study missed', html);
+
+	const aime = choices(true);
+	if (aime.length) {
+		// a table, so they're all as wide and stay on one row
+		const cells = aime.map(({ id, name, count }) => {
+			const label = `<b>${name}</b><br /><small>${count} left</small>`;
+			return `<td style="width:${100 / aime.length}%;padding:0 4px 0 0">${send(id, label, 'width:100%;box-sizing:border-box;padding:6px 2px')}</td>`;
+		});
+		html += studyCard('#7446c4', '&#127942; Practice the AIME', `<table style="width:100%;border-spacing:0;margin:8px 0 6px"><tr>${cells.join('')}</tr></table>` +
+		`<small>Every AIME problem you haven't gotten right yet, new ones too. Answers are whole numbers from 0 to 999. No clock here either.</small>`);
+	}
+	return html;
 }
 
 function renderStudy(userid: string, state: StatsState) {
@@ -538,8 +572,7 @@ export function renderPage(userid: string): string {
 		state.view === 'stats' ? renderStats(userid, history) :
 		state.view === 'battle' ? renderBattle(history, state, openBattleRoom(Users.get(userid), state.battle)) :
 		renderQuestions(history, state)) +
-		`<p style="margin-top:12px"><small>Open this tab after every battle: <b>${auto ? 'on' : 'off'}</b></small> ` +
-		`${button(`auto ${auto ? 'off' : 'on'}`, `Turn ${auto ? 'off' : 'on'}`)}</p></div></div>`;
+		`<p style="margin-top:12px">${checkbox(`auto ${auto ? 'off' : 'on'}`, 'Open this tab after every battle', auto)}</p></div></div>`;
 }
 
 /** Show the tab with this battle's questions, the first few missed ones open. */
