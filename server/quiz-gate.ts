@@ -808,7 +808,7 @@ export function reportButton(id: string, roomid = '', style = 'font-size:9pt;pad
 }
 
 /** Fullscreen and Report, side by side, for a problem card. `page`: the Fullscreen tab to open. */
-export function cardButtons(page: string, id: string) {
+function cardButtons(page: string, id: string) {
 	return `<button class="button" name="joinRoom" value="${page}" style="${ROW_BUTTON}">&#128421; Fullscreen</button> ` +
 		reportButton(id, '', ROW_BUTTON);
 }
@@ -923,9 +923,9 @@ function cardTop(title: string, small: string, rulesHtml: string, menus: string)
 	return `${spacer}<b>${title}</b> <small>${small}</small>${topRules(rulesHtml)}${gear}`;
 }
 /** The bottom of a problem card: the answer row, a line, then Fullscreen and Report. */
-function cardControls(q: QuizQuestion, answerRow: string) {
+export function cardControls(page: string, id: string, answerRow: string) {
 	return `<div style="margin:8px 0">${answerRow}<div style="padding-top:8px;border-top:1px solid #8899aa">` +
-		`${cardButtons('view-amcquiz', q.id)}</div></div>`;
+		`${cardButtons(page, id)}</div></div>`;
 }
 
 /** Skip is much smaller than the answers and Submit, so it's not the one you hit by accident. */
@@ -953,22 +953,30 @@ export function renderQuestion(
 		`<div style="margin:4px 0">${levelMenu}</div>${famatRows}`);
 	return `<div class="infobox" style="position:relative">${top}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		cardControls(q, answerRow) +
+		cardControls('view-amcquiz', q.id, answerRow) +
 		`<small>${rules}` +
 		`You can also type <code>/answer C</code>.</small></div>`;
 }
 
-/** The box for typing an answer, with Submit and Skip. `big`: for the fullscreen page. */
+/**
+ * The box for typing an answer, with Submit and Skip: 1v1 and Team Raid. `cmd` gets the answer (or "skip") and then `tag`,
+ * which says what it answers. `field`: the box's name in the form. `big`: for the fullscreen pages.
+ */
+export function answerForm({ cmd, tag, field, placeholder = 'Your answer', unit = '', big = false }: {
+	cmd: string, tag: string, field: string, placeholder?: string, unit?: string, big?: boolean,
+}) {
+	const [box, submit] = big ?
+		['font-size:20px;padding:8px;width:280px', 'font-size:18px;padding:8px 22px'] :
+		['font-size:18px;padding:8px;width:180px', 'font-size:18px;padding:8px 16px'];
+	const unitHtml = unit ? `<small>in <b>${esc(unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b></small> ` : '';
+	return `<form data-submitsend="${esc(cmd)} {${field}} ${tag}" style="margin:4px 0 8px">` +
+		`<input name="${field}" class="textbox" placeholder="${esc(placeholder)}" style="${box};text-align:center" autocomplete="off" /> ${unitHtml}` +
+		`<button class="button" type="submit" style="${submit};text-align:center"><b>Submit</b></button> ` +
+		`<button class="button" name="send" value="${esc(cmd)} skip ${tag}" ` +
+		`style="${SMALL_SKIP};margin:4px 0 4px 36px;text-align:center">Skip</button></form>`;
+}
 function typedForm(q: QuizQuestion, roomid: string, big = false) {
-	const cmd = `/msgroom ${roomid},/answer`;
-	const [box, submit, skip] = big ?
-		['font-size:20px;padding:8px;width:280px', 'font-size:18px;padding:8px 22px', `${SMALL_SKIP};margin:4px 0 4px 36px`] :
-		['font-size:18px;padding:8px;width:180px', 'font-size:18px;padding:8px 16px', `${SMALL_SKIP};margin:4px 0 4px 36px`];
-	const unit = q.unit ? `<small>in <b>${esc(q.unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b></small> ` : '';
-	return `<form data-submitsend="${esc(cmd)} {quizanswer} ${q.id}" style="margin:4px 0 8px">` +
-		`<input name="quizanswer" class="textbox" placeholder="Your answer" style="${box}" autocomplete="off" /> ${unit}` +
-		`<button class="button" type="submit" style="${submit}"><b>Submit</b></button> ` +
-		`<button class="button" name="send" value="${esc(cmd)} skip ${q.id}" style="${skip}">Skip</button></form>`;
+	return answerForm({ cmd: `/msgroom ${roomid},/answer`, tag: q.id, field: 'quizanswer', unit: q.unit, big });
 }
 /** Why the last typed answer was sent back. */
 function typedNote(note: string) {
@@ -992,7 +1000,7 @@ export function renderTypedQuestion(
 		`${esc(q.exam)} #${q.num} &middot; ${seconds}s`, rulesHtml, levelMenu);
 	return `<div class="infobox" style="position:relative">${top}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		typedNote(note) + cardControls(q, typedForm(q, roomid)) +
+		typedNote(note) + cardControls('view-amcquiz', q.id, typedForm(q, roomid)) +
 		`<small>${rules}${calculator}` + (q.contest === 'aime' ?
 			`The answer is a whole number from 0 to 999. You can also type <code>/answer 42</code>.` :
 			`Any finished form counts, like <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, ` +

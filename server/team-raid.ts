@@ -494,25 +494,20 @@ export function renderSolution(q: TeamQuestion): string {
 function report(q: TeamQuestion) {
 	return QuizGate.reportButton(`team:${q.id}`);
 }
-/** Fullscreen and Report on a raid card. */
-function cardButtons(q: TeamQuestion) {
-	return QuizGate.cardButtons('view-amcraid', `team:${q.id}`);
-}
 
-/** What a MATHCOUNTS answer is in, next to its box. */
-function unitHint(q: TeamQuestion) {
-	return q.mathcounts?.unit ? `<small>in <b>${esc(q.mathcounts.unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b></small> ` : ``;
-}
 /** Why the last answer was sent back (MATHCOUNTS). */
 function noteLine(note: string) {
 	return note ? `<div style="margin:4px 0;color:#c0392b"><b>${esc(note)}</b></div>` : ``;
 }
-function answerForm(roomid: string, q: TeamQuestion, label: Label) {
-	const tag = `${q.id}:${label || 'Q'}`;
-	return `<form data-submitsend="/msgroom ${roomid},/answer {raidanswer} ${tag}" style="margin:4px 0">` +
-		`<input name="raidanswer" placeholder="${label ? `Answer to part ${label}` : `Your answer`}" style="width:180px" autocomplete="off" /> ${unitHint(q)}` +
-		`<button class="button" type="submit"><b>Submit</b></button> ` +
-		`<button class="button" name="send" value="/msgroom ${roomid},/answer skip ${tag}">Skip</button></form>`;
+function answerForm(roomid: string, q: TeamQuestion, label: Label, big = false) {
+	return QuizGate.answerForm({
+		cmd: `/msgroom ${roomid},/answer`, tag: `${q.id}:${label || 'Q'}`, field: 'raidanswer',
+		placeholder: label ? `Answer to part ${label}` : `Your answer`, unit: q.mathcounts?.unit, big,
+	});
+}
+/** The bottom of a raid card, the same as on a 1v1 card with a typed answer. */
+function cardControls(roomid: string, q: TeamQuestion, label: Label) {
+	return QuizGate.cardControls('view-amcraid', `team:${q.id}`, answerForm(roomid, q, label));
 }
 function partName(label: Label) {
 	return label ? `part ${label}` : `the question`;
@@ -538,7 +533,7 @@ export function renderPart(q: TeamQuestion, label: Label, seconds: number, roomi
 		`<small>(your move is picked: answer to land it)</small> ` +
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		yourPartOnly(label) + noteLine(note) + answerForm(roomid, q, label) + cardButtons(q) +
+		yourPartOnly(label) + noteLine(note) + cardControls(roomid, q, label) +
 		`<div style="margin-top:4px"><small>Right within ${fast}s: 2x damage to the boss, within ${medium}s: 1x, after that: 0.5x. ` +
 		`Skip or time runs out: random move at 0.5x. Wrong: random move that does no damage to the boss. ` +
 		`${typing}You can also type <code>/answer 12</code>.</small></div></div>`;
@@ -563,7 +558,7 @@ export function renderMeteor(q: TeamQuestion, roomid: string): string {
 	return `<div class="infobox"><b>&#9732;&#65039; Team Meteor! Everyone answers ${meteorWhat(label)} (${METEOR_SECONDS}s)</b> ` +
 		`<small>${title(q)}</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` + hint +
-		answerForm(roomid, q, label) + cardButtons(q) + ' ' +
+		cardControls(roomid, q, label) +
 		`<small>1 right: 1.25x damage to the boss this turn &middot; 2 right: 1.5x &middot; all 3 right: 3x.</small></div>`;
 }
 
@@ -598,7 +593,6 @@ export function renderPartResolved(
 export function renderFullPage(
 	q: TeamQuestion, label: Label, meteor: boolean, left: number, total: number, roomid: string, status = '', note = ''
 ): string {
-	const tag = `${q.id}:${label || 'Q'}`;
 	const clock = q.mathcounts ? `The clock is in the battle chat: this page can't redraw it without clearing what you're typing.` :
 		`The clock here refreshes every few seconds; the live bar is in the battle chat.`;
 	const what = meteor ? `Team Meteor! Everyone answers ${meteorWhat(label)}` : `You answer ${partName(label)}`;
@@ -607,11 +601,7 @@ export function renderFullPage(
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`}</small>` +
 		(q.mathcounts ? `` : QuizGate.renderTimer(left, total, 1000)) +
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` + noteLine(note) +
-		`<form data-submitsend="/msgroom ${roomid},/answer {raidanswer} ${tag}" style="margin:8px 0">` +
-		`<input name="raidanswer" class="textbox" placeholder="${label ? `Answer to part ${label}` : `Your answer`}" ` +
-		`style="font-size:20px;padding:8px;width:280px" autocomplete="off" /> ${unitHint(q)}` +
-		`<button class="button" type="submit" style="font-size:18px;padding:8px 22px"><b>Submit</b></button> ` +
-		`<button class="button" name="send" value="/msgroom ${roomid},/answer skip ${tag}" style="font-size:16px;padding:8px 16px">Skip</button></form>` +
+		answerForm(roomid, q, label, true) +
 		status +
 		`<div style="margin:12px 0">${QuizGate.roomLink(roomid, '&#8617; Back to battle', QuizGate.ROW_BUTTON)} ` +
 		`${QuizGate.reportButton(`team:${q.id}`, roomid, QuizGate.ROW_BUTTON)} <small>Pick your move in the battle. ${clock}</small></div></div>`;

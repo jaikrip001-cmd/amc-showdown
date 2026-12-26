@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.37** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.38** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -472,6 +472,11 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.38: Team Raid card matches the AIME card
+- Raid questions and **Team Meteor** have the same big answer box and **Submit**, small **Skip** and thin line as AIME and MATHCOUNTS
+  problems, on the card and on the Fullscreen tab.
+- What you type in the answer box is centered, on all of them.
 
 ### 2.12.37: One bar for All, Missed and Right
 - On **All questions** in **My stats**, **All**, **Missed** and **Right** are joined into one bar, so they don't look like the sets below.
