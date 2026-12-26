@@ -101,6 +101,14 @@ function button(cmd: string, label: string, active = false) {
 	return `<button class="button" name="send" value="/mystats ${esc(cmd)}" style="margin:1px${active ? `;${ACTIVE_STYLE}` : ''}">` +
 		`${active ? '&#10003; ' : ''}${label}</button>`;
 }
+/** Choices joined into one bar, where the blue one is picked: for a filter that shouldn't look like the buttons around it. */
+function segments(options: [cmd: string, label: string][], current: string) {
+	return `<div style="white-space:nowrap">${options.map(([cmd, label], i) => {
+		const [left, right] = [i ? 0 : 6, i < options.length - 1 ? 0 : 6];
+		return `<button class="button" name="send" value="/mystats ${esc(cmd)}" style="margin:0 0 0 ${i ? -1 : 0}px;padding:5px 14px;` +
+			`border-radius:${left}px ${right}px ${right}px ${left}px${cmd === current ? `;${ACTIVE_STYLE}` : ''}">${label}</button>`;
+	}).join('')}</div>`;
+}
 /** The client takes real checkboxes out of chat HTML, so this is a button that looks like one. */
 function checkbox(cmd: string, label: string, checked: boolean) {
 	const box = `<span style="display:inline-block;width:14px;height:14px;line-height:14px;margin-right:6px;border-radius:3px;text-align:center;` +
@@ -400,8 +408,7 @@ function renderQuestions(history: QuizHistory.PlayerHistory, state: StatsState) 
 	const inSet = history.list({ set: state.set });
 	const missed = inSet.filter(e => e.missed);
 	const counts = { all: inSet.length, missed: missed.length, right: inSet.length - missed.length };
-	const filters = (Object.keys(FILTERS) as Filter[]).map(f =>
-		button(`filter ${f}`, `${FILTERS[f]} (${counts[f]})`, state.filter === f));
+	const filters = segments((Object.keys(FILTERS) as Filter[]).map(f => [`filter ${f}`, `${FILTERS[f]} (${counts[f]})`]), `filter ${state.filter}`);
 	const have = new Set([...history.entries.values()].map(e => e.set));
 	const sets = ['' as const, ...QuizHistory.SETS.filter(s => have.has(s) || s === state.set)].map(s =>
 		button(`set ${s || 'any'}`, s ? `${setIcon(s, true)} ${QuizHistory.SET_NAMES[s]}` : 'Every set', state.set === s));
@@ -414,7 +421,7 @@ function renderQuestions(history: QuizHistory.PlayerHistory, state: StatsState) 
 		`Page ${state.page + 1} of ${pages} ${state.page < pages - 1 ? button(`page ${state.page + 2}`, 'Older &#9654;') : ``}</p>`;
 	const study = state.filter === 'missed' && missed.length ? ` ${button(`study ${state.set || 'all'}`, 'Study these')}` : ``;
 	const none = state.filter === 'missed' ? `Nothing missed here. Nice!` : `No questions here yet.`;
-	return `<p>${filters.join(' ')}</p>${have.size > 1 ? `<p>${sets.join(' ')}</p>` : ``}` +
+	return `<div style="margin:10px 0">${filters}</div>${have.size > 1 ? `<p>${sets.join(' ')}</p>` : ``}` +
 		`<p><small>Missed = wrong, skipped or out of time. A question leaves Missed once you get it right.</small>${study}</p>` +
 		(rows.length ? rows.join('') + pager : `<p>${none}</p>`);
 }
