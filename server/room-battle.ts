@@ -11,6 +11,7 @@
  * @license MIT
  */
 
+import type { HitPreviews } from '../sim/hit-preview';
 import { execSync } from "child_process";
 import { ProcessManager, Utils, type Streams } from '../lib';
 import { BattleStream } from "../sim/battle-stream";
@@ -133,6 +134,8 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	quizAsked = new Set<string>();
 	/** Blitz: time spent on this turn's questions, so picking again after a slow answer doesn't restart the clock */
 	quizTime = { rqid: 0, ms: 0 };
+	/** Team Raid: what multiplies each of this turn's moves (see sim/hit-preview) */
+	hitPreviews: HitPreviews | null = null;
 	quizLog: QuizGate.QuizLogEntry[] = [];
 	/** battle-start setup card: 'open' once shown, 'done' once folded away by the first problem */
 	quizSetup: '' | 'open' | 'done' = '';
@@ -1333,6 +1336,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				if (player && this.raid && !player.isRaidBoss) this.raid.onRequest(player);
 				const request = JSON.parse(lines[2].slice(9));
 				request.rqid = this.rqid;
+				if (player) player.hitPreviews = request.hitPreviews || null;
+				delete request.hitPreviews;
 				const requestJSON = JSON.stringify(request);
 				this[slot].request = {
 					rqid: this.rqid,

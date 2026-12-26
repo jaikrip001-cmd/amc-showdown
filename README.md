@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.48** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.49** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -257,6 +257,7 @@ up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Tea
   keep you waiting: once every person is done, so are they within 1.5 seconds.
 - **Multiplier counter**: under every hit on the boss, the battle log shows everything that multiplied it: answer speed, Team Meteor,
   Helping Hand, stat boosts, items, abilities, weather, STAB, type matchups and critical hits. It keeps the raid's best hit, from 2x up. Just for fun.
+  Before you answer, the number next to the answer box shows what your picked move would hit for if you're right.
 - **Recap**: when the raid ends you get every question, the answers, and the worked solution under each one you missed.
 
 Starting one:
@@ -480,6 +481,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.49: Your multiplier next to the answer box
+- In **Team Raid**, the question card shows your picked move's multiplier next to the answer box: what it hits for if you're right. It drops
+  by itself at the answer-speed limits, and never clears what you're typing. The line under the buttons says what's in it.
+- Crits, Team Meteor and what your teammates do that turn aren't in it, and neither are items and abilities the boss hasn't shown yet.
+- Status moves and moves with fixed damage have no number.
 
 ### 2.12.48: Raid bests worth bragging about
 - **Team Raid** only says **New raid best!** for hits of **2x** or more. Before, a 0.75x hit got it for beating an even weaker one.
@@ -1307,6 +1314,7 @@ A few other things you might notice:
 | `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (modes, click-to-pick menus, start buttons, `?` rules tooltips and a Commands view), and what Showdown's own Battle! button does |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe). `>quizskill`: the same for Skills |
 | `sim/battle-counters.ts` | The multiplier counter of Team Raid and Skills, and the priority number of Blitz |
+| `sim/hit-preview.ts` | New: the multiplier of each move you could pick in Team Raid, for the number next to the answer box |
 | `sim/quiz-results.ts`  | What `>quizresult` does. In Blitz: holding it back until the turn starts, and +1 priority for the faster answer (`>quizspeed`) |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |

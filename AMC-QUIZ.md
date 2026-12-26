@@ -184,6 +184,11 @@ Each turn is a round built from one FAMAT Team question:
   pieces (`sim/battle-counters.ts`). `Battle#traceHits` makes the battle engine note each modifier as it applies it; damage is unchanged.
   A multi-hit move shows its best hit. The raid's best hit is only mentioned from 2x up (`BEST_MIN`). Fixed damage (Seismic Toss) shows none. Skills has it too, with each player's items and
   abilities only in their own copy.
+- **Number by the answer box:** `sim/hit-preview.ts` tries every move on a copy of the battle when the turn starts (about 2 ms) and adds
+  `hitPreviews` to the party's requests; `RoomBattle` takes it out before players get them. The boss's item and ability are blank in the
+  copy until the log or a counter has shown them. The number is an SVG picture that steps down by itself (`renderBadge` in
+  `server/team-raid.ts`), because the client can only redraw a whole card and that would clear the answer box. If a player picks another
+  move with the card open, the new number goes under the clock.
 - If the question has a part D, all three players then get 30 seconds for **Team Meteor**: 1 right gives the party
   1.25x damage against the boss that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed multiplier.
   No part D: no Team Meteor.

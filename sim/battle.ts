@@ -25,6 +25,7 @@ import { State } from './state';
 import { BattleQueue, type Action } from './battle-queue';
 import { BattleActions } from './battle-actions';
 import { countHit, showHit } from './battle-counters';
+import { addHitPreviews } from './hit-preview';
 import { startBlitzTurn } from './quiz-results';
 import { Utils } from '../lib/utils';
 declare const __version: any;
@@ -1453,6 +1454,7 @@ export class Battle {
 		for (let i = 0; i < this.sides.length; i++) {
 			this.sides[i].activeRequest = requests[i];
 		}
+		if (type === 'move' && (this as any).raidDamageMod !== undefined) addHitPreviews(this);
 		this.sentRequests = false;
 
 		if (this.sides.every(side => side.isChoiceDone())) {

@@ -12,7 +12,7 @@ type Factor = Pick<HitFactor, 'name' | 'mult' | 'effectType' | 'side'>;
 interface Hit { side: SideID; name: string; move: string; mult: number; factors: Factor[]; hits: number }
 
 /** the counter's color, from this multiplier up */
-const COLORS: [number, string][] = [[20, '#c2185b'], [10, '#7b1fa2'], [5, '#b45309'], [2, '#2f6fd6'], [0, '#6b7280']];
+export const COLORS: [number, string][] = [[20, '#c2185b'], [10, '#7b1fa2'], [5, '#b45309'], [2, '#2f6fd6'], [0, '#6b7280']];
 
 /** Team Raid: the best hit so far is only worth mentioning from here up. 1.5x is just STAB. */
 const BEST_MIN = 2;
@@ -25,7 +25,7 @@ export function multText(mult: number) {
 const product = (factors: Factor[]) => factors.reduce((total, { mult }) => total * mult, 1);
 
 /** `quiz`: what the answers did. The format's or rule's own modifier is the same thing, so the rest leaves it out. */
-function readHit(source: Pokemon, target: Pokemon, move: ActiveMove, quiz: Factor[]): Hit | null {
+export function readHit(source: Pokemon, target: Pokemon, move: ActiveMove, quiz: Factor[]): Hit | null {
 	const traced = target.getMoveHitData(move).factors;
 	// fixed damage, like Seismic Toss: nothing multiplies it
 	if (!traced || move.damage || move.damageCallback || move.ohko) return null;
@@ -79,6 +79,14 @@ export function showHit(battle: Battle) {
 export function countHit(battle: Battle, source: Pokemon, target: Pokemon, move: ActiveMove, quiz: Factor[]) {
 	const hit = readHit(source, target, move, quiz);
 	if (!hit) return;
+	if ((battle as any).raidDamageMod !== undefined) {
+		// the party sees the boss's items and abilities here, so the number on their next card can count them (hit-preview)
+		const seen: string[] = (battle as any).counterSeen ||= [];
+		for (const { name, side } of hit.factors) {
+			const key = `${target.fullname}|${name}`;
+			if (side === target.side.id && !seen.includes(key)) seen.push(key);
+		}
+	}
 	const last: Hit | null = move.multihit ? (battle as any).counterHit : null;
 	const best = last && last.mult >= hit.mult ? last : hit;
 	best.hits = (last?.hits || 0) + 1;

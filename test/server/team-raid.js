@@ -89,6 +89,44 @@ describe('Team Raid', () => {
 			assert.equal(hits.length, 1, 'only the 2x attacker hurts the boss');
 		});
 
+		it('previews each move without giving away the boss\'s item and ability, or changing the battle', () => {
+			const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID, seed: [1, 2, 3, 4] }, [
+				[{ species: 'Snorlax', item: 'choiceband', moves: ['tackle', 'seismictoss', 'curse', 'shadowball'] }],
+				[{ species: 'Flareon', moves: ['flamewheel'], teraType: 'Fire' }],
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Snorlax', ability: 'thickfat', item: 'chilanberry', moves: ['sleeptalk'] }],
+			]);
+			const [tackle, toss, curse, ghost] = battle.p1.activeRequest.hitPreviews.moves;
+			assert.deepEqual(tackle.factors.map(f => f.name), ["Snorlax's +1 Def", 'Choice Band', 'STAB']);
+			assert.equal(toss, null);
+			assert.equal(curse, null);
+			assert.equal(ghost.mult, 0);
+			const fire = () => battle.p2.activeRequest.hitPreviews;
+			const names = hit => hit.factors.map(f => f.name);
+			assert(!names(fire().moves[0]).includes('Thick Fat'));
+			assert.equal(fire().tera[0].factors.find(f => f.name === 'STAB').mult, 2);
+			assert.equal(battle.p4.activeRequest.hitPreviews, undefined);
+			assert.equal(battle.p4.active[0].item, 'chilanberry');
+			battle.makeChoices('move curse', 'move flamewheel', 'move splash', 'move sleeptalk');
+			assert(names(fire().moves[0]).includes('Thick Fat'), 'shown in the log by now');
+		});
+
+		it('gives previews that match the hit', () => {
+			const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID, seed: [1, 2, 3, 4] }, [
+				[{ species: 'Snorlax', item: 'lifeorb', moves: ['tackle'] }],
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Magikarp', moves: ['splash'] }],
+				[{ species: 'Snorlax', ability: 'battlearmor', moves: ['sleeptalk'] }],
+			]);
+			battle.p1.active[0].boosts.atk = 2;
+			battle.makeChoices('move tackle', 'move splash', 'move splash', 'move sleeptalk');
+			const from = battle.log.length;
+			const { mult } = battle.p1.activeRequest.hitPreviews.moves[0];
+			battle.makeChoices('move tackle', 'move splash', 'move splash', 'move sleeptalk');
+			const counter = battle.log.slice(from).find(line => line.startsWith('|raw|')).replace(/<[^>]+>/g, '');
+			assert(counter.startsWith(`|raw|${Number(mult.toFixed(2))}x`), `${mult}: ${counter}`);
+		});
+
 		it('lets Helping Hand boost the teammate it was aimed at', () => {
 			const battle = raid();
 			battle.makeChoices('move helpinghand -2', 'move tackle', 'move tackle', 'move sleeptalk');
@@ -580,6 +618,37 @@ describe('Team Raid', () => {
 			assert.equal(battle.p4.request.isWait, true, 'the boss should have chosen already');
 			for (const p of [battle.p1, battle.p2, battle.p3]) assert.equal(p.request.isWait, false);
 			assert.equal(battle.joinGame(makeUser('Intruder'), 'p4'), false);
+		});
+
+		it('shows the picked move\'s multiplier by the answer box, and never redraws the card for it', async () => {
+			create('Algebra I');
+			const sent = [];
+			const sendRoom = battle.p1.sendRoom.bind(battle.p1);
+			battle.p1.sendRoom = data => {
+				sent.push(data);
+				return sendRoom(data);
+			};
+			await sleep(50);
+			assert(!battle.p1.request.request.includes('hitPreviews'), 'players do not get the numbers for every move');
+			const moves = JSON.parse(battle.p1.request.request).active[0].moves.map(m => m.id);
+			const svg = html => Buffer.from(/svg\+xml;base64,([^"]+)/.exec(html)[1], 'base64').toString();
+			battle.choose(users[0], `move ${moves.indexOf('iciclecrash') + 1} +2`);
+			const card = sent.find(line => line.startsWith('|uhtml|raidq1|'));
+			// 0.67 (+1 Def) * 1.5 (STAB) * 1.3 (Life Orb), times the answer speed
+			for (const mult of ['2.6x', '1.3x', '0.65x']) assert(svg(card).includes(`>${mult}<`), svg(card));
+			assert.match(svg(card), /begin="24\.5s".*begin="49\.5s"/);
+			assert.match(card, /Icicle Crash if you're right:<\/b> answer speed &times; .*Life Orb <b>1\.3x<\/b>/);
+			sent.length = 0;
+			battle.choose(users[0], `move ${moves.indexOf('knockoff') + 1} +2`);
+			await sleep(1100);
+			assert(!sent.some(line => line.startsWith('|uhtmlchange|raidq1|')));
+			assert(sent.some(line => line.startsWith('|uhtmlchange|raidq1t|') && /changed your move.*Knock Off/.test(line)));
+			// a status move has no number
+			battle.choose(users[1], `move ${moves.indexOf('swordsdance') + 1}`);
+			assert.equal(battle.raid.pickedHit(battle.p2, battle.raid.round.open.get('p2').choice), null);
+			// nor does one aimed at a teammate; names work too
+			assert.equal(battle.raid.pickedHit(battle.p1, 'move 2 +1'), null);
+			assert.equal(battle.raid.pickedHit(battle.p1, 'move ice shard +2').move, 'Ice Shard');
 		});
 
 		it('runs a round: parts A-C gate the moves, then Team Meteor sets the damage multiplier', async () => {

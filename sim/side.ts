@@ -19,6 +19,7 @@
  * @license MIT
  */
 
+import type { HitPreviews } from './hit-preview';
 import { Utils } from '../lib/utils';
 import type { RequestState } from './battle';
 import { Pokemon, type EffectState } from './pokemon';
@@ -152,6 +153,8 @@ export interface MoveRequest {
 	active: PokemonMoveRequestData[];
 	side: SideRequestData;
 	ally?: SideRequestData;
+	/** Team Raid: see hit-preview */
+	hitPreviews?: HitPreviews;
 	noCancel?: boolean;
 	update?: boolean;
 }
