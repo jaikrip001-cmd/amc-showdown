@@ -15,7 +15,7 @@ import { toID as idOf } from './dex-data';
 import { Battle, extractChannelMessages } from './battle';
 import { raidBossChoice } from './raid-boss-ai';
 import { raidTeammateChoice } from './raid-teammate-ai';
-import { quizBoost, quizResult } from './quiz-results';
+import { quizBoost, quizResult, quizSpeed } from './quiz-results';
 import type { ChoiceRequest } from './side';
 import type { Pokemon } from './pokemon';
 import type { Species } from './dex-species';
@@ -199,6 +199,10 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 		case 'quizresult':
 			quizResult(this.battle!, message);
 			this.battle!.inputLog.push(`>quizresult ${message}`);
+			break;
+		case 'quizspeed':
+			quizSpeed(this.battle!, message);
+			this.battle!.inputLog.push(`>quizspeed ${message}`);
 			break;
 		case 'quizskill':
 			this.quizskill(message);

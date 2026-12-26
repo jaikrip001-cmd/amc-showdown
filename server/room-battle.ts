@@ -131,6 +131,8 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	quiz: QuizGate.PendingQuiz | null = null;
 	/** Quiz Gate: problems already asked this battle (no repeats) and the running log for the review */
 	quizAsked = new Set<string>();
+	/** Blitz: time spent on this turn's questions, so picking again after a slow answer doesn't restart the clock */
+	quizTime = { rqid: 0, ms: 0 };
 	quizLog: QuizGate.QuizLogEntry[] = [];
 	/** battle-start setup card: 'open' once shown, 'done' once folded away by the first problem */
 	quizSetup: '' | 'open' | 'done' = '';
@@ -1014,6 +1016,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return;
 		}
 
+		if (player.quizTime.rqid !== quiz.rqid) player.quizTime = { rqid: quiz.rqid, ms: 0 };
+		player.quizTime.ms += Math.max(1, Date.now() - quiz.startAt!);
 		let finalChoice = quiz.choice;
 		const outcome = letter && QuizGate.isCorrect(quiz.question, letter) ? 'correct' : letter ? 'wrong' : 'blank';
 		player.quizLog.push({ q: quiz.question, picked: letter, outcome });
@@ -1032,6 +1036,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			}
 		} else if (this.skills) {
 			this.sendSkill(player, 'right', quiz.skill);
+		} else if (this.blitz) {
+			void this.stream.write(`>quizspeed ${player.slot} ${quiz.forSwitch ? 0 : player.quizTime.ms}`);
 		}
 		request.isWait = true;
 		request.choice = finalChoice;

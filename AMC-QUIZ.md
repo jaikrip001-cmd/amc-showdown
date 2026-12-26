@@ -110,7 +110,11 @@ problem. No other format uses those two rounds. The rules for right, wrong, skip
 - **Sent back, not marked wrong:** answers that aren't finished (`6/8`, `17*23`, `2^10`, `sqrt12`) or can't be read. The card says
   why without saying if it's right, and the clock keeps running. This also stops the answer box from doing the arithmetic.
 - **Priority number:** at the start of the turn each player sees their own move's priority and its pieces (`showPriorities` in
-  `sim/battle-counters.ts`). Answers don't change priority.
+  `sim/battle-counters.ts`).
+- **Faster answer, +1 priority:** when both players answer right and both use a move, the faster one's move gets +1 (`raceForPriority` in
+  `sim/quiz-results.ts`, from `>quizspeed p1 [ms]`). Time is counted from when a player's own problem shows up, summed over the turn if they
+  cancel and pick again. It only changes the order: Psychic Terrain and Armor Tail don't block the move. No bonus for a switch, a miss
+  on either side or an exact tie. Mr. Commuting's times are `BLITZ_SHARE` in `server/quiz-bot.ts`; he locks in sooner.
 - **Secret until both moves are in:** what an answer does (`>quizresult`: the message and the boost) is held until the turn starts
   (`BLITZ_EVENTS` in `sim/quiz-results.ts`), because a player who answered right can still Cancel and pick again until the other one
   is done. Countdowns ("has 20 seconds left") only go to the player they're for.

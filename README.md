@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.43** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.44** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -159,8 +159,10 @@ A fast 1v1 format with only MATHCOUNTS Sprint and Countdown problems, about 6,35
 - You type the answer. Any finished form of the exact value counts: `3/4` or `0.75`, `1 1/4`, `2sqrt3`, `3pi`. Units are optional.
 - An answer that isn't finished (`6/8`, `17*23`) or can't be read is sent back so you can fix it, while the clock keeps running.
 - Right and wrong answers do the same as in any 1v1 battle, and switching takes an easier problem.
-- When the turn starts, you see your **priority number**: your move's own priority plus any boost from an ability or Grassy Terrain. The
-  higher number goes first, and Speed breaks ties. Only you see yours. Your answer doesn't change it.
+- **Speed matters:** if you're both right and both use a move, whoever answered faster gets **+1 priority** that turn. Your time starts
+  when your problem shows up, so picking a move quickly doesn't help. If you cancel and pick again, both problems' times add up.
+- When the turn starts, you see your **priority number**: your move's own priority plus any boost from a faster answer, an
+  ability or Grassy Terrain. The higher number goes first, and Speed breaks ties. Only you see yours.
 - Nobody else can see that you answered, or how it went, until both moves are locked in.
 - Your answers count toward your math rating.
 - **Start:** the **Blitz** tab of the `/amchome` card, or Find a battle: **[Gen 9] MATHCOUNTS Blitz** (random teams) or
@@ -478,6 +480,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.44: Faster answers go first in Blitz
+- In **Blitz**, if you both answer right and both use a move, whoever answered faster gets **+1 priority** that turn. The battle log shows both
+  times once the turn starts, and your priority number counts it.
+- Your time starts when your problem shows up. Switching doesn't race, and one right answer against a miss gets no bonus.
+- Mr. Commuting races too: about 25 to 43 seconds on Easy, 16 to 34 on Normal and 9 to 25 on Hard.
 
 ### 2.12.43: Nicknames for Mr. Commuting's aces
 - His signature Pokémon have new nicknames: Rabsca is **Daily Grind**, Orbeetle is **Heavy Burden** (it was EventHorizon) and
@@ -1247,8 +1255,8 @@ Newest first.
 Updates that may come, organized from most to least likely
 1. Last Second Warning, allows you to toggle a warning before your timer runs out.
 2. Custom Time Settings, pick your own time limit or multiplier before a match instead of relying on the host's settings.
-3. Game Modes, to change the way the engine handles questions, like priority based on answer speed for MathCounts or
-   FAMAT team.
+3. Game Modes, to change the way the engine handles questions, like priority based on answer speed for FAMAT team
+   (Blitz has it since 2.12.44).
 4. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or locking
    in the first move after a random roll but giving a larger stat boost to opponent on incorrect, TBD I guess.
 5. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
@@ -1277,7 +1285,7 @@ A few other things you might notice:
 | `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (modes, click-to-pick menus, start buttons, `?` rules tooltips and a Commands view), and what Showdown's own Battle! button does |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe). `>quizskill`: the same for Skills |
 | `sim/battle-counters.ts` | The multiplier counter of Team Raid and Skills, and the priority number of Blitz |
-| `sim/quiz-results.ts`  | What `>quizresult` does, and holding it back until the turn starts in Blitz |
+| `sim/quiz-results.ts`  | What `>quizresult` does. In Blitz: holding it back until the turn starts, and +1 priority for the faster answer (`>quizspeed`) |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |
 | `data/rulesets.ts` | `Skills Mod`: the damage multipliers in battle. `MATHCOUNTS Blitz Mod`: Blitz in any format |

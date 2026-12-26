@@ -18,6 +18,7 @@ export function quizResult(battle: Battle, message: string, now = false) {
 	if (!side) return;
 	if (hold && !now) {
 		hold[side.id] = message;
+		if (outcome !== 'right') delete (battle as any).quizSpeed[side.id];
 		return;
 	}
 	if (outcome === 'blank') {
@@ -81,11 +82,48 @@ export function quizBoost(
 export const BLITZ_EVENTS = {
 	onBegin(this: Battle) {
 		(this as any).quizHold = {};
+		(this as any).quizSpeed = {};
 	},
 	onBeforeTurn(this: Battle) {
 		startBlitzTurn(this);
 	},
 };
+/**
+ * Blitz: `>quizspeed p1 8200`, a right answer for a move that took 8.2 seconds.
+ * 0 is one for switching, which doesn't race.
+ * Like the result, it stays secret until the turn starts.
+ */
+export function quizSpeed(battle: Battle, message: string) {
+	const speeds: { [sideid: string]: number } | undefined = (battle as any).quizSpeed;
+	const [sideid, time] = message.trim().split(/\s+/);
+	if (!speeds || !battle.sides.some(side => side.id === sideid)) return;
+	const ms = Number(time);
+	if (ms > 0) speeds[sideid] = ms;
+	else delete speeds[sideid];
+}
+/** When everyone answered right and uses a move, the fastest one's moves get +1 priority this turn. */
+function raceForPriority(battle: Battle) {
+	const speeds: { [sideid: string]: number } = (battle as any).quizSpeed || {};
+	(battle as any).quizSpeed = {};
+	(battle as any).quizFastest = '';
+	const moves = battle.queue.list.flatMap(action => action.choice === 'move' ? [action] : []);
+	const racers = battle.sides.filter(side => speeds[side.id] && moves.some(action => action.pokemon.side === side));
+	if (racers.length < 2 || racers.length < battle.sides.length) return;
+	racers.sort((a, b) => speeds[a.id] - speeds[b.id]);
+	const [first, second] = racers;
+	if (speeds[first.id] === speeds[second.id]) return;
+	(battle as any).quizFastest = first.id;
+	for (const action of moves) {
+		if (action.pokemon.side !== first) continue;
+		// fractionalPriority is kept when the queue is sorted again mid-turn. It only decides the order, so Psychic Terrain
+		// and abilities like Armor Tail don't block a move for being answered fast.
+		action.fractionalPriority += 1;
+		action.priority += 1;
+	}
+	battle.queue.sort();
+	const seconds = (side: Side) => `${(speeds[side.id] / 1000).toFixed(1)}s`;
+	battle.add('-message', `${first.name} answered faster (${seconds(first)} to ${seconds(second)}): +1 priority this turn!`);
+}
 /** both moves are locked in: say what the answers did */
 export function startBlitzTurn(battle: Battle) {
 	const held: { [sideid: string]: string } = (battle as any).quizHold || {};
@@ -93,5 +131,6 @@ export function startBlitzTurn(battle: Battle) {
 	for (const side of battle.sides) {
 		if (held[side.id]) quizResult(battle, held[side.id], true);
 	}
+	raceForPriority(battle);
 	showPriorities(battle);
 }

@@ -994,6 +994,9 @@ export function renderTypedQuestion(
 	const rules = rulesHtml ? '' : forSwitch ?
 		`Right: you switch. Wrong, skip or timeout: you stay in and use a random move. ` :
 		`Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. `;
+	// only Blitz has no level and no rules of its own
+	const blitz = q.contest === 'mathcounts' && !level && !rulesHtml && !isTarget(q);
+	const race = blitz && !forSwitch ? `Both right: the faster answer gets +1 priority. ` : '';
 	const levelMenu = level ? nextLevelMenu(level, roomid) : '';
 	const calculator = isTarget(q) ? 'Calculators are allowed, as in the real Target round. ' : '';
 	const top = cardTop(`${isTarget(q) ? '&#127919;' : '&#9889;'} ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}`,
@@ -1001,7 +1004,7 @@ export function renderTypedQuestion(
 	return `<div class="infobox" style="position:relative">${top}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		typedNote(note) + cardControls('view-amcquiz', q.id, typedForm(q, roomid)) +
-		`<small>${rules}${calculator}` + (q.contest === 'aime' ?
+		`<small>${rules}${race}${calculator}` + (q.contest === 'aime' ?
 			`The answer is a whole number from 0 to 999. You can also type <code>/answer 42</code>.` :
 			`Any finished form counts, like <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, ` +
 			`<code>2sqrt3</code>, <code>3pi</code>. You can also type <code>/answer 3/4</code>.`) + `</small></div>`;
@@ -1011,7 +1014,8 @@ export function renderTypedQuestion(
 export function renderBlitzIntro(): string {
 	const count = blitzBank().length;
 	return `<div class="infobox"><b>&#9889; MATHCOUNTS Blitz</b><br />Pick a move, then type the answer to a MATHCOUNTS ` +
-		`Sprint or Countdown problem. You have <b>${BLITZ_SECONDS} seconds</b> for each one, whatever your level setting is.` +
+		`Sprint or Countdown problem. You have <b>${BLITZ_SECONDS} seconds</b> for each one, whatever your level setting is. ` +
+		`If you both get it right, whoever answered faster gets <b>+1 priority</b> that turn.` +
 		(count ? '' : `<br /><span style="color:#c0392b">This server has no MATHCOUNTS problems yet, so moves go through ` +
 			`without a question.</span>`) + `</div>`;
 }

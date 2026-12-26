@@ -3268,6 +3268,7 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 		// the problems and the clock are in server/room-battle.ts
 		onBegin() {
 			(this as any).quizHold = {};
+			(this as any).quizSpeed = {};
 		},
 		onBeforeTurn() {
 			this.startBlitzTurn();

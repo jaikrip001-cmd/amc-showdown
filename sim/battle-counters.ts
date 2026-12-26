@@ -97,19 +97,24 @@ export function showPriorities(battle: Battle) {
 	const slowFirst = 'trickroom' in battle.field.pseudoWeather;
 	for (const action of battle.queue.list) {
 		if (action.choice !== 'move') continue;
-		const { pokemon, move, fractionalPriority } = action;
+		const { pokemon, move } = action;
+		// the faster right answer (see raceForPriority in sim/quiz-results.ts)
+		const bonus = (battle as any).quizFastest === pokemon.side.id ? 1 : 0;
+		const fractionalPriority = action.fractionalPriority - bonus;
 		const own = battle.dex.moves.get(move.id).priority;
 		// fractional priority (Quick Claw, Lagging Tail, ...) only counts among moves with the same number
 		const total = Math.round(action.priority - fractionalPriority);
+		const boost = total - bonus - own;
 		const signed = (n: number) => `${n > 0 ? '+' : ''}${n}`;
 		const parts = [`${move.name} <b>${signed(own)}</b>`];
-		if (total !== own) {
+		if (boost) {
 			const source = move.id === 'grassyglide' ? 'Grassy Terrain' : pokemon.getAbility().name;
-			parts.push(`${source} <b>${signed(total - own)}</b>`);
+			parts.push(`${source} <b>${signed(boost)}</b>`);
 		}
+		if (bonus) parts.push(`Faster answer <b>+1</b>`);
 		let tie = `Same number as your opponent: the ${slowFirst ? 'slower' : 'faster'} Pok&eacute;mon goes first`;
 		if (slowFirst) tie += ` (Trick Room)`;
-		if (fractionalPriority) {
+		if (Math.abs(fractionalPriority) > 0.01) {
 			const item = pokemon.getItem();
 			const source = (item as any).onFractionalPriority ? item.name : pokemon.getAbility().name;
 			tie = `${source}: you go ${fractionalPriority > 0 ? 'first' : 'last'} if your opponent has the same number`;
