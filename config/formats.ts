@@ -17,7 +17,7 @@ New sections will be added to the bottom of the specified column.
 The column value will be ignored for repeat sections.
 */
 import { countHit, showBestHit, showHit } from '../sim/battle-counters';
-import { BLITZ_EVENTS } from '../sim/quiz-results';
+import { BLITZ_EVENTS, raceRaid } from '../sim/quiz-results';
 
 /**
  * Team Raid (see server/team-raid.ts): p1-p3 are the raid party, p4 is the boss bot.
@@ -79,6 +79,9 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 		this.traceHits = true;
 		this.add('-message', `A raid boss appears! The raid party wins by knocking it out.`);
 		this.add('-message', `Status conditions and percentage-based moves don't work on the boss.`);
+	},
+	onBeforeTurn() {
+		raceRaid(this);
 	},
 	// after Team Preview, so it counts the 3 Pokemon each player really brings
 	onBattleStart() {

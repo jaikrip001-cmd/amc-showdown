@@ -569,6 +569,8 @@ export interface RoomBattleOptions {
 	raidTest?: string;
 	/** Team Raid: the year of the test (0 = any); defaults to the first player's /raid year */
 	raidYear?: number;
+	/** Team Raid: Standard or Speed Priority; defaults to the first player's /raid mode */
+	raidMode?: TeamRaid.GameMode;
 	/** 1v1 quiz bot: the server plays the last slot as Mr. Commuting */
 	quizBot?: { difficulty: QuizBot.Difficulty, team?: string, signature?: QuizBot.Signature | null };
 }
@@ -685,7 +687,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				// the first player (lobby host, challenger, or first in the Find a battle queue) sets the question set
 				this.raid = new TeamRaid.RaidController(this, options.raidDivision ?? (host ? TeamRaid.getDivision(host.id) : ''),
 					options.raidTest ?? (host ? TeamRaid.getTest(host.id) : ''),
-					options.raidYear ?? (host ? TeamRaid.getYear(host.id) : 0), host?.id || '' as ID);
+					options.raidYear ?? (host ? TeamRaid.getYear(host.id) : 0), host?.id || '' as ID,
+					options.raidMode ?? (host ? TeamRaid.getGameMode(host.id) : 'standard'));
 				this.raid.bossTeam = bossOpts.team;
 				continue;
 			}

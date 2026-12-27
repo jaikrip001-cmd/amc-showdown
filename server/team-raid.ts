@@ -263,6 +263,25 @@ export function parseTeamMode(text: string): TeamMode | null {
 	if (['chosen', 'choose', 'chosenteams', 'own', 'ownteams', 'custom', 'pick', 'my', 'myteam'].includes(t)) return 'chosen';
 	return null;
 }
+/**
+ * How a raid uses the answers. 'standard': a faster right answer only means more damage. 'speed' (Speed Priority): one in
+ * time for the top damage also gives the player's moves +1 priority that turn (see raceRaid in sim/quiz-results).
+ */
+export type GameMode = 'standard' | 'speed';
+export const GAME_MODES: Record<GameMode, string> = { standard: 'Standard', speed: 'Speed Priority' };
+const gameModePrefs = new Map<string, GameMode>();
+export function getGameMode(userid: string): GameMode {
+	return gameModePrefs.get(userid) || 'standard';
+}
+export function setGameMode(userid: string, mode: GameMode) {
+	gameModePrefs.set(userid, mode);
+}
+export function parseGameMode(text: string): GameMode | null {
+	const t = toID(text);
+	if (['standard', 'normal', 'default', 'off'].includes(t)) return 'standard';
+	if (['speed', 'speedpriority', 'priority', 'fast', 'on'].includes(t)) return 'speed';
+	return null;
+}
 /** "2015", "'15", "15" -> 2015; "any" -> 0; anything else -> null */
 export function parseYear(text: string): number | null {
 	const t = text.trim().toLowerCase().replace(/^'/, '');
@@ -531,9 +550,11 @@ function yourPartOnly(label: Label) {
 }
 
 export function renderPart(
-	q: TeamQuestion, label: Label, seconds: number, roomid: string, note = '', badge = ''
+	q: TeamQuestion, label: Label, seconds: number, roomid: string, note = '', badge = '', mode: GameMode = 'standard'
 ): string {
-	const hint = q.mathcounts ? `<small>Calculators are allowed, as in the real Team round.</small>` : ``;
+	const hints = q.mathcounts ? [`Calculators are allowed, as in the real Team round.`] : [];
+	if (mode === 'speed') hints.unshift(`Speed Priority: right within ${Math.floor(speedTiers(seconds)[0][0])}s gives your move +1 priority.`);
+	const hint = hints.length ? `<small>${hints.join('<br />')}</small>` : ``;
 	return `<div class="infobox"><b>&#9876;&#65039; Raid round: you answer ${partName(label)}!</b> ` +
 		`<small>(your move is picked: answer to land it)</small> ` +
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`} &middot; ${seconds}s</small>` +
@@ -741,6 +762,8 @@ interface Round {
 	num: number;
 	/** 'parts': the players split one question's parts A-C; 'whole': each player gets their own question */
 	kind: 'parts' | 'whole';
+	/** the game mode when the round started: a change waits for the next one */
+	mode: GameMode;
 	/** the question (in a 'whole' round, the first player's) */
 	q: TeamQuestion;
 	/** slot -> the question and part they answer */
@@ -818,12 +841,16 @@ export class RaidController {
 	bossTeam = '';
 	/** players who have the "Invite from active" list open, while the raid waits for its third player */
 	inviteOpen = new Set<ID>();
-	constructor(battle: RoomBattle, division = '', test = '', year = 0, host = '' as ID) {
+	mode: GameMode;
+	constructor(
+		battle: RoomBattle, division = '', test = '', year = 0, host = '' as ID, mode: GameMode = 'standard'
+	) {
 		this.battle = battle;
 		this.division = division;
 		this.test = test;
 		this.year = year;
 		this.host = host;
+		this.mode = mode;
 		this.clock = battle.rated ? null : QuizTime.getClock(host);
 	}
 	/** How long a player gets for their part, or the whole question, in this raid. */
@@ -842,6 +869,13 @@ export class RaidController {
 		const host = this.host && this.battle.playerTable[this.host];
 		// nobody to ask (no host, or the host left the battle): any party member can
 		return !host || userid === this.host;
+	}
+	/** Change the game mode mid-raid, from the next round. */
+	setMode(mode: GameMode) {
+		if (this.mode === mode) return;
+		this.mode = mode;
+		this.battle.room.add(`|-message|Game mode from the next round: ${GAME_MODES[mode]}.`);
+		this.showFilterCard(true);
 	}
 	/** Change the question pool mid-raid; it applies from the next round (or now, if nobody has started this one). */
 	setFilter(division: string, test: string, year = 0) {
@@ -875,26 +909,26 @@ export class RaidController {
 	showFilterCard(change = false) {
 		const host = this.host && this.battle.playerTable[this.host];
 		const head = `<b>&#128218; Raid questions:</b> ${esc(this.setText())}`;
-		const when = `<small>A change applies from the next round, or right away if nobody has answered yet.</small>`;
+		const when = `<small>New questions apply from the next round, or right away if nobody has answered yet. A new game mode waits for the next round.</small>`;
 		const menus = renderFilterMenus(this.division, this.test, this.year, this.battle.roomid);
 		const verb = change ? 'uhtmlchange' : 'uhtml';
 		if (host) {
 			this.battle.room.add(`|${verb}|raidfilter|<div class="infobox">${head} <small>(set by ${esc(this.hostName())}, ` +
-				`the raid host)</small></div>`).update();
+				`the raid host)</small>${renderGameMode(this.mode, false)}</div>`).update();
 			host.sendRoom(`|${verb}|raidfilterhost|${this.hostCard()}`);
 		} else {
 			this.battle.room.add(`|${verb}|raidfilter|<div class="infobox">${head} <small>(any player can change it)</small>` +
-				`${menus}${when}</div>`).update();
+				`${menus}${renderGameMode(this.mode, true, this.battle.roomid)}${when}</div>`).update();
 		}
 	}
 
 	/** The host's own copy of the question-set card, with the menus. */
 	hostCard() {
 		const head = `<b>&#128218; Raid questions:</b> ${esc(this.setText())}`;
-		const when = `<small>A change applies from the next round, or right away if nobody has answered yet.</small>`;
+		const when = `<small>New questions apply from the next round, or right away if nobody has answered yet. A new game mode waits for the next round.</small>`;
 		const menus = renderFilterMenus(this.division, this.test, this.year, this.battle.roomid);
 		return `<div class="infobox">${head} <small>(you're the host: pick below and it's set for everyone)</small>` +
-			`${menus}${when}</div>`;
+			`${menus}${renderGameMode(this.mode, true, this.battle.roomid)}${when}</div>`;
 	}
 
 	/**
@@ -1066,7 +1100,7 @@ export class RaidController {
 		});
 		const now = Date.now();
 		const round: Round = this.round = {
-			num, kind, q, assign, open: new Map(), held: new Map(), results: new Map(), speed: new Map(),
+			num, kind, mode: this.mode, q, assign, open: new Map(), held: new Map(), results: new Map(), speed: new Map(),
 			startAt: now, endAt: now + this.secondsFor(q) * 1000, timeout: null, ticker: null, meteor: null, done: false,
 			skipped: new Set(), bots: new Map(),
 		};
@@ -1154,7 +1188,7 @@ export class RaidController {
 	/** A player's question card, with the multiplier of the move they've picked. */
 	partCard(player: RoomBattlePlayer, round: Round, pq: PartQuestion) {
 		pq.badge = HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, pq.choice));
-		return renderPart(pq.q, pq.label, pq.total, this.battle.roomid, pq.note, this.badgeFor(player, round, pq));
+		return renderPart(pq.q, pq.label, pq.total, this.battle.roomid, pq.note, this.badgeFor(player, round, pq), round.mode);
 	}
 	badgeFor(player: RoomBattlePlayer, round: Round, pq: PartQuestion, big = false) {
 		const hit = HitBadge.pickedHit(player.hitPreviews, pq.choice);
@@ -1514,7 +1548,10 @@ export class RaidController {
 			this.battle.room.add(`|html|<div class="infobox"><small>Raid round ${round.num}${head}: ${parts.join(', ')}</small></div>`);
 		}
 		const speed = [...round.speed].map(([slot, m]) => `${slot}=${m}`).join(' ');
-		void this.battle.stream.write(`>raidmult ${mult} ${meteor ? right : '-'}${speed ? ` ${speed}` : ''}`);
+		// only a right answer in time for the top damage has that multiplier
+		const fast = round.mode === 'speed' ? [...round.speed].filter(([, m]) => m === SPEED_TIERS[0][1]).map(([slot]) => slot) : [];
+		void this.battle.stream.write(`>raidmult ${mult} ${meteor ? right : '-'}${speed ? ` ${speed}` : ''}` +
+			`${fast.length ? ` first=${fast.join(',')}` : ''}`);
 		for (const [slot, choice] of round.held) {
 			const player = this.battle[slot as 'p1'];
 			if (player?.request.isWait !== true) continue;
@@ -1695,7 +1732,7 @@ export class RaidController {
 		const lobby: RaidLobby = {
 			host, roomid: this.battle.roomid, division: this.division, test: this.test, year: this.year,
 			members: [host, ...want.filter(id => id !== host)],
-			bots: this.party().map(p => p.raidBot).filter(id => id !== null),
+			bots: this.party().map(p => p.raidBot).filter(id => id !== null), mode: this.mode,
 		};
 		if (this.ownTeams()) {
 			// an own-teams raid stays one: everyone keeps the team they brought
@@ -1750,6 +1787,7 @@ export interface RaidLobby {
 	inviteOpen?: Set<ID>;
 	/** random teams (the default), or each player picks their own */
 	teams?: TeamMode;
+	mode?: GameMode;
 	/** chosen teams: the validated team of each member who has picked one */
 	picked?: Map<ID, PickedTeam>;
 	/** chosen teams: members whose client has the team window open */
@@ -1935,14 +1973,27 @@ export function sendLobbyCard(lobby: RaidLobby, userid: ID, repost = false) {
 	if (room) Users.get(userid)?.sendTo(room, `|${type}|teamraid-${lobby.host}|${renderLobby(lobby, '', userid)}`);
 }
 
-/** The Random / Chosen buttons; each sends `cmd random` or `cmd chosen`. */
-export function renderTeamToggle(current: TeamMode | undefined, cmd: string) {
-	return ([['random', 'Random teams'], ['chosen', 'Chosen teams']] as const).map(([mode, label]) => {
-		const active = (current || 'random') === mode;
-		return `<button class="button" name="send" value="${esc(`${cmd} ${mode}`)}"` +
+/** Buttons for a choice, with the current one in blue; each sends `cmd value`. */
+function renderToggle(options: [value: string, label: string][], current: string, cmd: string) {
+	return options.map(([value, label]) => {
+		const active = current === value;
+		return `<button class="button" name="send" value="${esc(`${cmd} ${value}`)}"` +
 			`${active ? ' style="background:#2f6fd6;color:#fff;text-shadow:none;border-color:#1f4f9e;font-weight:bold"' : ''}>` +
 			`${active ? '&#10003; ' : ''}${label}</button>`;
 	}).join(' ');
+}
+
+/** The Random / Chosen buttons; each sends `cmd random` or `cmd chosen`. */
+export function renderTeamToggle(current: TeamMode | undefined, cmd: string) {
+	return renderToggle([['random', 'Random teams'], ['chosen', 'Chosen teams']], current || 'random', cmd);
+}
+/** The game mode row of a raid's card: buttons for the host, the name for everyone else. */
+export function renderGameMode(mode: GameMode | undefined, canChange: boolean, roomid = '') {
+	const current = mode || 'standard';
+	const cmd = `${roomid ? `/msgroom ${roomid},` : ''}/raid mode`;
+	const value = canChange ? renderToggle(Object.entries(GAME_MODES), current, cmd) : `<b>${GAME_MODES[current]}</b>`;
+	const note = `<small>(${canChange ? `${GAME_MODES.speed}: ` : ``}a right answer in time for 2x damage also gets +1 priority)</small>`;
+	return `<div style="margin:4px 0">Game mode: ${value}${canChange || current === 'speed' ? ` ${note}` : ``}</div>`;
 }
 
 /** Add and Remove buttons for the teammate bots. `prefix` sends them to a battle room, where bots can only be added. */
@@ -1990,6 +2041,7 @@ export function renderLobby(lobby: RaidLobby, closed = '', viewer: ID = '') {
 		`${renderFilterMenus(lobby.division, lobby.test, lobby.year)}<small>(only ${names[0] || lobby.host} can change these; ` +
 		`click a menu, then an option)</small><br />` +
 		`<div style="margin:4px 0">Teams: ${teamsRow}</div>` +
+		renderGameMode(lobby.mode, viewerIn && viewer === lobby.host) +
 		botsRow +
 		`<button class="button" name="send" value="/raid join ${lobby.host}">Join</button> ` +
 		`<button class="button" name="send" value="/raid leave">Leave</button>` +
@@ -2093,7 +2145,8 @@ export function renderInvite(lobby: RaidLobby, from: string) {
 	const bots = (lobby.bots || []).map(id => `${RaidBots.RAID_BOTS[id].name} (bot)`);
 	return `<div class="infobox"><b>&#9876;&#65039; ${esc(from)} invited you to a Team Raid</b> ` +
 		`<small>${esc(setName(lobby.division, lobby.test, lobby.year))} questions${lobbyTime(lobby)}, ` +
-		`${lobby.teams === 'chosen' ? `your own team (${OWN_TEAM_RULES})` : `random teams`}</small><br />` +
+		`${lobby.teams === 'chosen' ? `your own team (${OWN_TEAM_RULES})` : `random teams`}` +
+		`${lobby.mode === 'speed' ? `, ${GAME_MODES.speed}` : ``}</small><br />` +
 		`Players (${partySize(lobby)}/3): ${[...names, ...bots].join(', ')}<br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}"><b>Join</b></button> ` +
 		`<button class="button" name="send" value="/raid decline ${lobby.host}">Can't now</button></div>`;
@@ -2201,6 +2254,7 @@ export function startRaid(lobby: RaidLobby) {
 		raidDivision: lobby.division,
 		raidTest: lobby.test,
 		raidYear: lobby.year || 0,
+		raidMode: lobby.mode || 'standard',
 		challengeType: 'challenge',
 		rated: 0,
 	} as any);

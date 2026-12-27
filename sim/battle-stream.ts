@@ -410,6 +410,7 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 	 * Team Raid: `>raidmult 1.5 2 p1=2 p2=0.5 p3=0` sets the party's damage multiplier against the boss for this turn.
 	 * The second word is how many players got the Team Meteor question right (`-` if there was no Team Meteor),
 	 * for the message. Each `pN=x` is that player's multiplier from answer speed, on top of the Team Meteor one.
+	 * `first=p1,p3` (Speed Priority): these players answered fast enough for +1 priority this turn.
 	 */
 	raidmult(message: string) {
 		const battle = this.battle!;
@@ -419,8 +420,13 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 		(battle as any).raidDamageMod = mult;
 		const speed: Record<string, number> = {};
 		const shown: string[] = [];
+		(battle as any).raidFirst = [];
 		for (const arg of speedArgs) {
 			const [slot, value] = arg.split('=');
+			if (slot === 'first') {
+				(battle as any).raidFirst = value.split(',');
+				continue;
+			}
 			const m = parseFloat(value);
 			const side = /^p[1-4]$/.test(slot) ? battle.sides[parseInt(slot.slice(1)) - 1] : null;
 			if (!side || !(m >= 0 && m <= 10)) continue;

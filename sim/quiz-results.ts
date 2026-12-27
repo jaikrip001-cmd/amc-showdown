@@ -105,6 +105,33 @@ export function quizSpeed(battle: Battle, message: string) {
 	if (ms > 0) speeds[sideid] = ms;
 	else delete speeds[sideid];
 }
+/** These sides' moves get +1 priority this turn. Returns the sides that have a move to use it on. */
+function addPriority(battle: Battle, sides: Side[]) {
+	const helped = new Set<Side>();
+	for (const action of battle.queue.list) {
+		if (action.choice !== 'move' || !sides.includes(action.pokemon.side)) continue;
+		// fractionalPriority is kept when the queue is sorted again mid-turn. It only decides the order, so Psychic Terrain
+		// and abilities like Armor Tail don't block a move for being answered fast.
+		action.fractionalPriority += 1;
+		action.priority += 1;
+		helped.add(action.pokemon.side);
+	}
+	battle.queue.sort();
+	return sides.filter(side => helped.has(side));
+}
+/**
+ * Team Raid with Speed Priority: everyone who answered fast enough (`first=` in `>raidmult`) moves with +1 priority.
+ * They race the boss, not each other. BeforeTurn runs once for each active Pokemon, so the first one uses the list up.
+ */
+export function raceRaid(battle: Battle) {
+	const first: string[] = (battle as any).raidFirst || [];
+	(battle as any).raidFirst = [];
+	if (!first.length) return;
+	const names = addPriority(battle, battle.sides.filter(side => first.includes(side.id))).map(side => side.name);
+	if (!names.length) return;
+	const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+	battle.add('-message', `Fast answer${names.length > 1 ? 's' : ''}! ${list} get${names.length > 1 ? '' : 's'} +1 priority this turn.`);
+}
 /** When everyone answered right and uses a move, the fastest one's moves get +1 priority this turn. */
 function raceForPriority(battle: Battle) {
 	const speeds: { [sideid: string]: number } = (battle as any).quizSpeed || {};
@@ -117,14 +144,7 @@ function raceForPriority(battle: Battle) {
 	const [first, second] = racers;
 	if (speeds[first.id] === speeds[second.id]) return;
 	(battle as any).quizFastest = first.id;
-	for (const action of moves) {
-		if (action.pokemon.side !== first) continue;
-		// fractionalPriority is kept when the queue is sorted again mid-turn. It only decides the order, so Psychic Terrain
-		// and abilities like Armor Tail don't block a move for being answered fast.
-		action.fractionalPriority += 1;
-		action.priority += 1;
-	}
-	battle.queue.sort();
+	addPriority(battle, [first]);
 	const seconds = (side: Side) => `${(speeds[side.id] / 1000).toFixed(1)}s`;
 	battle.add('-message', `${first.name} answered faster (${seconds(first)} to ${seconds(second)}): +1 priority this turn!`);
 }

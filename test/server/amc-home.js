@@ -94,6 +94,21 @@ describe('/amchome card', () => {
 		}
 	});
 
+	it('has the game mode menu on Team Raid only', async () => {
+		await run('/amchome');
+		for (const mode of ['battle', 'skills', 'blitz']) {
+			await run(`/amchome mode ${mode}`);
+			assert(!sent.at(-1).includes('Game mode'), mode);
+		}
+		await run('/amchome mode raid');
+		assert.match(sent.at(-1), /<small>Game mode:<\/small> <b>Standard<\/b>/);
+		await run('/amchome raidmode speed');
+		assert.match(sent.at(-1), /<small>Game mode:<\/small> <b>Speed Priority<\/b>/);
+		await run('/amchome view gamemoderules');
+		assert.match(sent.at(-1), /\+1 priority/);
+		await run('/amchome raidmode standard');
+	});
+
 	it('has the problem sets in a dropdown, with the FAMAT menus under it', async () => {
 		await run('/amchome');
 		for (const mode of ['battle', 'skills']) {

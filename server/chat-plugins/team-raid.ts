@@ -65,7 +65,8 @@ function openLobby(user: User, room: Room) {
 		({ division, test, year } = fitFilter(division, test, year, true));
 	} catch {}
 	const lobby: TeamRaid.RaidLobby = {
-		host: user.id, roomid: room.roomid, division, test, year, members: [user.id], teams: TeamRaid.getTeamMode(user.id),
+		host: user.id, roomid: room.roomid, division, test, year, members: [user.id],
+		teams: TeamRaid.getTeamMode(user.id), mode: TeamRaid.getGameMode(user.id),
 	};
 	TeamRaid.lobbies.set(user.id, lobby);
 	if (!user.inRooms.has(room.roomid)) void user.tryJoinRoom(room.roomid, user.connections[0]);
@@ -158,7 +159,8 @@ export const commands: Chat.ChatCommands = {
 				({ test, year } = fitFilter(division, test, year, true));
 			} catch {}
 			const lobby: TeamRaid.RaidLobby = {
-				host: user.id, roomid: room.roomid, division, test, year, members: [user.id], teams: TeamRaid.getTeamMode(user.id),
+				host: user.id, roomid: room.roomid, division, test, year, members: [user.id],
+				teams: TeamRaid.getTeamMode(user.id), mode: TeamRaid.getGameMode(user.id),
 			};
 			TeamRaid.lobbies.set(user.id, lobby);
 			room.add(`|uhtml|teamraid-${user.id}|${TeamRaid.renderLobby(lobby)}`).update();
@@ -231,6 +233,29 @@ export const commands: Chat.ChatCommands = {
 			TeamRaid.setLobbyTeams(hosted, mode);
 			const error = TeamRaid.startIfReady(hosted);
 			if (error) throw new Chat.ErrorMessage(`Couldn't start the raid: ${error}`);
+		},
+		/** Standard or Speed Priority, for the raid or lobby you host and the ones you open later. */
+		gamemode: 'mode',
+		mode(target, room, user) {
+			const raid = room?.battle?.playerTable[user.id] ? room.battle.raid : null;
+			const lobby = raid ? null : TeamRaid.findLobby(user.id);
+			if (!target.trim()) {
+				const now = (raid || lobby)?.mode || TeamRaid.getGameMode(user.id);
+				return this.sendReply(`Game mode: ${TeamRaid.GAME_MODES[now]}. Change it with /raid mode standard or /raid mode speed.`);
+			}
+			const mode = TeamRaid.parseGameMode(target);
+			if (!mode) throw new Chat.ErrorMessage(`Usage: /raid mode standard, or /raid mode speed`);
+			if (raid && !raid.canChangeFilter(user.id)) {
+				throw new Chat.ErrorMessage(`Only ${raid.hostName()}, the raid host, can change the game mode.`);
+			}
+			if (lobby && lobby.host !== user.id) {
+				throw new Chat.ErrorMessage(`Only the raid host picks the game mode for this lobby.`);
+			}
+			TeamRaid.setGameMode(user.id, mode);
+			if (raid) return raid.setMode(mode);
+			if (!lobby) return this.sendReply(`Raids you start will use ${TeamRaid.GAME_MODES[mode]}.`);
+			lobby.mode = mode;
+			TeamRaid.updateLobbyCard(lobby);
 		},
 		/** Chosen teams: open the client's team window (again). */
 		pickteam: 'team',
@@ -536,6 +561,8 @@ export const commands: Chat.ChatCommands = {
 		`/raid join [host] - Join a raid lobby (or click Join). The battle starts when the third player joins.`,
 		`/raid teams [random|chosen] - Random teams for everyone (the default), or chosen: each player picks one of their ` +
 		`own teams, and the raid starts once all 3 have. For the lobby you host and later ones.`,
+		`/raid mode [standard|speed] - The game mode for raids you host. Speed Priority: a right answer in time for 2x damage ` +
+		`(25s, or 40s on MATHCOUNTS) also gives your move +1 priority that turn.`,
 		`Chosen teams: ${TeamRaid.OWN_TEAM_RULES}. Doubles Ubers rules otherwise.`,
 		`/raid team - In a chosen-teams lobby, opens the window to pick or change your team.`,
 		`/raid with [name], [name] - The quick way: opens a raid lobby and PMs both of them a Join button. ` +

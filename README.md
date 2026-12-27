@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.13.0** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.13.1** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -250,6 +250,11 @@ up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Tea
   move after 2 minutes gets a random one at 0.5x, so one away player can't stall the raid.
 - **MATHCOUNTS Team questions** (**MATHCOUNTS Team** in the **Problems** menu of the `/amchome` card's Team Raid tab, or MATHCOUNTS as the division) are played whole, with 120 seconds: within 40s 2x, within
   80s 1x, after that 0.5x. An unfinished answer like `6/8` is sent back to fix. No Team Meteor.
+- **Game mode**, the host's pick for the party:
+  - **Standard** (default): a faster right answer means more damage, as above.
+  - **Speed Priority**: a right answer in time for 2x also gives your move **+1 priority** that turn, so it goes before the boss's usual moves
+    however fast the boss is. Everyone who's fast enough gets it, bots included. Moves with the same priority still go by Speed, so
+    a boss using a +1 move like Quick Attack can tie you.
 - **Team Meteor**: all three get 30 seconds to answer the question's final answer (the parts put together, like
   "DC/AB"), or part D when the key only has the parts. 1 right gives the party 1.25x
   damage that turn, 2 right 1.5x, all 3 right 3x, on top of each player's speed bonus. No part D, no Team Meteor.
@@ -275,6 +280,7 @@ Starting one:
 | Again                  | After a raid, everyone clicks **Raid again** for a new one with the same party                  |
 | Lobby                  | `/raid new [division]` in a chat room; others click **Join**, or you `/raid invite name` them   |
 | Random or chosen teams | The **Teams** menu on the `/amchome` card or the buttons on your lobby card (or `/raid teams chosen`). Chosen: each player picks one of their own teams in the window that opens, and the raid starts once all 3 have |
+| Game mode              | The **Game mode** menu on the `/amchome` card, the buttons on your lobby card or in the battle (or `/raid mode speed`, `/raid mode standard`). A change during a raid starts with the next round |
 | Invite from active     | The dropdown on the Team Raid tab or on your raid's card: everyone online, labeled Free, In a battle, Away...; click **Invite** |
 
 **The question set is the host's pick for the whole party** (the lobby host, the challenger, or in Find a battle the
@@ -503,6 +509,15 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.13.1: Fast answers go first in Team Raid
+- Team Raid has a **Game mode** menu for the host, on the `/amchome` card, the lobby card and the card in the battle. **Standard** is how raids
+  worked until now, and stays the default.
+- **Speed Priority**: a right answer in time for 2x damage (25 seconds, or 40 on MATHCOUNTS) also gives your move **+1 priority** that turn, so
+  you can go before a faster boss. All three of you can get it in the same turn, bots included. The damage is the same as in Standard.
+- If the host sets their own time for the raid, the limit scales with it, like the damage limits do.
+- The question card reminds you of the time limit, and the battle log says who got the priority. `/raid mode speed` works too.
+- Game Modes is off the [Future Updates](#future-updates) list.
 
 ### 2.13.0: Time warning, and your own time
 - **Time warning**: the clock under a problem flashes red when 10 seconds are left. The new **Time warning** menu on the `/amchome` card
@@ -1344,13 +1359,11 @@ Newest first.
 ## Future Updates
 
 Updates that may come, organized from most to least likely
-1. Game Modes, to change the way the engine handles questions, like priority based on answer speed for FAMAT team
-   (Blitz has it since 2.12.44).
-2. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or locking
+1. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or locking
    in the first move after a random roll but giving a larger stat boost to opponent on incorrect, TBD I guess.
-3. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
+2. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
    currently not a priority.
-4. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
+3. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
    so don't be surprised if it never comes. It would also allow a true click-the-question-to-fill-the-screen mode, since
    the current Fullscreen tab is a workaround within the official client.
 
@@ -1378,7 +1391,7 @@ A few other things you might notice:
 | `server/quiz-time.ts` | New: each player's own time for problems, and the warning before it runs out |
 | `server/hit-badge.ts` | New: draws that number on the problem card and the Fullscreen tab |
 | `sim/raid-log.ts` | New: Team Raid's log says things that cover the whole party once |
-| `sim/quiz-results.ts`  | What `>quizresult` does. In Blitz: holding it back until the turn starts, and +1 priority for the faster answer (`>quizspeed`) |
+| `sim/quiz-results.ts`  | What `>quizresult` does. In Blitz: holding it back until the turn starts, and +1 priority for the faster answer (`>quizspeed`). In Team Raid's Speed Priority: +1 priority for every fast answer |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |
 | `data/rulesets.ts` | `Skills Mod`: the damage multipliers in battle. `MATHCOUNTS Blitz Mod`: Blitz in any format |
@@ -1395,8 +1408,8 @@ A few other things you might notice:
 | `server/quiz-ratings.ts` | New: math, battle and question ratings, worked out from the saved answers and ranked results; rating-matched picking |
 | `tools/amc-importer/` | New: crops the AMC and AIME problems and reads their keys |
 | `tools/famat-importer/` | New: crops FAMAT Individual and Team tests (text PDFs, and scans through Tesseract OCR), their worked solutions, and reads their keys |
-| `server/team-raid.ts` | New: Team Raid rounds, Team Meteor, the boss, the division and competition filters, the recap |
-| `server/chat-plugins/team-raid.ts` | New: `/raid new`, `/raid invite`, `/raid division`, `/raid test`, `/raid year`, `/raid set` and the lobby |
+| `server/team-raid.ts` | New: Team Raid rounds, Team Meteor, the boss, the division and competition filters, the game mode, the recap |
+| `server/chat-plugins/team-raid.ts` | New: `/raid new`, `/raid invite`, `/raid division`, `/raid test`, `/raid year`, `/raid set`, `/raid mode` and the lobby |
 | `server/quiz-answers.ts` | New: saved answers, and the too-fast and guessing checks |
 | `server/onboarding.ts` | New: who is a new player, and the tip in their first battle |
 | `server/quiz-history.ts` | New: every question each player has answered, worked out from the saved answers |

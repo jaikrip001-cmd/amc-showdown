@@ -264,6 +264,48 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('Speed Priority', () => {
+		function raid(moves = ['tackle', 'splash']) {
+			const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
+				[{ species: 'Shuckle', moves }, { species: 'Pyukumuku', moves }],
+				[{ species: 'Magikarp', moves: ['tackle'] }],
+				[{ species: 'Pyukumuku', moves: ['tackle'] }],
+				[{ species: 'Regieleki', moves: ['splash', 'quickattack'] }],
+			]);
+			battle.p1.name = 'Ann';
+			battle.p3.name = 'Cal';
+			return battle;
+		}
+		/** sends the round's multipliers, plays the turn and returns who moved, in order */
+		function turn(battle, mult, p1 = 'move 1', boss = 'move splash') {
+			const stream = Object.create(require('../../dist/sim/battle-stream').BattleStream.prototype);
+			stream.battle = battle;
+			stream.raidmult(mult);
+			const from = battle.log.length;
+			battle.makeChoices(p1, 'move 1', 'move 1', boss);
+			return battle.log.slice(from).filter(line => line.startsWith('|move|')).map(line => line.slice(6, 8)).join(' ');
+		}
+		const message = battle => battle.log.filter(line => line.includes('+1 priority'));
+
+		it('moves the fast answers ahead of a faster boss, for that turn only', () => {
+			const battle = raid();
+			assert.equal(turn(battle, '1 - p1=2 p2=1 p3=2 first=p1,p3'), 'p3 p1 p4 p2');
+			assert.deepEqual(message(battle), ['|-message|Fast answers! Ann and Cal get +1 priority this turn.']);
+			assert.equal(turn(battle, '1 - p1=2 p2=1 p3=2'), 'p4 p2 p3 p1');
+			assert.equal(message(battle).length, 1);
+		});
+
+		it('is one step: a boss with a +1 move ties, and its Speed decides', () => {
+			assert.equal(turn(raid(), '1 - p1=2 first=p1', 'move 1', 'move quickattack 1'), 'p4 p1 p2 p3');
+		});
+
+		it('does nothing, and says nothing, for someone who switches', () => {
+			const battle = raid();
+			assert.equal(turn(battle, '1 - p1=2 first=p1', 'switch 2'), 'p4 p2 p3');
+			assert.deepEqual(message(battle), []);
+		});
+	});
+
 	describe('party-wide moves', () => {
 		function raid(moves) {
 			return common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
@@ -628,11 +670,11 @@ describe('Team Raid', () => {
 			TeamRaid.reloadBank();
 		});
 
-		function create(division) {
+		function create(division, bossTeam = boss) {
 			room = Rooms.createBattle({
 				format: TeamRaid.RANDOM_FORMAT_ID,
 				players: users.map(user => ({ user, team: party })),
-				raidBoss: { name: TeamRaid.BOSS_NAME, team: boss },
+				raidBoss: { name: TeamRaid.BOSS_NAME, team: bossTeam },
 				raidDivision: division,
 				challengeType: 'challenge',
 			});
@@ -722,6 +764,87 @@ describe('Team Raid', () => {
 			assert.equal(battle.turn, 2);
 			const review = battle.raid.logs.get('p1');
 			assert.equal(review.length, 2);
+		});
+
+		it('Speed Priority: only right answers in time for 2x go first, and a new mode waits for the next round', async () => {
+			// no Team Meteor, and a boss that can't knock anyone out
+			create('Geometry', 'Snorlax||leftovers||splash|Adamant|252,252,4,,,|||||100');
+			const written = [];
+			const write = battle.stream.write.bind(battle.stream);
+			battle.stream.write = data => {
+				if (data.startsWith('>raidmult')) written.push(data);
+				return write(data);
+			};
+			for (const user of users) {
+				Users.users.set(user.id, user);
+				user.joinRoom(room.roomid);
+			}
+			const run = (user, message) => Chat.parse(message, room, user, user.connections[0]);
+			const key = { A: '1', B: '2', C: '3' };
+			const play = async () => {
+				for (const user of users) battle.choose(user, 'move 1');
+				const round = battle.raid.round;
+				round.open.get('p2').startAt -= 30 * 1000;
+				battle.answer(users[0], key[round.assign.get('p1').label]);
+				battle.answer(users[1], key[round.assign.get('p2').label]); // right, but only in time for 1x
+				battle.answer(users[2], '999');
+				await sleep(100);
+				return written.at(-1);
+			};
+			try {
+				await sleep(50);
+				await run(users[1], '/raid mode speed');
+				assert.equal(battle.raid.mode, 'standard', 'only the host can change it');
+				await run(users[0], '/raid mode speed');
+				assert.equal(battle.raid.mode, 'speed');
+				assert.equal(await play(), '>raidmult 1 - p1=2 p2=1 p3=0', 'this round had already started');
+				await sleep(50);
+				assert.equal(await play(), '>raidmult 1 - p1=2 p2=1 p3=0 first=p1');
+				assert.match(log(), /Fast answer! Raider 1 gets \+1 priority this turn\./);
+				// the limit follows the host's own time: 30 seconds is within 2x when everyone has twice as long
+				Object.assign(battle.raid, { clock: { scale: 2 } });
+				await sleep(50);
+				assert.equal(await play(), '>raidmult 1 - p1=2 p2=2 p3=0 first=p1,p2');
+			} finally {
+				TeamRaid.setGameMode(users[0].id, 'standard');
+			}
+		});
+
+		it('Speed Priority: is set on the lobby by its host, and Raid again keeps it', async () => {
+			const lobbyRoom = Rooms.createChatRoom('raidtest8', 'Raid Test 8', {});
+			for (const user of users) {
+				Users.users.set(user.id, user);
+				user.joinRoom(lobbyRoom.roomid);
+			}
+			const [host, friend, other] = users;
+			const run = (user, message) => Chat.parse(message, lobbyRoom, user, user.connections[0]);
+			const raidOf = not => [...Rooms.rooms.values()].find(r => r !== not && r.battle?.raid && r.battle.playerTable[other.id]);
+			let made, next;
+			try {
+				await run(host, '/raid new');
+				const lobby = TeamRaid.lobbies.get(host.id);
+				assert.equal(lobby.mode, 'standard', 'raids stay as they were by default');
+				await run(friend, `/raid join ${host.id}`);
+				await run(friend, '/raid mode speed');
+				assert.equal(lobby.mode, 'standard');
+				await run(host, '/amchome raidmode speed');
+				assert.equal(lobby.mode, 'speed');
+				assert.match(TeamRaid.renderLobby(lobby), /Game mode: <b>Speed Priority<\/b>/);
+				assert.match(TeamRaid.renderLobby(lobby, '', host.id), /value="\/raid mode standard"/);
+				await run(other, `/raid join ${host.id}`);
+				made = raidOf();
+				assert.equal(made.battle.raid.mode, 'speed');
+				made.battle.end(TeamRaid.BOSS_NAME);
+				for (const user of users) assert.equal(made.battle.raid.again(user), null);
+				next = raidOf(made);
+				assert.equal(next.battle.raid.mode, 'speed');
+			} finally {
+				made?.destroy();
+				next?.destroy();
+				TeamRaid.setGameMode(host.id, 'standard');
+				TeamRaid.lobbies.delete(host.id);
+				lobbyRoom.destroy();
+			}
 		});
 
 		it('keeps going for several rounds', async () => {

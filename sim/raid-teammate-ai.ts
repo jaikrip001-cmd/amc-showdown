@@ -98,7 +98,8 @@ export function teammateDamage(
 		basePower = 20 + 20 * Object.values(mon.boosts).reduce((sum, b) => sum + Math.max(b, 0), 0);
 		break;
 	case 'boltbeak': case 'fishiousrend':
-		if (speedOf(battle, mon) > speedOf(battle, boss)) factor *= 2;
+		// a fast answer's +1 priority goes first too (see raceRaid in quiz-results)
+		if ((battle as any).raidFirst?.includes(mon.side.id) || speedOf(battle, mon) > speedOf(battle, boss)) factor *= 2;
 		break;
 	case 'electrodrift':
 		if (battle.dex.getEffectiveness(type, boss) > 0) factor *= 1.33;

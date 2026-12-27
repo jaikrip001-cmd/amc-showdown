@@ -23,7 +23,7 @@ import * as AmcVersion from '../amc-version';
 
 type Mode = 'battle' | 'skills' | 'blitz' | 'raid';
 const MODE_NAMES: Record<Mode, string> = { battle: '1v1 Battle', skills: 'Skills', blitz: 'Blitz', raid: 'Team Raid' };
-type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules' | 'chosenrules' | 'timerules';
+type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules' | 'gamemoderules' | 'chosenrules' | 'timerules';
 type View = 'main' | 'commands' | HelpView;
 /** roomid: the room the card was last shown in */
 interface HomeState {
@@ -322,6 +322,7 @@ const RAID_RULES = [
 	`Each round is one FAMAT Team question. Each player answers their own part (A, B or C), ` +
 	`free response like <code>3/4</code>. Right = your move lands: 2x damage within 25 seconds, 1x within 50, 0.5x after that. ` +
 	`Skip or timeout = a random move at 0.5x. Wrong = a random move that does no damage to the boss.`,
+	`With <b>Game mode</b> on Speed Priority, a right answer in time for 2x also gives your move +1 priority.`,
 	`The number next to the answer box is what multiplies your move's damage if you're right.`,
 	`If the question has a part D, everyone gets ${TeamRaid.METEOR_SECONDS} seconds for <b>Team Meteor</b>: ` +
 	`1/2/3 right = 1.25x/1.5x/3x damage to the boss that turn.`,
@@ -349,6 +350,14 @@ const TEAM_RULES = [
 	`The boss gets 10% more HP for each restricted legendary the party brings in, random teams included.`,
 	`The host's choice counts for the whole party.`,
 ];
+/** "?" next to Game mode, Team Raid */
+const GAME_MODE_RULES = [
+	`<b>Standard</b>: the faster your right answer, the more damage your move does.`,
+	`<b>Speed Priority</b>: the same damage, and a right answer in time for 2x (25 seconds, or 40 on MATHCOUNTS, scaled if the host changed the time) also gives your ` +
+	`move <b>+1 priority</b> that turn. It goes before the boss's usual moves, however fast the boss is.`,
+	`Everyone who's fast enough gets it, bots included. Between two moves with the same priority, the faster Pok&eacute;mon goes first as usual.`,
+	`The host's choice counts for the whole party.`,
+];
 /** "?" next to Teams, on the 1v1 tabs */
 const CHOSEN_RULES = [
 	`<b>Random Battle</b>: you both get a random team.`,
@@ -374,6 +383,7 @@ const HELP_PAGES: Record<Exclude<HelpView, 'rules'>, { title: string, rules: str
 	botrules: { title: `Battle ${QuizBot.BOT_NAME}`, rules: BOT_RULES, mode: 'battle' },
 	setrules: { title: 'Question set for the whole party', rules: SET_RULES, mode: 'raid' },
 	teamrules: { title: 'Random or chosen teams', rules: TEAM_RULES, mode: 'raid' },
+	gamemoderules: { title: 'Game mode', rules: GAME_MODE_RULES, mode: 'raid' },
 	chosenrules: { title: 'Format and team', rules: CHOSEN_RULES, mode: 'battle' },
 	timerules: { title: 'Time and warning', rules: TIME_RULES, mode: 'battle' },
 };
@@ -436,6 +446,14 @@ function blitzSettings(userid: string) {
 		botBox(userid, 'blitz', `/quizbot ${QuizBot.getDifficulty(userid)}, ${format}`, 'Blitz');
 }
 
+/** Standard or Speed Priority: the raid host's choice, like the teams. */
+function gameModeMenu(userid: string, minWidth = 0) {
+	const menu = QuizGate.picker('Game mode', Object.entries(TeamRaid.GAME_MODES), TeamRaid.getGameMode(userid),
+		value => `/amchome raidmode ${value}`, ACTIVE_STYLE, true, minWidth);
+	return `<span style="display:inline-block;vertical-align:top">${menu}${menuStrut(ACTIVE_STYLE)}` +
+		`${helpIcon('gamemoderules', GAME_MODE_RULES)}</span>`;
+}
+
 function raidSettings(userid: ID) {
 	// in someone else's lobby, their set is what counts; hosting, yours applies to your lobby right away
 	const lobby = TeamRaid.findLobby(userid);
@@ -468,7 +486,7 @@ function raidSettings(userid: ID) {
 		const hostName = esc(Users.get(guest.host)?.name || guest.host);
 		// a guest has no menus, so spell out what the host picked
 		const picked = [teams === 'chosen' ? 'Chosen teams' : 'Random teams', division ? shortDivision(division) : 'All FAMAT',
-			shortTest(test, 'Any competition'), year ? `${year}` : 'Any year'];
+			shortTest(test, 'Any competition'), year ? `${year}` : 'Any year', TeamRaid.GAME_MODES[guest.mode || 'standard']];
 		const clock = QuizTime.getClock(guest.host);
 		if (clock) picked.push(QuizTime.clockName(clock));
 		set = `<div>${problemsLabel(userid, count)} <b>${picked.map(esc).join(' | ')}</b></div>` +
@@ -496,7 +514,8 @@ function raidSettings(userid: ID) {
 		];
 		const stepNumber = step(userid, 2);
 		set = `<div>${stepNumber}<div style="display:inline-block;vertical-align:top${stepNumber && ';max-width:90%'}">` +
-			`${menuStrut(ACTIVE_STYLE)}${contests}${helpIcon('setrules', SET_RULES)} ${teamsMenu(userid, 'raid', menuWidth)}</div></div>` +
+			`${menuStrut(ACTIVE_STYLE)}${contests}${helpIcon('setrules', SET_RULES)} ${teamsMenu(userid, 'raid', menuWidth)} ` +
+			`${gameModeMenu(userid, menuWidth)}</div></div>` +
 			`${THIN_LINE}<div>${menus.join('')}</div>`;
 	}
 	html += THICK_LINE + set + warning(note) + timerMenus(userid, !guest);
@@ -541,6 +560,7 @@ function commandsView(mode: Mode) {
 				'opens a lobby in this room; the raid starts when 3 players are in. ' +
 				'Or search <b>[Gen 9] AMC Random Team Raid</b> in Find a battle (the first player matched is the host).'),
 			commandRow(`<code>/raid teams random</code>, <code>/raid teams chosen</code>`, 'same as the Teams buttons.'),
+			commandRow(`<code>/raid mode standard</code>, <code>/raid mode speed</code>`, 'same as the Game mode menu.'),
 			commandRow(inputForm('/raid invite', 'username', 'Username', 'Invite'),
 				'sends them a PM with a Join button (also works in a raid battle waiting for players).'),
 			commandRow(button('/raid solo', 'Raid with the bots', small),
@@ -772,6 +792,21 @@ export const commands: Chat.ChatCommands = {
 				if (!mode) throw new Chat.ErrorMessage(`Usage: /amchome teams random, or /amchome teams chosen`);
 				teamModes.set(user.id, mode);
 				TeamPicker.close(user);
+				break;
+			}
+			case 'raidmode': {
+				state.mode = 'raid';
+				const mode = TeamRaid.parseGameMode(arg);
+				if (!mode) throw new Chat.ErrorMessage(`Usage: /amchome raidmode standard, or /amchome raidmode speed`);
+				const lobby = TeamRaid.findLobby(user.id);
+				if (lobby && lobby.host !== user.id) {
+					throw new Chat.ErrorMessage(`Only the raid host picks the game mode for this lobby.`);
+				}
+				TeamRaid.setGameMode(user.id, mode);
+				if (lobby) {
+					lobby.mode = mode;
+					TeamRaid.updateLobbyCard(lobby);
+				}
 				break;
 			}
 			case 'raidteams': {
