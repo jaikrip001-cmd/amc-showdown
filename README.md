@@ -10,7 +10,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.14.3** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
+**Current version: 2.14.4** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
 
 ## Contents
 - [Battles](#battles)
@@ -36,23 +36,23 @@ Everything else has its own page:
 
 ## Battles
 
-Real battles on a test server, a little sped up. The questions in them are made up for the recordings.
+Real battles on a test server, a little sped up. The teams are picked and the questions made up for the recordings.
 
-**1v1 Battle:** a right answer, then a wrong one
+**1v1 Battle:** two right answers, two knockouts, and a miss that helps the other side
 
-![A 1v1 battle against Mr. Commuting](docs/images/1v1.gif)
+![Pikachu knocks out Gyarados, then Terastallizes and knocks out Garchomp](docs/images/1v1.gif)
 
-**[Skills](docs/modes.md#skills):** an easy question for 1.25x damage
+**[Skills](docs/modes.md#skills):** a very hard question for 2.5x damage, so Raichu knocks out Kyogre in one hit
 
-![A Skills battle against Mr. Commuting](docs/images/skills.gif)
+![Raichu knocks out Kyogre with a 9.75x Thunderbolt](docs/images/skills.gif)
 
-**[Blitz](docs/modes.md#blitz):** a harder problem and a faster answer give your move more priority, up to +180
+**[Blitz](docs/modes.md#blitz):** a harder problem and a faster answer give your move more priority, up to +180. Here Torkoal moves before Regieleki
 
-![A Blitz battle against Mr. Commuting](docs/images/blitz.gif)
+![Torkoal moves first with +157 priority and knocks out Regieleki](docs/images/blitz.gif)
 
-**[Team Raid](docs/modes.md#team-raid):** a raid with Jim Bot and Crackers, with Team Meteor
+**[Team Raid](docs/modes.md#team-raid):** all three get Team Meteor right for 3x damage, and Crackers finishes Arceus
 
-![A Team Raid with Jim Bot and Crackers](docs/images/team-raid.gif)
+![A 48.1x Mach Punch finishes the raid boss Arceus](docs/images/team-raid.gif)
 
 ## Play it
 

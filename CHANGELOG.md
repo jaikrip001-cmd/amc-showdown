@@ -11,6 +11,9 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.4: Better battles in the README
+- New recordings for 1v1, Skills, Blitz and Team Raid, with knockouts, a Tera, Team Meteor and the new Blitz priority numbers.
+
 ### 2.14.3: Up to +180 priority in Blitz
 - In Blitz, a right answer gives your move priority, from how hard the problem is for you and how fast you were: difficulty (Easy 1 to Very
   hard 4) × seconds left × seconds left ÷ 45. A Medium one in 20 seconds is **+28**. A Very hard one in under a second is **+180**, the most there is.
