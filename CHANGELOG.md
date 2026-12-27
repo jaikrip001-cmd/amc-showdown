@@ -11,6 +11,10 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.7: Pressing Submit with nothing typed
+- In Team Raid, pressing Submit on an empty box left the card on "Submitted!" with nowhere to type. Now the box comes right back with
+  "Type an answer first, or press Skip." Same for Team Meteor and Fullscreen. The clock keeps running, and it doesn't count as an answer.
+
 ### 2.14.6: Units in typed answers
 - Team Raid's FAMAT questions ignore a unit after your number: `4%`, `90°`, `$12` and `12 sq in` count as 4, 90, 12 and 12. Before, `4%` was
   marked wrong when the answer was 4. If the answer is 0.04, `4%` is right too.

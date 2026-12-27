@@ -525,7 +525,9 @@ function report(q: TeamQuestion) {
 	return QuizGate.reportButton(`team:${q.id}`);
 }
 
-/** Why the last answer was sent back (MATHCOUNTS). */
+/** Why an empty box from a card was sent back. */
+const BLANK_NOTE = `Type an answer first, or press Skip.`;
+/** Why the last answer was sent back. */
 function noteLine(note: string) {
 	return note ? `<div style="margin:4px 0;color:#c0392b"><b>${esc(note)}</b></div>` : ``;
 }
@@ -595,12 +597,12 @@ function meteorBanner(label: Label) {
 const METEOR_PAYOFF = `<div style="margin:6px 0 2px"><b>Damage to the boss this turn:</b> 1 right 1.25x &middot; 2 right 1.5x &middot; ` +
 	`<b>all 3 right 3x</b></div>`;
 
-export function renderMeteor(q: TeamQuestion, roomid: string): string {
+export function renderMeteor(q: TeamQuestion, roomid: string, note = ''): string {
 	const label = meteorLabel(q) ?? 'D';
 	const hint = label ? `` : `<small>Put the parts together: the answer the question asks for at the end.</small><br />`;
 	return `<div class="infobox" style="border:3px solid #7d3cb5;padding:4px">${meteorBanner(label)}` +
 		`<div style="margin-top:4px"><small>${title(q)}</small></div>` +
-		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` + hint +
+		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` + hint + noteLine(note) +
 		cardControls(roomid, q, label) + `${METEOR_PAYOFF}</div>`;
 }
 
@@ -804,6 +806,8 @@ interface Round {
 		endAt: number,
 		/** slots whose Fullscreen tab shows it */
 		onPage: Set<string>,
+		/** slots that last sent an empty box, so their card says why it came back */
+		blank: Set<string>,
 	} | null;
 	done: boolean;
 }
@@ -935,7 +939,7 @@ export class RaidController {
 				skipped: [...round.skipped || []],
 				bots: [...round.bots].map(([slot, plan]) => [slot, { ...plan, timer: null }] as const),
 				meteor: round.meteor && {
-					...round.meteor, timeout: null, ticker: null, onPage: null,
+					...round.meteor, timeout: null, ticker: null, onPage: null, blank: null,
 					answers: [...round.meteor.answers], answeredAt: [...round.meteor.answeredAt],
 				},
 			},
@@ -954,7 +958,8 @@ export class RaidController {
 			...round, assign: new Map(round.assign), held: new Map(round.held), results: new Map(round.results),
 			speed: new Map(round.speed), open: new Map(round.open), skipped: new Set(round.skipped), bots: new Map(round.bots),
 			meteor: round.meteor && {
-				...round.meteor, answers: new Map(round.meteor.answers), answeredAt: new Map(round.meteor.answeredAt), onPage: new Set(),
+				...round.meteor, answers: new Map(round.meteor.answers), answeredAt: new Map(round.meteor.answeredAt),
+				onPage: new Set(), blank: new Set(),
 			},
 		};
 		return raid;
@@ -1056,7 +1061,7 @@ export class RaidController {
 			try {
 				const id = `raidm${round.num}`;
 				const left = Math.max(1, Math.ceil((meteor.endAt - Date.now()) / 1000));
-				to.sendTo(roomid, `|uhtml|${id}|${renderMeteor(round.q, roomid)}`);
+				to.sendTo(roomid, `|uhtml|${id}|${renderMeteor(round.q, roomid, meteor.blank.has(player.slot) ? BLANK_NOTE : '')}`);
 				to.sendTo(roomid, `|uhtml|${id}t|${this.timerFor(player, Math.min(left, METEOR_SECONDS), METEOR_SECONDS)}`);
 			} catch {}
 		}
@@ -1328,7 +1333,8 @@ export class RaidController {
 			if (meteor.answers.has(player.slot)) return renderFullPageWaiting(roomid, status, 'Team Meteor answer locked in.');
 			const left = Math.max(0, Math.ceil((meteor.endAt - Date.now()) / 1000));
 			meteor.onPage.add(player.slot);
-			return renderFullPage(round.q, meteorLabel(round.q) ?? 'D', true, left, METEOR_SECONDS, roomid, status, '', '',
+			return renderFullPage(round.q, meteorLabel(round.q) ?? 'D', true, left, METEOR_SECONDS, roomid, status,
+				meteor.blank.has(player.slot) ? BLANK_NOTE : '', '',
 				QuizTime.warns(player.id, left, METEOR_SECONDS));
 		}
 		const pq = round.open.get(player.slot);
@@ -1560,6 +1566,7 @@ export class RaidController {
 			ticker: null,
 			endAt: Date.now() + seconds * 1000,
 			onPage: new Set(),
+			blank: new Set(),
 		};
 		round.meteor = meteor;
 		const id = `raidm${round.num}`;
@@ -1725,14 +1732,9 @@ export class RaidController {
 				`|error|You don't have a raid question right now. Pick a move first!`);
 			return;
 		}
-		// an empty box from the card is a slip, not an answer (sendBack does the same for MATHCOUNTS)
-		if (tag && !text && !skip && !round.q.mathcounts) {
-			player.sendRoom(`|error|Type an answer first, or press Skip.`);
-			return;
-		}
 		const pq = round.open.get(player.slot);
 		if (pq && (!tag || tag === `${pq.q.id}:${pq.label || 'Q'}`)) {
-			if (pq.q.mathcounts && !skip && this.sendBack(player, round, pq, text, !!tag)) return;
+			if (!skip && this.sendBack(player, round, pq, text, !!tag)) return;
 			return this.resolvePart(player, text);
 		}
 		const meteorTag = `${round.q.id}:${meteorLabel(round.q) || 'Q'}`;
@@ -1740,7 +1742,10 @@ export class RaidController {
 			player.sendRoom(`|error|That question is already over.${pq ? ` Answer the current one!` : ``}`);
 			return;
 		}
-		if (round.meteor && (!tag || tag === meteorTag)) return this.answerMeteor(player, text);
+		if (round.meteor && (!tag || tag === meteorTag)) {
+			if (tag && !text && !skip && !round.meteor.answers.has(player.slot)) return this.sendBackMeteor(player, round, round.meteor);
+			return this.answerMeteor(player, text);
+		}
 		if (round.assign.has(player.slot) && !round.results.has(player.slot)) {
 			player.sendRoom(`|error|Pick your move first: your raid question shows up once you have.`);
 			return;
@@ -1749,20 +1754,29 @@ export class RaidController {
 	}
 
 	/**
-	 * MATHCOUNTS answers that aren't finished (6/8) or can't be read go back in the box with the reason, as in Blitz. The
-	 * clock keeps running. Returns false for an answer that can be graded.
+	 * An empty box, and MATHCOUNTS answers that aren't finished (6/8) or can't be read: the card is redrawn with the reason,
+	 * as in Blitz, because the client swaps a submitted form for "Submitted!". The clock keeps running. Returns false for an
+	 * answer that can be graded.
 	 */
 	sendBack(player: RoomBattlePlayer, round: Round, pq: PartQuestion, text: string, fromCard: boolean) {
-		const grade = QuizGate.gradeTyped(pq.q.mathcounts!, text);
+		const grade = pq.q.mathcounts && QuizGate.gradeTyped(pq.q.mathcounts, text);
+		const blank = grade ? grade.result === 'blank' : !text;
 		// an empty box from the card is a slip; a plain "/answer" is giving up
-		const note = grade.result === 'retry' ? grade.message! :
-			grade.result === 'blank' && fromCard ? `Type an answer first, or press Skip.` : '';
+		const note = grade?.result === 'retry' ? grade.message! : blank && fromCard ? BLANK_NOTE : '';
 		if (!note) return false;
 		pq.note = text ? `${text}: ${note}` : note;
 		player.sendRoom(`|uhtmlchange|raidq${round.num}|${this.partCard(player, round, pq)}`);
 		pq.onPage = false;
 		this.refreshFullPage();
 		return true;
+	}
+
+	/** The same for an empty box on Team Meteor's card. */
+	sendBackMeteor(player: RoomBattlePlayer, round: Round, meteor: NonNullable<Round['meteor']>) {
+		meteor.blank.add(player.slot);
+		player.sendRoom(`|uhtmlchange|raidm${round.num}|${renderMeteor(round.q, this.battle.roomid, BLANK_NOTE)}`);
+		meteor.onPage.delete(player.slot);
+		this.refreshFullPage();
 	}
 
 	/** A new request arrived for this player: anything still open from an older request is stale. */

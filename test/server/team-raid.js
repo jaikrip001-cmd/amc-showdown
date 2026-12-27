@@ -1536,6 +1536,39 @@ describe('Team Raid', () => {
 			assert.match(page(), /Team Meteor answer locked in/);
 		});
 
+		for (const [division, kind] of [['Algebra I', 'parts'], ['Calculus', 'whole']]) {
+			it(`puts the answer box back after an empty submit (${kind})`, async () => {
+				for (const user of users) Users.users.set(user.id, user);
+				create(division);
+				await sleep(50);
+				const round = battle.raid.round;
+				assert.equal(round.kind, kind);
+				battle.choose(users[0], 'move 4');
+				const { q, label } = round.assign.get('p1');
+				const tag = `${q.id}:${label || 'Q'}`;
+				const conn = users[0].connections[0];
+				const send = conn.send;
+				const sent = [];
+				conn.send = msg => sent.push(msg);
+				users[0].joinRoom(room, conn);
+				conn.openPages = new Set(['amcraid']);
+				battle.raid.fullPage(battle.p1);
+				sent.length = 0;
+				try {
+					battle.answer(users[0], ` ${tag}`);
+					await sleep(20);
+					assert.match(sent.join('\n'), /\|uhtmlchange\|raidq1\|.*Type an answer first, or press Skip.*name="raidanswer"/);
+					assert(sent.some(msg => msg.startsWith('>view-amcraid') && msg.includes('name="raidanswer"')), 'Fullscreen too');
+				} finally {
+					conn.send = send;
+					conn.openPages = null;
+				}
+				assert(round.open.has('p1'), 'an empty box is not an answer');
+				battle.answer(users[0], `${q.ans || q.parts[label]} ${tag}`);
+				assert.equal(round.results.get('p1'), 'correct');
+			});
+		}
+
 		describe('Team Meteor for a player who is out', () => {
 			let round, sent, conn, send, card;
 			const key = { A: '11', B: '1/30', C: '55' };
@@ -1574,7 +1607,9 @@ describe('Team Raid', () => {
 				assert.match(sent.join('\n'), /\|uhtml\|raidm1\|.*TEAM METEOR!/);
 				assert(round.meteor.endAt - Date.now() > 29000);
 				card('');
-				assert.match(sent.join('\n'), /Type an answer first, or press Skip/);
+				// the client swapped the form for "Submitted!", so the card has to come back with its box
+				assert.match(sent.join('\n'), /\|uhtmlchange\|raidm1\|.*Type an answer first, or press Skip.*name="raidanswer"/);
+				assert.match(battle.raid.fullPage(battle.p1), /Type an answer first, or press Skip.*name="raidanswer"/);
 				assert(!round.meteor.answers.has('p1'), 'an empty box is not an answer');
 				card('11/5');
 				assert.equal(round.meteor.answers.get('p1'), '11/5');
