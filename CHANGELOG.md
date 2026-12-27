@@ -11,6 +11,11 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.1: Commands you can copy and paste
+- [Quick start](README.md#quick-start) has the real repo address, one command per line, and a block of its own for Windows PowerShell.
+- The commands and settings in [AMC-QUIZ.md](AMC-QUIZ.md) are in proper code blocks too.
+- The Choice items rework is off the [Future Updates](README.md#future-updates) list. Choice items stay as they are.
+
 ### 2.14.0: Battles survive restarts
 - Restarting the server doesn't end battles anymore. They're saved when it stops and are back when it starts, in every mode: 1v1, Skills, Blitz,
   Team Raid, and against Mr. Commuting. Your open question, the clocks, the ratings and the review all carry on.

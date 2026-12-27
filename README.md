@@ -10,7 +10,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.14.0** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
+**Current version: 2.14.1** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
 
 ## Contents
 - [Battles](#battles)
@@ -129,11 +129,31 @@ problems get more time (see [Timer](docs/playing.md#timer)). A countdown bar und
 - **Fails safe**: if the problem data is missing, the server logs an error and lets moves through.
 
 ## Quick start
-    git clone <this repo> && cd <repo>
-    npm install
-    cp config/config-example.js config/config.js      # PowerShell: Copy-Item config\config-example.js config\config.js
-    # add the problem data (docs/hosting.md), then:
-    node pokemon-showdown start --no-security          # --no-security is for local play only
+
+On Mac or Linux:
+
+```bash
+git clone https://github.com/jaikrip001-cmd/amc-showdown.git
+cd amc-showdown
+npm install
+cp config/config-example.js config/config.js
+```
+
+On Windows, in PowerShell:
+
+```powershell
+git clone https://github.com/jaikrip001-cmd/amc-showdown.git
+cd amc-showdown
+npm install
+Copy-Item config\config-example.js config\config.js
+```
+
+Add the [problem data](docs/hosting.md#installing-the-data-zips), then start the server. `--no-security` is for local play only:
+
+```bash
+node pokemon-showdown start --no-security
+```
+
 Open `https://play.pokemonshowdown.com/~~localhost:8000`, challenge a second window, and pick a move.
 Needs Node.js 22.18 or newer.
 
@@ -164,11 +184,9 @@ Never use `--no-security` on a server other people can reach, because it gives e
 ## Future Updates
 
 Updates that may come, organized from most to least likely
-1. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or locking
-   in the first move after a random roll but giving a larger stat boost to opponent on incorrect, TBD I guess.
-2. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
+1. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
    currently not a priority.
-3. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
+2. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
    so don't be surprised if it never comes. It would also allow a true click-the-question-to-fill-the-screen mode, since
    the current Fullscreen tab is a workaround within the official client.
 

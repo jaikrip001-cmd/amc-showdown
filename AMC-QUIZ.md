@@ -267,34 +267,60 @@ item, plus a line in the staff room if it exists, and manage them on `/feedbackl
 `{"done": id}` lines. 8 items per player per 10 minutes; guests and locked users can't send.
 
 ## Install
-    git clone <this repo> && cd <repo>
-    npm install
-    cp config/config-example.js config/config.js     # Windows PowerShell: Copy-Item config\config-example.js config\config.js
-    # add the problem data (see below) so that data/amc/problems.idx and data/amc/images/ exist
-    node pokemon-showdown start --no-security        # --no-security is for local play only
+
+On Mac or Linux:
+
+```bash
+git clone https://github.com/jaikrip001-cmd/amc-showdown.git
+cd amc-showdown
+npm install
+cp config/config-example.js config/config.js
+```
+
+On Windows, in PowerShell:
+
+```powershell
+git clone https://github.com/jaikrip001-cmd/amc-showdown.git
+cd amc-showdown
+npm install
+Copy-Item config\config-example.js config\config.js
+```
+
+Add the [problem data](#the-problem-data-is-not-in-this-repo), so that `data/amc/problems.idx` and `data/amc/images/` exist, then start the server. `--no-security` is for local play only:
+
+```bash
+node pokemon-showdown start --no-security
+```
+
 Open `https://play.pokemonshowdown.com/~~localhost:8000` (the official client supplies all sprites).
 If `data/amc/` is missing, the server logs an error and simply lets moves through.
 
 ## Settings (config/config.js, all optional)
-    exports.quizgate = true;     // false turns the mod off
-    exports.quizlevel = '10';    // default difficulty ('8' | '10' | '12' | 'mix' | 'famat' | 'target' | 'aime')
-    // exports.quizseconds = 45;    // one flat limit for every problem (leave it out for the timer that scales with the problem)
-    // exports.quiztimescale = 1.5; // multiplies the scaled timer (1.5 = 50% more time)
-    // exports.quizmatching = false; // picks questions at random instead of near each player's math rating
-    // exports.raidnometeor = true; // turns Team Meteor off in Team Raid
-    // exports.famatdivision = 'Algebra II'; // default FAMAT division, and famattest is the default test ('February Regional')
-    exports.amchomerooms = ['lobby']; // rooms where joining players get the /amchome card, in place of the room intro ([] = only on /amchome)
-    // exports.quizdata = '/other/folder'; // another folder for the AMC data; also famatdata, mathcountsdata and aimedata
+
+```js
+exports.quizgate = true;     // false turns the mod off
+exports.quizlevel = '10';    // default difficulty ('8' | '10' | '12' | 'mix' | 'famat' | 'target' | 'aime')
+// exports.quizseconds = 45;    // one flat limit for every problem (leave it out for the timer that scales with the problem)
+// exports.quiztimescale = 1.5; // multiplies the scaled timer (1.5 = 50% more time)
+// exports.quizmatching = false; // picks questions at random instead of near each player's math rating
+// exports.raidnometeor = true; // turns Team Meteor off in Team Raid
+// exports.famatdivision = 'Algebra II'; // default FAMAT division, and famattest is the default test ('February Regional')
+exports.amchomerooms = ['lobby']; // rooms where joining players get the /amchome card, in place of the room intro ([] = only on /amchome)
+// exports.quizdata = '/other/folder'; // another folder for the AMC data; also famatdata, mathcountsdata and aimedata
+```
 
 ## The problem data is NOT in this repo
 The AMC problems are © the Mathematical Association of America, so the images are not committed here.
 Build them yourself from the three Toomates Colección compendium PDFs (`ALLAMC8.pdf`, `ALLAMC10.pdf`, `ALLAMC12.pdf`;
 Gerard Romo Garrido, CC BY-NC 4.0):
 
-    pip install -r tools/amc-importer/requirements.txt
-    AMC_PDF_DIR=/folder/with/pdfs python3 tools/amc-importer/build_dataset.py out 8     # then 10, then 12 (~1.5 min each)
-    python3 tools/amc-importer/merge.py out
-    mkdir -p data/amc && cp out/problems.idx data/amc/ && cp -r out/images data/amc/
+```bash
+pip install -r tools/amc-importer/requirements.txt
+AMC_PDF_DIR=/folder/with/pdfs python3 tools/amc-importer/build_dataset.py out 8     # then 10, then 12 (~1.5 min each)
+python3 tools/amc-importer/merge.py out
+mkdir -p data/amc && cp out/problems.idx data/amc/ && cp -r out/images data/amc/
+```
+
 Or copy an existing `data/amc/` folder from another install. Results: about 3,100 problems (AMC 8 1985-2026, AMC 10
 2000-2025 with some gaps, AMC 12 2008-2025).
 
@@ -450,8 +476,10 @@ rclone's built-in Google sign-in is being shut down, so make your own. Use a per
 7. **Clients > Create client > Desktop app**. Save the client ID and secret in a password manager.
 8. From your PC, open the server with `ssh -L 53682:localhost:53682 <user>@<server>`, then on the server:
 
-        sudo apt update && sudo apt install -y rclone
-        cd ~/amc-showdown && python3 tools/backup.py setup
+   ```bash
+   sudo apt update && sudo apt install -y rclone
+   cd ~/amc-showdown && python3 tools/backup.py setup
+   ```
 
    Paste the ID and secret, and open the link it prints in the browser on your PC. If Google says it hasn't verified the
    app, click **Advanced** and continue: it's your own. Setup then makes a first backup and turns on the nightly timer.
@@ -482,10 +510,12 @@ Server defaults (config/config.js, optional): `exports.quizlevel = 'famat'`, `ex
 
 The FAMAT data is not committed either. Build it from the merged FAMAT PDFs (each `X.pdf` with its `X.map.csv`):
 
-    pip install -r tools/famat-importer/requirements.txt          # plus the tesseract program, for scanned tests
-    FAMAT_DIR=/folder/FAMAT_Merged python3 tools/famat-importer/build_famat.py famat-out
-    python3 tools/amc-importer/merge.py famat-out
-    mkdir -p data/famat && cp famat-out/problems.idx data/famat/ && cp -r famat-out/images famat-out/solutions data/famat/
+```bash
+pip install -r tools/famat-importer/requirements.txt          # plus the tesseract program, for scanned tests
+FAMAT_DIR=/folder/FAMAT_Merged python3 tools/famat-importer/build_famat.py famat-out
+python3 tools/amc-importer/merge.py famat-out
+mkdir -p data/famat && cp famat-out/problems.idx data/famat/ && cp -r famat-out/images famat-out/solutions data/famat/
+```
 
 Already have `data/famat/` and only want the solutions: `FAMAT_DIR=... python3 tools/famat-importer/build_solutions.py
 sol-out data/famat/problems.idx`, then `cp -r sol-out/solutions data/famat/`.
