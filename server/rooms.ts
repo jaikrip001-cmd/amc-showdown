@@ -37,6 +37,7 @@ import {
 	PM as RoomBattlePM, RoomBattle, RoomBattlePlayer, RoomBattleTimer, type RoomBattleOptions,
 	start as startBattleProcesses,
 } from "./room-battle";
+import * as BattleSaves from './battle-saves';
 import { BestOfGame } from './room-battle-bestof';
 import { RoomGame, SimpleRoomGame, RoomGamePlayer } from './room-game';
 import { MinorActivity, type MinorActivityData } from './room-minor-activity';
@@ -1315,112 +1316,17 @@ export class GlobalRoomState {
 	}
 
 	start(processCount: SubProcessesConfig) {
-		void this.loadBattles();
 		startBattleProcesses(processCount);
+		void BattleSaves.loadAll();
 	}
 
-	async serializeBattleRoom(room: Room) {
-		if (!room.battle || room.battle.ended) return null;
-		if (room.battle.gameid === 'bestof') return null;
-		room.battle.frozen = true;
-		const inputLog = await room.battle.getInputLog();
-		const players = room.battle.players.map(p => p.id).filter(Boolean);
-		if (!players.length || !inputLog?.length) return null; // shouldn't happen???
-		// players can be empty right after `/importinputlog`
-		return {
-			roomid: room.roomid,
-			inputLog: inputLog.join('\n'),
-			players,
-			title: room.title,
-			rated: room.battle.rated,
-			timer: {
-				...room.battle.timer.settings,
-				active: !!room.battle.timer.timer || false,
-			},
-		};
-	}
-	deserializeBattleRoom(battle: NonNullable<Awaited<ReturnType<GlobalRoomState['serializeBattleRoom']>>>) {
-		const { inputLog, players, roomid, title, rated, timer } = battle;
-		const [, formatid] = roomid.split('-');
-		const room = Rooms.createBattle({
-			format: formatid,
-			inputLog,
-			roomid,
-			title,
-			rated: Number(rated),
-			players: [],
-			delayedTimer: timer.active,
-			isBestOfSubBattle: true, // not technically true but prevents a crash
-		});
-		if (!room?.battle) return false; // shouldn't happen???
-		if (timer) { // json blob of settings
-			Object.assign(room.battle.timer.settings, timer);
-		}
-		for (const [i, playerid] of players.entries()) {
-			room.auth.set(playerid, Users.PLAYER_SYMBOL);
-			const player = room.battle.players[i];
-			(player.id as string) = playerid;
-			room.battle.playerTable[playerid] = player;
-			player.hasTeam = true;
-			const user = Users.getExact(playerid);
-			player.name = user?.name || playerid; // in case user hasn't reconnected yet
-			user?.joinRoom(room);
-		}
-		return true;
-	}
-
-	async saveBattles() {
-		let count = 0;
-		const out = Monitor.logPath('battles.jsonl.progress').createAppendStream();
-		for (const room of Rooms.rooms.values()) {
-			if (!room.battle || room.battle.ended) continue;
-			room.battle.frozen = true;
-			room.battle.timer.stop();
-			const b = await this.serializeBattleRoom(room);
-			if (!b) continue;
-			await out.writeLine(JSON.stringify(b));
-			count++;
-		}
-		await out.writeEnd();
-		await Monitor.logPath('battles.jsonl.progress').rename(Monitor.logPath('battles.jsonl').path);
-		return count;
-	}
-
-	battlesLoading = false;
-	async loadBattles() {
-		this.battlesLoading = true;
-		// FIXME: There's nobody to receive this message yet.
-		/*
-		for (const u of Users.users.values()) {
-			u.send(
-				`|pm|~|${u.getIdentity()}|/uhtml restartmsg,` +
-				`<div class="broadcast-red"><b>Your battles are currently being restored.<br />Please be patient as they load.</div>`
-			);
-		}
-		*/
-		const startTime = Date.now();
-		let count = 0;
-		let input;
-		try {
-			const stream = Monitor.logPath('battles.jsonl').createReadStream();
-			await stream.fd;
-			input = stream.byLine();
-		} catch {
-			return;
-		}
-		for await (const line of input) {
-			if (!line) continue;
-			if (this.deserializeBattleRoom(JSON.parse(line))) count++;
-		}
-		for (const u of Users.users.values()) {
-			u.send(`|pm|~|${u.getIdentity()}|/uhtmlchange restartmsg,`);
-		}
-		await Monitor.logPath('battles.jsonl').unlinkIfExists();
-		Monitor.notice(`Loaded ${count} battles in ${Date.now() - startTime}ms`);
-		this.battlesLoading = false;
+	/** Pauses every battle and saves it for the next start (see battle-saves). */
+	saveBattles() {
+		return BattleSaves.saveAll();
 	}
 
 	rejoinGames(user: User) {
+		BattleSaves.tellNews(user);
 		for (const room of Rooms.rooms.values()) {
 			const player = room.game && !room.game.ended && room.game.playerTable[user.id];
 			if (!player) continue;

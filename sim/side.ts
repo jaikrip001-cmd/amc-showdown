@@ -61,6 +61,7 @@ export interface Choice {
 	ultra: boolean; // true if an ultra burst has already been selected
 	dynamax: boolean; // true if a dynamax has already been selected
 	terastallize: boolean; // true if a terastallization has already been inputted
+	autoFrom?: number; // doubles: index of the first action picked by "default", with no target
 }
 
 export interface PokemonSwitchRequestData {
@@ -317,34 +318,40 @@ export class Side {
 
 	/** convert a Choice into a choice string */
 	getChoice() {
+		if (this.choice.autoFrom !== undefined) {
+			// the target was left open, and "move tackle" without one isn't a choice the input log could be played with
+			return [...this.choice.actions.slice(0, this.choice.autoFrom).map(action => this.choiceText(action)), 'default'].join(', ');
+		}
 		if (this.choice.actions.length > 1 && this.choice.actions.every(action => action.choice === 'team')) {
 			return `team ` + this.choice.actions.map(action => action.pokemon!.position + 1).join(', ');
 		}
-		return this.choice.actions.map(action => {
-			switch (action.choice) {
-			case 'move':
-				if (action.originalChoice) return action.originalChoice;
-				let details = ``;
-				if (action.targetLoc && this.battle.activePerHalf > 1) {
-					details += ` ${action.targetLoc > 0 ? '+' : ''}${action.targetLoc}`;
-				}
-				if (action.mega) details += (action.pokemon!.item === 'ultranecroziumz' ? ` ultra` : ` mega`);
-				if (action.megax) details += ` megax`;
-				if (action.megay) details += ` megay`;
-				if (action.zmove) details += ` zmove`;
-				if (action.maxMove) details += ` dynamax`;
-				if (action.terastallize) details += ` terastallize`;
-				return `move ${action.moveid!}${details}`;
-			case 'switch':
-			case 'instaswitch':
-			case 'revivalblessing':
-				return `switch ${action.target!.position + 1}`;
-			case 'team':
-				return `team ${action.pokemon!.position + 1}`;
-			default:
-				return action.choice;
+		return this.choice.actions.map(action => this.choiceText(action)).join(', ');
+	}
+	private choiceText(action: ChosenAction) {
+		switch (action.choice) {
+		case 'move':
+			if (action.originalChoice) return action.originalChoice;
+			let details = ``;
+			if (action.targetLoc && this.battle.activePerHalf > 1) {
+				details += ` ${action.targetLoc > 0 ? '+' : ''}${action.targetLoc}`;
 			}
-		}).join(', ');
+			if (action.mega) details += (action.pokemon!.item === 'ultranecroziumz' ? ` ultra` : ` mega`);
+			if (action.megax) details += ` megax`;
+			if (action.megay) details += ` megay`;
+			if (action.zmove) details += ` zmove`;
+			// a choice has one of these at most, and a Pokemon that's already Dynamaxed doesn't need it said again
+			if (action.maxMove && !action.terastallize) details += ` dynamax`;
+			if (action.terastallize) details += ` terastallize`;
+			return `move ${action.moveid!}${details}`;
+		case 'switch':
+		case 'instaswitch':
+		case 'revivalblessing':
+			return `switch ${action.target!.position + 1}`;
+		case 'team':
+			return `team ${action.pokemon!.position + 1}`;
+		default:
+			return action.choice;
+		}
 	}
 
 	toString() {
@@ -1379,6 +1386,7 @@ export class Side {
 				if (i > 10) throw new Error(`autoChoose failed: infinite looping`);
 			}
 		} else if (this.requestState === 'move') {
+			if (this.active.length >= 2 && !this.isChoiceDone()) this.choice.autoFrom = this.choice.actions.length;
 			let i = 0;
 			while (!this.isChoiceDone()) {
 				if (!this.chooseMove()) throw new Error(`autoChoose crashed: ${this.choice.error}`);

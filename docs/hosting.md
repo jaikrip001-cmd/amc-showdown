@@ -80,6 +80,7 @@ and diagrams survive. The short version:
 | `server/quiz-history.ts` | New: every question each player has answered, worked out from the saved answers |
 | `server/chat-plugins/amc-stats.ts` | New: the My stats tab with Study mode and the leaderboard (`/mystats`, `/missed`, `/study`, `/leaderboard`, `/setrating`) |
 | `server/roomlogs.ts` | Keeps the lobby's recent chat through a restart |
+| `server/battle-saves.ts`, `sim/battle-snapshot.ts` | New: saves the battles when the server stops, and brings them back when it starts |
 | `server/rooms.ts` | No room intro above the setup card, and bots named in the lobby's "battle started" line |
 | `server/ladders.ts`, `server/ladders-challenges.ts` | A Team Raid search starts with 3 players, and the card updates when a search or a challenge does |
 | `sim/side.ts` | Lets Mr. Commuting's signature Pokémon Terastallize or Dynamax in any gen |

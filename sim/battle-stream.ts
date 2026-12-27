@@ -13,6 +13,7 @@ import { Streams, Utils } from '../lib';
 import { Teams } from './teams';
 import { toID as idOf } from './dex-data';
 import { Battle, extractChannelMessages } from './battle';
+import { type BattleSnapshot, finishRestore, takeSnapshot } from './battle-snapshot';
 import { raidBossChoice } from './raid-boss-ai';
 import { raidTeammateChoice } from './raid-teammate-ai';
 import { quizBoost, quizResult, quizSpeed } from './quiz-results';
@@ -26,6 +27,8 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 	replay: boolean | 'spectator';
 	keepAlive: boolean;
 	battle: Battle | null;
+	/** playing a saved battle again: everybody has already seen what happened, so nothing is sent */
+	private restoring = false;
 
 	constructor(options: {
 		debug?: boolean, noCatch?: boolean, keepAlive?: boolean, replay?: boolean | 'spectator',
@@ -62,6 +65,7 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 	}
 
 	pushMessage(type: string, data: string) {
+		if (this.restoring) return;
 		if (this.replay) {
 			if (type === 'update') {
 				if (this.replay === 'spectator') {
@@ -264,6 +268,12 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 		case 'requestlog':
 			this.push(`requesteddata\n${this.battle!.inputLog.join('\n')}`);
 			break;
+		case 'requestsnapshot':
+			this.push(`requesteddata\n${JSON.stringify(takeSnapshot(this.battle!))}`);
+			break;
+		case 'restore':
+			this.push(`requesteddata\n${this.restore(JSON.parse(message))}`);
+			break;
 		case 'requestexport':
 			this.push(`requesteddata\n${this.battle!.prngSeed}\n${this.battle!.inputLog.join('\n')}`);
 			break;
@@ -285,6 +295,22 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 			break;
 		default:
 			throw new Error(`Unrecognized command ">${type} ${message}"`);
+		}
+	}
+	/** `>restore {snapshot}`: a battle saved with `>requestsnapshot`. Returns what went wrong, or '' if it's back. */
+	restore(snapshot: BattleSnapshot): string {
+		this.restoring = true;
+		try {
+			this._writeLines(snapshot.inputLog.join('\n'));
+			finishRestore(this.battle, snapshot);
+			// marks it all as sent
+			this.battle!.sendUpdates();
+			return '';
+		} catch (err: any) {
+			this.battle = null;
+			return `${err.message}`.split('\n')[0] || 'Unknown error';
+		} finally {
+			this.restoring = false;
 		}
 	}
 	/**

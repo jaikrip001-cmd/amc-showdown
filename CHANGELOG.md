@@ -11,6 +11,15 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.0: Battles survive restarts
+- Restarting the server doesn't end battles anymore. They're saved when it stops and are back when it starts, in every mode: 1v1, Skills, Blitz,
+  Team Raid, and against Mr. Commuting. Your open question, the clocks, the ratings and the review all carry on.
+- **It waits for you**: the battle stays paused until everyone who was there is back, or for 2 minutes at most, and no clocks run until then.
+- A question you had open gets at least 15 seconds, and doesn't change your math rating, since you had the restart to think about it.
+- A battle that can't come back is dropped, and you get a message about it. It doesn't count as a win or a loss. See
+  [Restarts](docs/playing.md#restarts) for when that happens.
+- Refreshing the page during a 1v1 question used to lose the question card. Now it shows again, with the time that's left.
+
 ### 2.13.2: The README is split up
 - The README was over 1,400 lines, so most of it has moved into files of its own, with the same wording: this update list, the
   [UX changes](docs/ux-changes.md), and guides in [`docs/`](docs) for playing, game modes, stats and ratings, and problem data and code.

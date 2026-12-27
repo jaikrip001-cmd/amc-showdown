@@ -10,7 +10,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.13.2** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
+**Current version: 2.14.0** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
 
 ## Contents
 - [Battles](#battles)
@@ -25,7 +25,7 @@ Everything else has its own page:
 
 | Page | What's in it |
 |---|---|
-| [Playing](docs/playing.md) | [Your setup card](docs/playing.md#your-setup-card), [Timer](docs/playing.md#timer), [Feedback](docs/playing.md#feedback) |
+| [Playing](docs/playing.md) | [Your setup card](docs/playing.md#your-setup-card), [Timer](docs/playing.md#timer), [Restarts](docs/playing.md#restarts), [Feedback](docs/playing.md#feedback) |
 | [Game modes](docs/modes.md) | [Skills](docs/modes.md#skills), [Blitz](docs/modes.md#blitz), [Dunce Cap](docs/modes.md#dunce-cap), [Team Raid](docs/modes.md#team-raid) |
 | [Stats, ratings and ranks](docs/stats.md) | [My stats](docs/stats.md#my-stats), [Ratings](docs/stats.md#ratings), [Ranks](docs/stats.md#ranks) |
 | [Problem data and code](docs/hosting.md) | [About the problem data](docs/hosting.md#about-the-problem-data), [How the PDF cropper works](docs/hosting.md#how-the-pdf-cropper-works), [What the mod changes](docs/hosting.md#what-the-mod-changes) |
@@ -115,6 +115,7 @@ problems get more time (see [Timer](docs/playing.md#timer)). A countdown bar und
 - **Study mode**: `/study` goes over the questions you missed, by set, with no clock. It also has every AIME problem.
 - **Review after every battle**: no repeats within a battle, and when it ends you get a review of every problem, your answer,
   the right answer, and a link to the worked solutions on the AoPS Wiki (`/quizreview` also works mid-battle).
+- **Battles survive restarts**: a battle carries on after the server restarts, with the same question and clocks (see [Restarts](docs/playing.md#restarts)).
 - **Lobby chat survives restarts**: the last 100 or so messages are still there after the server restarts.
 - **Server-side only**: nothing to install for players. The normal Showdown client works, and the official client
   supplies all the sprites.

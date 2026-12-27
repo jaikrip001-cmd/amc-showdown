@@ -589,6 +589,7 @@ export class QueryProcessManager<T = string, U = string> extends ProcessManager<
 	}
 	listen() {
 		if (this.isParentProcess) return;
+		leaveStoppingToParent();
 		// child process
 		process.on('message', (message: string) => {
 			const nlLoc = message.indexOf('\n');
@@ -610,6 +611,14 @@ export class QueryProcessManager<T = string, U = string> extends ProcessManager<
 			process.exit();
 		});
 	}
+}
+
+/**
+ * Child processes stop when the main one does ('disconnect'). systemd and Ctrl+C signal all of them at once, though, and the
+ * main process still needs the others to save the battles in progress (server/battle-saves.ts).
+ */
+function leaveStoppingToParent() {
+	for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => {});
 }
 
 export class StreamProcessManager extends ProcessManager<StreamProcessWrapper> {
@@ -658,6 +667,7 @@ export class StreamProcessManager extends ProcessManager<StreamProcessWrapper> {
 	}
 	listen() {
 		if (this.isParentProcess) return;
+		leaveStoppingToParent();
 		// child process
 		process.on('message', (message: string) => {
 			let nlLoc = message.indexOf('\n');
@@ -777,6 +787,7 @@ export class RawProcessManager extends ProcessManager<RawProcessWrapper> {
 	}
 	listen() {
 		if (this.isParentProcess) return;
+		leaveStoppingToParent();
 
 		setImmediate(() => {
 			this.activeStream = this._setupChild();

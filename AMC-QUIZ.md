@@ -406,6 +406,19 @@ lists them all.
 `PLACEMENT` on: 30 rated answers for math (`MIN_ANSWERS` above), 10 ranked battles for battle. Before that it's Unown. `/leaderboard [math|battle]` lists everyone. Nothing
 about ranks is saved, so changing them applies to everybody after a rebuild and restart.
 
+## Battles through a restart
+`sudo systemctl restart amc-showdown` (or Ctrl+C) pauses every battle and saves it in `logs/saved-battles.jsonl`. The next start plays each
+one again from its log, checks that it ended up in the same place, and puts back the questions and clocks. What players see is in
+[Restarts](docs/playing.md#restarts).
+
+- The server's output says `Saved 3 battles for the next start.` and then `Brought back 3 of 3 battles`, with the reason for any that failed:
+  `journalctl -u amc-showdown -n 50`.
+- `/kill` saves battles too. `/lockdown` and then `/kill nosave` ends them instead.
+- `/savebattles` saves right away and pauses every battle until the restart, so only use it just before one.
+- The file is moved out of the way before it's read, so a broken one can't keep the server from starting. If the server stops while it's
+  bringing battles back, it drops all of them the next time and keeps the file as `logs/saved-battles.failed.jsonl`.
+- Nothing is saved with `exports.nofswriting = true`.
+
 ## Backups
 `tools/backup.py` saves the server's own data to Google Drive every night at 04:00, so a dead SD card doesn't lose it.
 
@@ -501,6 +514,8 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `server/chat-plugins/feedback.ts` (new): the Report buttons, `/feedback` and `/feedbacklist`
 - `server/amc-version.ts` (new): which update is running, for `/amcversion`
 - `server/roomlogs.ts`: keeps the lobby's recent chat through a restart, in `logs/lobby-chat.json`
+- `server/battle-saves.ts`, `sim/battle-snapshot.ts` (new): battles that survive a restart, with `save` and `load` in `server/room-battle.ts`,
+  `server/team-raid.ts` and `server/quiz-bot.ts`
 - `server/onboarding.ts` (new): the welcome for new players and the tip in their first battle
 - `server/quiz-bot.ts`, `server/quiz-bot-chat.ts` (new): Mr. Commuting and what he says (`/quizbot`, `/challenge Mr. Commuting`), `>quizbot` in `sim/battle-stream.ts`, and bot hooks in
   `server/room-battle.ts`

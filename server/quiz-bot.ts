@@ -377,20 +377,35 @@ export class QuizBotController {
 	/** what he says during the battle */
 	readonly chat: QuizBotChat;
 	constructor(battle: RoomBattle, difficulty: Difficulty, opponentId: ID, signature: Signature | null = null,
-		slot: SideID = 'p2') {
+		slot: SideID = 'p2', restored = false) {
 		this.battle = battle;
 		this.difficulty = difficulty;
 		this.opponentId = opponentId;
 		this.signature = signature;
 		this.chat = new QuizBotChat(slot, signature, () => battle.endType === 'forfeit');
 		// the signature's custom stats, Mega ability and power (logged like a player's input, so replays match)
-		if (signature) {
+		if (signature && !restored) {
 			const info = {
 				species: toID(signature.species), power: signature.power, stats: signature.stats,
 				megaAbility: signature.megaAbility ? toID(signature.megaAbility) : undefined,
 			};
 			void battle.stream.write(`>quizbotsig ${slot} ${JSON.stringify(info)}`);
 		}
+	}
+	/** For a restart (see battle-saves). If he's thinking, he starts over with another problem. */
+	save() {
+		return {
+			difficulty: this.difficulty, opponentId: this.opponentId, slot: this.chat.slot as SideID, asked: [...this.asked],
+			right: this.right, answered: this.answered, signature: this.signature?.species || null,
+		};
+	}
+	static load(battle: RoomBattle, saved: ReturnType<QuizBotController['save']>) {
+		const signature = SIGNATURES.find(sig => sig.species === saved.signature) || null;
+		const bot = new QuizBotController(battle, saved.difficulty, saved.opponentId, signature, saved.slot, true);
+		for (const id of saved.asked) bot.asked.add(id);
+		bot.right = saved.right;
+		bot.answered = saved.answered;
+		return bot;
 	}
 	/** what the battle's AI needs to know about the signature, e.g. "rabsca:tera" */
 	signatureArg() {

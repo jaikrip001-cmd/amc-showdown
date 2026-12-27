@@ -175,6 +175,12 @@ export const readyPromise = cleanupStale().then(() => {
 	}
 
 	/*********************************************************
+	 * Save the battles in progress when the server is stopped
+	 *********************************************************/
+
+	if (!Config.nofswriting) require('./battle-saves').listenForShutdown();
+
+	/*********************************************************
 	 * Start up the REPL server
 	 *********************************************************/
 

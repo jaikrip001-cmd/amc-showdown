@@ -4,6 +4,7 @@
 
 - [Your setup card](#your-setup-card)
 - [Timer](#timer)
+- [Restarts](#restarts)
 - [Feedback](#feedback)
 
 ## Your setup card
@@ -67,6 +68,22 @@ The clock flashes red and says that time is almost up when 10 seconds are left, 
 during a battle. On a very short problem it waits until half of the time is gone.
 
 Both settings go back to normal when the server restarts, like your problem setting.
+
+## Restarts
+When the server restarts (`sudo systemctl restart amc-showdown`, or an admin's `/kill`), battles are saved and come back when it starts.
+Click **Reconnect** or refresh the page, and the battle is where you left it: same Pokémon, same open question, same chat.
+
+- The battle is paused until everyone who was there is back, or for 2 minutes at most. No clocks run until then. After that the usual rules for
+  players who left apply.
+- A question that was open gets at least 15 seconds, and doesn't change your math rating.
+- Mr. Commuting starts over with a new problem.
+
+Some battles can't come back. Their players get a message, and it doesn't count as a win or a loss:
+- Best-of sets and tournament battles.
+- Battles where the update changed something that already happened, such as the damage of a move they used.
+- All of them, if the server was down for more than 30 minutes.
+
+A crash or a power cut saves nothing, so those battles are gone without a message. A Team Raid party that hasn't started yet isn't saved either.
 
 ## Feedback
 

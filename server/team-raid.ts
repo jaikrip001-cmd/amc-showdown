@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import * as BattleSaves from './battle-saves';
 import * as HitBadge from './hit-badge';
 import * as Onboarding from './onboarding';
 import * as QuizAnswers from './quiz-answers';
@@ -748,7 +749,7 @@ interface BotPlan {
 	right: boolean;
 	/** how long it takes; this counts for its damage even if it's hurried along */
 	seconds: number;
-	timer: NodeJS.Timeout;
+	timer: NodeJS.Timeout | null;
 	hurried?: boolean;
 }
 /** a held choice that means "let the teammate AI pick when the turn is sent" */
@@ -783,6 +784,8 @@ interface Round {
 	ticker: NodeJS.Timeout | null;
 	/** teammate bots' slot -> how their part will go, and when they'll be done */
 	bots: Map<string, BotPlan>;
+	/** while the battle is paused: the clock for picking a move was still running */
+	picking?: boolean;
 	meteor: {
 		answers: Map<string, string>,
 		/** slot -> when they answered (ms since epoch) */
@@ -857,6 +860,97 @@ export class RaidController {
 	secondsFor(q: TeamQuestion) {
 		return QuizTime.secondsWith(this.clock, secondsFor(q));
 	}
+
+	/** The battle is paused: every clock of the round stops, and so do the bots. */
+	pause() {
+		const round = this.round;
+		if (!round || round.done) return;
+		round.picking = !!round.timeout;
+		if (round.timeout) clearTimeout(round.timeout);
+		round.timeout = null;
+		this.stopTicker(round);
+		this.stopBots(round);
+		if (!round.meteor) return;
+		if (round.meteor.timeout) clearTimeout(round.meteor.timeout);
+		round.meteor.timeout = null;
+		this.stopTicker(round.meteor);
+	}
+	resume(pausedAt: number) {
+		const round = this.round;
+		if (round && !round.done) {
+			// the round's own clock is for picking a move
+			round.startAt += Date.now() - pausedAt;
+			round.endAt += Date.now() - pausedAt;
+			for (const [slot, pq] of round.open) {
+				if (round.bots.has(slot)) {
+					pq.startAt += Date.now() - pausedAt;
+					pq.endAt += Date.now() - pausedAt;
+				} else {
+					BattleSaves.shiftClock(pq, pausedAt);
+				}
+			}
+			if (round.meteor) {
+				const before = round.meteor.startAt;
+				BattleSaves.shiftClock(round.meteor, pausedAt);
+				for (const [slot, time] of round.meteor.answeredAt) round.meteor.answeredAt.set(slot, time + round.meteor.startAt - before);
+				this.startMeteorClock(round, round.meteor);
+			} else {
+				this.startRoundClock(round, round.picking);
+				for (const p of this.party()) {
+					const plan = round.bots.get(p.slot);
+					const pq = round.open.get(p.slot);
+					if (!plan || !pq) continue;
+					const left = plan.hurried ? BOT_HURRY_MS : pq.startAt + plan.seconds * 1000 - Date.now();
+					plan.timer = setTimeout(() => this.resolveBot(p, round), Math.max(left, 0));
+				}
+			}
+			for (const p of this.party()) {
+				p.sendRoom(`|uhtml|raidstat${round.num}|${renderStatus(round.num, this.statusRows(round), round.done)}`);
+			}
+		}
+		// the turn's requests may have come in while it was paused
+		setImmediate(() => {
+			this.maybeStartRound();
+			this.checkRound();
+		});
+	}
+	/** For a restart (see battle-saves), while the battle is paused. */
+	save() {
+		const round = this.round;
+		return {
+			division: this.division, test: this.test, year: this.year, host: this.host, mode: this.mode, clock: this.clock,
+			asked: [...this.asked], logs: [...this.logs], roundCount: this.roundCount, lastMeteor: this.lastMeteor, bossTeam: this.bossTeam,
+			round: round && {
+				...round, timeout: null, ticker: null,
+				assign: [...round.assign], held: [...round.held], results: [...round.results], speed: [...round.speed],
+				open: [...round.open].map(([slot, pq]) => [slot, { ...pq, timeout: null, ticker: null, onPage: false }] as const),
+				skipped: [...round.skipped || []],
+				bots: [...round.bots].map(([slot, plan]) => [slot, { ...plan, timer: null }] as const),
+				meteor: round.meteor && {
+					...round.meteor, timeout: null, ticker: null, onPage: null,
+					answers: [...round.meteor.answers], answeredAt: [...round.meteor.answeredAt],
+				},
+			},
+		};
+	}
+	static load(battle: RoomBattle, saved: ReturnType<RaidController['save']>) {
+		const raid = new RaidController(battle, saved.division, saved.test, saved.year, saved.host, saved.mode);
+		raid.clock = saved.clock;
+		raid.asked = new Set(saved.asked);
+		raid.logs = new Map(saved.logs);
+		raid.roundCount = saved.roundCount;
+		raid.lastMeteor = saved.lastMeteor;
+		raid.bossTeam = saved.bossTeam;
+		const round = saved.round;
+		raid.round = round && {
+			...round, assign: new Map(round.assign), held: new Map(round.held), results: new Map(round.results),
+			speed: new Map(round.speed), open: new Map(round.open), skipped: new Set(round.skipped), bots: new Map(round.bots),
+			meteor: round.meteor && {
+				...round.meteor, answers: new Map(round.meteor.answers), answeredAt: new Map(round.meteor.answeredAt), onPage: new Set(),
+			},
+		};
+		return raid;
+	}
 	/** What the raid plays with: the question set, and the time if the host changed it. */
 	setText() {
 		return setName(this.division, this.test, this.year) + (this.clock ? `, ${QuizTime.clockName(this.clock)}` : ``);
@@ -887,7 +981,7 @@ export class RaidController {
 		// nobody has started on the round in progress: deal it again from the new set
 		const round = this.round;
 		// (a teammate bot that's still thinking hasn't really started)
-		if (round && !round.done && !round.results.size && !round.held.size &&
+		if (round && !round.done && !this.battle.frozen && !round.results.size && !round.held.size &&
 			![...round.open].some(([slot, o]) => o.choice && !round.bots.has(slot))) {
 			if (round.timeout) clearTimeout(round.timeout);
 			this.stopBots(round);
@@ -1037,7 +1131,7 @@ export class RaidController {
 		const plan = round.bots.get(player.slot);
 		const pq = round.open.get(player.slot);
 		if (!plan || !pq || this.round !== round || round.done || this.battle.ended) return;
-		clearTimeout(plan.timer);
+		if (plan.timer) clearTimeout(plan.timer);
 		round.open.delete(player.slot);
 		round.results.set(player.slot, plan.right ? 'correct' : 'wrong');
 		round.speed.set(player.slot, plan.right ? speedMult(plan.seconds, pq.total) : 0);
@@ -1058,12 +1152,12 @@ export class RaidController {
 			plan.hurried = true;
 			const left = round.open.get(p.slot)!.startAt + plan.seconds * 1000 - Date.now();
 			if (left <= BOT_HURRY_MS) continue;
-			clearTimeout(plan.timer);
+			if (plan.timer) clearTimeout(plan.timer);
 			plan.timer = setTimeout(() => this.resolveBot(p, round), BOT_HURRY_MS);
 		}
 	}
 	stopBots(round: Round) {
-		for (const plan of round.bots.values()) clearTimeout(plan.timer);
+		for (const plan of round.bots.values()) if (plan.timer) clearTimeout(plan.timer);
 	}
 	/** Everyone left but the bots: the raid is over, instead of the bots playing on by themselves. */
 	checkAbandoned() {
@@ -1105,7 +1199,15 @@ export class RaidController {
 			skipped: new Set(), bots: new Map(),
 		};
 		// each player's part shows, with their own clock, once they pick their move
-		round.timeout = setTimeout(() => this.deadline(round), PICK_SECONDS * 1000);
+		this.startRoundClock(round, true);
+		this.startBots(round);
+		this.showStatus(round);
+		return round;
+	}
+	/** The countdowns under the open parts and, unless its time is already up, the clock for picking a move. */
+	startRoundClock(round: Round, picking = false) {
+		const pickUntil = round.startAt + PICK_SECONDS * 1000;
+		if (picking) round.timeout = setTimeout(() => this.deadline(round), Math.max(pickUntil - Date.now(), 0));
 		round.ticker = setInterval(() => {
 			if (this.round !== round || round.done || round.meteor || this.battle.ended) return this.stopTicker(round);
 			const t = Date.now();
@@ -1121,14 +1223,11 @@ export class RaidController {
 				this.updatePageClock(p, left, pq.total);
 			}
 		}, 1000);
-		this.startBots(round);
-		this.showStatus(round);
-		return round;
 	}
 
 	/** A new turn: start its round as soon as the party's move requests are in. */
 	maybeStartRound() {
-		if (this.battle.ended) return;
+		if (this.battle.ended || this.battle.frozen) return;
 		if (this.round && !this.round.done) return this.addLatePlayers(this.round);
 		if (!this.participants().length || this.startRound()) return;
 		// no question data: moves go straight through
@@ -1449,7 +1548,7 @@ export class RaidController {
 			answers: new Map(),
 			answeredAt: new Map(),
 			startAt: Date.now(),
-			timeout: setTimeout(() => this.finishRound(round, meteor), seconds * 1000),
+			timeout: null,
 			ticker: null,
 			endAt: Date.now() + seconds * 1000,
 			onPage: new Set(),
@@ -1463,8 +1562,15 @@ export class RaidController {
 			p.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(seconds, seconds)}`);
 		}
 		this.refreshFullPage();
+		this.startMeteorClock(round, meteor);
+	}
+	/** Team Meteor's countdown, and the bots' answers to it. */
+	startMeteorClock(round: Round, meteor: NonNullable<Round['meteor']>) {
+		const id = `raidm${round.num}`;
+		const seconds = METEOR_SECONDS;
+		meteor.timeout = setTimeout(() => this.finishRound(round, meteor), meteor.endAt - Date.now());
 		for (const p of this.party()) {
-			if (!p.raidBot) continue;
+			if (!p.raidBot || meteor.answers.has(p.slot)) continue;
 			setTimeout(() => this.botMeteor(p, round), BOT_METEOR_MS[0] + BOT_METEOR_MS[1] * Math.random());
 		}
 		meteor.ticker = setInterval(() => {
@@ -1480,7 +1586,7 @@ export class RaidController {
 
 	/** A teammate bot's Team Meteor answer: the right one, or '?' for a miss. */
 	botMeteor(player: RoomBattlePlayer, round: Round) {
-		if (this.round !== round || round.done || !round.meteor || this.battle.ended) return;
+		if (this.round !== round || round.done || !round.meteor || this.battle.ended || this.battle.frozen) return;
 		if (round.meteor.answers.has(player.slot)) return;
 		const label = meteorLabel(round.q) ?? 'D';
 		const right = Math.random() < this.botChance(round.q, label);
@@ -1663,7 +1769,7 @@ export class RaidController {
 		// a teammate's request that came in after the round started gets the same question; and e.g. a teammate
 		// knocked out of the battle mid-round may make the round complete
 		setImmediate(() => {
-			if (this.round !== round) return;
+			if (this.round !== round || this.battle.frozen) return;
 			this.addLatePlayers(round);
 			this.checkRound();
 		});

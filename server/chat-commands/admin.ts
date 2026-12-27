@@ -1367,8 +1367,7 @@ export const commands: Chat.ChatCommands = {
 
 	async kill(target, room, user) {
 		this.checkCan('lockdown');
-		let noSave = toID(target) === 'nosave';
-		if (!Config.usepostgres) noSave = true;
+		const noSave = toID(target) === 'nosave';
 
 		if (Rooms.global.lockdown !== true && noSave) {
 			throw new Chat.ErrorMessage("For safety reasons, using /kill without saving battles can only be done during lockdown.");

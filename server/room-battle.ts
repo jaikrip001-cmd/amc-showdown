@@ -16,6 +16,7 @@ import * as HitBadge from './hit-badge';
 import { execSync } from "child_process";
 import { ProcessManager, Utils, type Streams } from '../lib';
 import { BattleStream } from "../sim/battle-stream";
+import type { BattleSnapshot } from '../sim/battle-snapshot';
 import { RoomGamePlayer, RoomGame } from "./room-game";
 import * as ConfigLoader from './config-loader';
 import type { Tournament } from './tournaments/index';
@@ -23,6 +24,7 @@ import type { RoomSettings } from './rooms';
 import type { BestOfGame } from './room-battle-bestof';
 import type { GameTimerSettings } from '../sim/dex-formats';
 import type { LadderRating } from './ladders';
+import * as BattleSaves from './battle-saves';
 import * as Onboarding from './onboarding';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
@@ -67,6 +69,8 @@ const DISCONNECTION_BANK_TIME = 300;
 
 // time after a player disabling the timer before they can re-enable it
 const TIMER_COOLDOWN = 20 * SECONDS;
+/** a question that was up when the battle was paused gets at least this long when it goes on */
+export const RESUME_MIN_SECONDS = 15;
 const LOCKDOWN_PERIOD = 30 * 60 * 1000; // 30 minutes
 
 export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
@@ -255,6 +259,10 @@ export class RoomBattleTimer {
 		}
 	}
 	start(requester?: User) {
+		if (this.battle.frozen) {
+			requester?.sendTo(this.battle.roomid, `|inactiveoff|This battle is paused. Try again once it goes on.`);
+			return false;
+		}
 		const userid = requester ? requester.id : 'staff' as ID;
 		if (this.timerRequesters.has(userid)) return false;
 		if (this.battle.ended) {
@@ -284,6 +292,7 @@ export class RoomBattleTimer {
 		return true;
 	}
 	stop(requester?: User) {
+		if (this.battle.frozen) return false;
 		if (requester) {
 			if (!this.timerRequesters.has(requester.id)) return false;
 			this.timerRequesters.delete(requester.id);
@@ -381,7 +390,25 @@ export class RoomBattleTimer {
 		}
 		room.update();
 		this.lastTick = Date.now();
-		this.timer = setTimeout(() => this.nextTick(), TICK_TIME * SECONDS);
+		this.keepTicking();
+	}
+	keepTicking() {
+		if (!this.battle.frozen) this.timer = setTimeout(() => this.nextTick(), TICK_TIME * SECONDS);
+	}
+	/** The battle is paused: the clocks stop where they are. */
+	pause() {
+		if (this.timer) clearTimeout(this.timer);
+		this.timer = null;
+	}
+	/** Go on after a pause. Nobody gets less than a few seconds for a turn they have to look at again first. */
+	resume() {
+		for (const player of this.battle.players) {
+			if (player.request.isWait || player.secondsLeft <= 0) continue;
+			player.turnSecondsLeft = Math.max(player.turnSecondsLeft, 2 * RESUME_MIN_SECONDS);
+			player.secondsLeft = Math.max(player.secondsLeft, player.turnSecondsLeft);
+		}
+		if (this.timerRequesters.size) this.keepTicking();
+		this.checkActivity();
 	}
 	/**
 	 * Typed questions (Blitz, Target, AIME, MATHCOUNTS in raids) and players with their own time: a question gets its whole time, however long the player took to pick a move (plus 2 ticks, for
@@ -447,7 +474,7 @@ export class RoomBattleTimer {
 		}
 	}
 	checkActivity() {
-		if (this.battle.ended) return;
+		if (this.battle.ended || this.battle.frozen) return;
 		for (const player of this.battle.players) {
 			const isActive = !!player.active;
 
@@ -539,8 +566,8 @@ export interface RoomBattleOptions {
 	 * special cases:
 	 * - `/importinputlog`, where it's empty (players have to be invited/restored)
 	 * - challenge ffa/multi, where it's 2 (the rest have to be invited)
-	 * - restoring saved battles after a restart (players should be manually restored)
-	 * In all special cases, either `delayedStart` or `inputLog` must be set
+	 * - restoring saved battles after a restart (they come from `saved`)
+	 * In all special cases, `delayedStart`, `inputLog` or `saved` must be set
 	 */
 	players: RoomBattlePlayerOptions[];
 	delayedStart?: boolean | 'multi';
@@ -552,8 +579,6 @@ export interface RoomBattleOptions {
 	ratedMessage?: string;
 	seed?: PRNGSeed;
 	roomid?: RoomID;
-	/** For battles restored after a restart */
-	delayedTimer?: boolean;
 	/**
 	 * If false and the format is a best-of format, creates a best-of game
 	 * rather than a battle.
@@ -573,7 +598,12 @@ export interface RoomBattleOptions {
 	raidMode?: TeamRaid.GameMode;
 	/** 1v1 quiz bot: the server plays the last slot as Mr. Commuting */
 	quizBot?: { difficulty: QuizBot.Difficulty, team?: string, signature?: QuizBot.Signature | null };
+	/** A battle saved before a restart (see battle-saves), with the simulator that has already played it again */
+	saved?: { state: SavedState, stream: Streams.ObjectReadWriteStream<string> };
 }
+
+/** What the server keeps about a battle, next to the battle itself. Everything in it goes through JSON. */
+export type SavedState = ReturnType<RoomBattle['save']>;
 
 export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	override readonly gameid = 'battle' as ID;
@@ -625,7 +655,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	rqid = 1;
 	requestCount = 0;
 	options: RoomBattleOptions;
+	/** paused: the clocks stand still, and there are no moves or answers (see pause) */
 	frozen?: boolean;
+	pausedAt = 0;
+	/** back after a restart, and paused until these players are here too */
+	waitingFor: Set<ID> | null = null;
 	dataResolvers?: [((args: string[]) => void), ((error: Error) => void)][];
 	constructor(room: GameRoom, options: RoomBattleOptions) {
 		super(room);
@@ -644,7 +678,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		this.blitz = QuizGate.isBlitzFormat(this.format);
 		this.skills = QuizSkills.isSkillsFormat(this.format);
 
-		this.stream = PM.createStream();
+		this.stream = options.saved?.stream || PM.createStream();
 
 		let ratedMessage = options.ratedMessage || '';
 		if (this.rated) {
@@ -654,6 +688,13 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		}
 
 		this.room.battle = this;
+		if (options.saved) {
+			void this.listen();
+			for (let i = 0; i < this.playerCap; i++) this.addPlayer(null);
+			this.timer = new RoomBattleTimer(this);
+			this.load(options.saved.state);
+			return;
+		}
 
 		const battleOptions = {
 			formatid: this.format,
@@ -869,13 +910,12 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		}
 		const quiz: QuizGate.PendingQuiz = {
 			choice, rqid, question, forSwitch, skill, moreTime, badge: skill && HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, choice)),
-			timeout: setTimeout(() => this.resolveQuiz(player, '', true), seconds * 1000),
+			timeout: null,
 		};
 		quiz.startAt = Date.now();
 		quiz.userid = player.id;
-		const endAt = quiz.startAt + seconds * 1000;
 		const total = seconds;
-		quiz.endAt = endAt;
+		quiz.endAt = quiz.startAt + seconds * 1000;
 		quiz.total = total;
 		player.quiz = quiz;
 		if (question.typed || player.clock) this.timer.allow(player, seconds);
@@ -886,6 +926,15 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		const tip = Onboarding.takeTip(player.id, { typed: question.typed, forSwitch, levelMenu: !this.blitz });
 		if (tip) player.sendRoom(`|uhtml|amctip|${tip}`);
 		this.refreshFullPage(player);
+		this.startQuizClock(player, quiz);
+		return true;
+	}
+	/** The time limit of an open question, and the countdown under its card. */
+	startQuizClock(player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz) {
+		const { question, rqid } = quiz;
+		const endAt = quiz.endAt!;
+		const total = quiz.total!;
+		quiz.timeout = setTimeout(() => this.resolveQuiz(player, '', true), endAt - Date.now());
 		let ticks = 0;
 		quiz.ticker = setInterval(() => {
 			if (player.quiz !== quiz || this.ended) {
@@ -900,7 +949,6 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			// a redraw would clear what they're typing
 			if (++ticks % 3 === 0 && !question.typed) this.refreshFullPage();
 		}, 1000);
-		return true;
 	}
 	/** Change only the clock on a player's Fullscreen tab. */
 	updatePageClock(player: RoomBattlePlayer, question: QuizGate.QuizQuestion, html: string) {
@@ -949,8 +997,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return;
 		}
 		this.setClock(player);
-		if (this.skills) player.sendRoom(`|uhtml|skillsintro|${QuizSkills.renderIntro()}`);
 		player.quizSetup = 'open';
+		this.sendQuizSetup(player);
+	}
+	sendQuizSetup(player: RoomBattlePlayer) {
+		if (this.skills) player.sendRoom(`|uhtml|skillsintro|${QuizSkills.renderIntro()}`);
 		player.sendRoom(`|uhtml|quizsetup|${QuizGate.renderSetup(QuizGate.getLevel(player.id),
 			QuizGate.getFamat(player.id), this.roomid)}`);
 	}
@@ -1022,6 +1073,10 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	override answer(user: User, data: string) {
 		const player = this.playerTable[user.id];
 		if (!player) return;
+		if (this.frozen) {
+			player.sendRoom(`|error|This battle is paused, and so is your clock. Answer once it goes on.`);
+			return;
+		}
 		if (this.raid) return this.raid.answer(player, data);
 		if (!player.quiz) {
 			player.sendRoom(`|error|You don't have a question pending. Pick a move or switch first!`);
@@ -1218,6 +1273,10 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		const player = this.playerTable[user.id];
 		const [, rqid] = data.split('|', 2);
 		if (!player) return;
+		if (this.frozen) {
+			player.sendRoom(`|error|[Invalid choice] This battle is paused right now.`);
+			return;
+		}
 		const request = player.request;
 		if (this.quizLocked(player)) {
 			// a skipped, missed or timed-out question locked this move in; put the client back on "waiting"
@@ -1345,6 +1404,13 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		this.timer.end();
 		this.checkActive();
 	}
+	/** A request for a player that the server plays. While the battle is paused it waits for resume(). */
+	askBot(player: RoomBattlePlayer) {
+		if (this.frozen) return;
+		if (player.isRaidBoss) this.raid?.bossRequest(player);
+		if (player.raidBot) this.raid?.botRequest(player);
+		if (player.isQuizBot) this.quizBot?.onRequest(player);
+	}
 	receive(lines: string[]) {
 		for (const player of this.players) player.wantsTie = false;
 
@@ -1403,9 +1469,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				player?.sendRoom(`|request|${requestJSON}`);
 				if (player && !player.quizSetup) this.showQuizSetup(player);
 				if (!request.update) this.timer.nextRequest(player);
-				if (player?.isRaidBoss) this.raid?.bossRequest(player);
-				if (player?.raidBot) this.raid?.botRequest(player);
-				if (player?.isQuizBot) this.quizBot?.onRequest(player);
+				if (player) this.askBot(player);
 				break;
 			}
 			player?.sendRoom(lines[2]);
@@ -1549,16 +1613,35 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (!player) return;
 		player.updateChannel(connection || user);
 		const request = player.request;
-		if (request.request) {
+		if (request.request && !this.frozen) {
 			let data = `|request|${request.request}`;
-			if (request.choice) data += `\n|sentchoice|${request.choice}`;
+			// an open question holds the move they picked, so their client shows it as picked, with Cancel
+			const choice = request.choice || player.quiz?.choice;
+			if (choice) data += `\n|sentchoice|${choice}`;
 			(connection || user).sendTo(this.roomid, data);
 		}
 		if (!this.started) {
 			this.sendInviteForm(connection || user);
 		}
-		this.raid?.onConnect(player, connection || user);
+		if (!this.frozen) {
+			this.raid?.onConnect(player, connection || user);
+			this.showOpenQuiz(player, connection || user);
+		}
 		if (!player.active) this.onJoin(user);
+		if (this.waitingFor?.delete(player.id)) this.checkWaiting();
+	}
+	/** Their open question again, after a refresh or a reconnect. */
+	showOpenQuiz(player: RoomBattlePlayer, to: User | Connection) {
+		const quiz = player.quiz;
+		if (!quiz) return;
+		try {
+			const left = Math.max(1, Math.ceil((quiz.endAt! - Date.now()) / 1000));
+			if (quiz.skill) quiz.badge = HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, quiz.choice));
+			to.sendTo(this.roomid, `|uhtml|quiz${quiz.rqid}|${this.quizCard(player, quiz)}`);
+			to.sendTo(this.roomid, `|uhtml|quiztime${quiz.rqid}|${QuizGate.renderTimer(Math.min(left, quiz.total!), quiz.total!)}`);
+		} catch (err: any) {
+			console.error(`[quizgate] could not show ${quiz.question.id} again: ${err.message}`);
+		}
 	}
 	override onRename(user: User, oldUserid: ID, isJoining: boolean, isForceRenamed: boolean) {
 		if (user.id === oldUserid) return;
@@ -1933,6 +2016,145 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			void this.stream.write(`>chat-inputlogonly ${user.getIdentity(this.room)}|${line}`);
 		}
 	}
+
+	// ---- Pausing, and saving through a restart (see battle-saves) ------------------------------
+
+	/**
+	 * Stops every clock, and refuses moves and answers. The players that the server plays stop too, so nothing new gets
+	 * to the simulator and the battle stays as it is.
+	 */
+	pause() {
+		if (this.frozen || this.ended) return;
+		this.frozen = true;
+		this.pausedAt = Date.now();
+		this.timer.pause();
+		for (const { quiz } of this.players) {
+			if (quiz?.timeout) clearTimeout(quiz.timeout);
+			if (quiz?.ticker) clearInterval(quiz.ticker);
+			if (quiz) quiz.timeout = quiz.ticker = null;
+		}
+		this.quizBot?.stop();
+		this.raid?.pause();
+	}
+	/** Goes on where pause() stopped it. */
+	resume() {
+		if (!this.frozen || this.ended) return;
+		this.frozen = false;
+		this.waitingFor = null;
+		for (const player of this.players) {
+			const quiz = player.quiz;
+			if (!quiz) continue;
+			BattleSaves.shiftClock(quiz as Required<QuizGate.PendingQuiz>, this.pausedAt);
+			// they've had the pause to think about it too, so it doesn't change any rating
+			quiz.moreTime = true;
+			this.startQuizClock(player, quiz);
+		}
+		this.timer.resume();
+		this.raid?.resume(this.pausedAt);
+		for (const player of this.players) {
+			const user = player.getUser();
+			if (user?.inRooms.has(this.roomid)) {
+				if (player.quizSetup === 'open') this.sendQuizSetup(player);
+				this.onConnect(user);
+			}
+			if (player.isServerBot && player.request.isWait === false) this.askBot(player);
+		}
+		this.refreshFullPage();
+	}
+	/** Goes on once everyone it's waiting for is here. */
+	checkWaiting() {
+		if (this.waitingFor && !this.waitingFor.size) BattleSaves.goOn(this);
+	}
+	/** The simulator's side of the battle, after everything that was already on its way to it. */
+	async getSnapshot(): Promise<BattleSnapshot> {
+		const lines = await new Promise<string[]>((resolve, reject) => {
+			(this.dataResolvers ||= []).push([resolve, reject]);
+			void this.stream.write('>requestsnapshot');
+		});
+		return JSON.parse(lines[0]);
+	}
+	/** The server's side of the battle. Only while it's paused. */
+	save() {
+		const { timer } = this;
+		return {
+			pausedAt: this.pausedAt,
+			started: this.started, turn: this.turn, rqid: this.rqid, requestCount: this.requestCount,
+			password: this.password, replaySaved: this.replaySaved, forcedSettings: this.forcedSettings,
+			inviteOnlySetter: this.inviteOnlySetter, endType: this.endType,
+			timer: {
+				requesters: [...timer.timerRequesters], isFirstRequest: timer.isFirstRequest, turn: timer.turn,
+				lastDisabledTime: timer.lastDisabledTime, lastDisabledByUser: timer.lastDisabledByUser,
+			},
+			players: this.players.map(player => ({
+				id: player.id, name: player.name, active: player.active, request: player.request,
+				wantsTie: player.wantsTie, wantsOpenTeamSheets: player.wantsOpenTeamSheets, eliminated: player.eliminated,
+				// no limit is Infinity, which JSON turns into null
+				secondsLeft: player.secondsLeft as number | null, turnSecondsLeft: player.turnSecondsLeft as number | null,
+				dcSecondsLeft: player.dcSecondsLeft, invite: player.invite, hasTeam: player.hasTeam, raidTeam: player.raidTeam,
+				quiz: player.quiz && { ...player.quiz, timeout: null, ticker: null },
+				quizAsked: [...player.quizAsked], quizTime: player.quizTime, clock: player.clock, hitPreviews: player.hitPreviews,
+				quizLog: player.quizLog, quizSetup: player.quizSetup,
+				mathStart: player.mathStart, mathRankStart: player.mathRankStart?.name || null,
+				isRaidBoss: player.isRaidBoss, isQuizBot: player.isQuizBot, raidBot: player.raidBot,
+				// their settings are only kept in memory, and their next question depends on them
+				settings: player.id ? {
+					level: QuizGate.getLevel(player.id), famat: QuizGate.getFamat(player.id),
+					clock: QuizTime.getClock(player.id), warning: QuizTime.getWarning(player.id),
+				} : null,
+			})),
+			raid: this.raid?.save() || null,
+			quizBot: this.quizBot?.save() || null,
+		};
+	}
+	/** Puts back what save() returned, in a new battle. It stays paused until resume(). */
+	private load(saved: SavedState) {
+		this.frozen = true;
+		this.pausedAt = saved.pausedAt;
+		this.started = saved.started;
+		this.turn = saved.turn;
+		this.rqid = saved.rqid;
+		this.requestCount = saved.requestCount;
+		this.password = saved.password;
+		this.replaySaved = saved.replaySaved;
+		this.forcedSettings = saved.forcedSettings;
+		this.inviteOnlySetter = saved.inviteOnlySetter;
+		this.endType = saved.endType;
+		const { requesters, ...timer } = saved.timer;
+		Object.assign(this.timer, timer);
+		for (const id of requesters) this.timer.timerRequesters.add(id);
+		for (const [i, player] of this.players.entries()) {
+			const { id, active, settings, quizAsked, mathRankStart, secondsLeft, turnSecondsLeft, ...rest } = saved.players[i];
+			Object.assign(player, rest);
+			player.quizAsked = new Set(quizAsked);
+			player.mathRankStart = QuizRanks.RANKS.find(rank => rank.name === mathRankStart) || null;
+			player.secondsLeft = secondsLeft ?? Infinity;
+			player.turnSecondsLeft = turnSecondsLeft ?? Infinity;
+			player.active = player.isServerBot;
+			player.knownActive = true;
+			if (!id) continue;
+			(player.id as ID) = id;
+			this.playerTable[id] = player;
+			this.playerCount++;
+			this.room.auth.set(id, Users.PLAYER_SYMBOL);
+			if (!settings) continue;
+			QuizGate.setLevel(id, settings.level);
+			QuizGate.setFamat(id, settings.famat);
+			QuizTime.setClock(id, settings.clock);
+			QuizTime.setWarning(id, settings.warning);
+		}
+		if (saved.raid) this.raid = TeamRaid.RaidController.load(this, saved.raid);
+		if (saved.quizBot) this.quizBot = QuizBot.QuizBotController.load(this, saved.quizBot);
+		// what the bots know about the battle comes from its log. What they say to it was said before the restart.
+		const botChat = this.raid?.botChat || this.quizBot?.chat;
+		if (botChat) {
+			for (const line of this.room.log.log) {
+				botChat.before(line);
+				botChat.read(line);
+			}
+			botChat.flush();
+		}
+	}
+
 	async getInputLog(): Promise<string[] | void> {
 		if (!this.logData) this.logData = {};
 		void this.stream.write('>requestlog');
