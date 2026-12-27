@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.50** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.51** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -481,6 +481,13 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.51: Simpler answer card
+- On typed problems (**Team Raid**, **Team Meteor**, AIME, MATHCOUNTS and Blitz), **Submit** is as wide as the answer box, and **Skip** is in
+  the row below with **Fullscreen** and **Report**.
+- In Team Raid, your multiplier is as tall as the answer box and Submit together, and stays next to them in a narrow chat.
+- Those cards don't repeat the rules under the buttons anymore. They're in the `?` next to each mode on the `/amchome` card, which has the
+  raid's answer-speed limits now too.
 
 ### 2.12.50: Clearer raid log and a steadier Fullscreen tab
 - In **Team Raid**, a move that covers the whole party (Stealth Rock, Spikes, Reflect, Tailwind, ...) is announced once, for "the whole

@@ -516,10 +516,12 @@ const BADGE_EARLY = 0.5;
  * What the picked move would hit for if you answer right now. It's a picture that steps down by itself as the answer-speed
  * tiers pass: redrawing the card would clear the answer you're typing.
  */
-export function renderBadge({ hit, elapsed, key }: PickedHit, total: number) {
-	// narrow enough to fit next to the box in a chat of about 290px
+export function renderBadge({ hit, elapsed, key }: PickedHit, total: number, big = false) {
+	// as tall as the answer box and Submit together
+	const height = QuizGate.ANSWER_HEIGHT[big ? 1 : 0];
+	const middle = height / 2;
 	const name = hit.move.length > 13 ? `${hit.move.slice(0, 12).trim()}…` : hit.move;
-	const fit = (text: string, size: number) => Math.min(size, 90 / text.length).toFixed(1);
+	const fit = (text: string, size: number) => Math.min(size, 105 / text.length).toFixed(1);
 	let start = 0;
 	let frames = '';
 	for (const [secs, speed] of speedTiers(total)) {
@@ -530,24 +532,17 @@ export function renderBadge({ hit, elapsed, key }: PickedHit, total: number) {
 		if (end > 0) {
 			frames += `<g fill="#fff" text-anchor="middle"${start > 0 ? ` visibility="hidden"` : ``}>` +
 				(start > 0 ? `<set attributeName="visibility" to="visible" begin="${start.toFixed(1)}s" fill="freeze"/>` : ``) +
-				`<rect width="62" height="40" rx="10" fill="${color}"/>` +
-				`<text x="31" y="21" font-size="${fit(multText(mult), 18)}" font-weight="bold">${multText(mult)}</text>` +
-				`<text x="31" y="34" font-size="${fit(name, 10)}">${esc(name)}</text></g>`;
+				`<rect width="72" height="${height}" rx="8" fill="${color}"/>` +
+				`<text x="36" y="${middle + 2}" font-size="${fit(multText(mult), 22)}" font-weight="bold">${multText(mult)}</text>` +
+				`<text x="36" y="${middle + 18}" font-size="${fit(name, 10)}">${esc(name)}</text></g>`;
 			start = end;
 		}
 	}
 	if (!frames) return '';
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="62" height="40" font-family="Verdana,Arial,sans-serif">` +
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="${height}" font-family="Verdana,Arial,sans-serif">` +
 		`<!--${key.replace(/[^a-z0-9]+/gi, '.')}-->${frames}</svg>`;
-	return `<img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}" width="62" height="40" ` +
-		`alt="${esc(hit.move)} multiplier" style="vertical-align:top;margin:0 4px 8px 0" />`;
-}
-/** What's in that number. */
-function renderHitNote({ hit }: PickedHit) {
-	if (!hit.mult) return `<small><b>${esc(hit.move)}</b> has no effect on the boss.</small><br />`;
-	const parts = ['answer speed', ...hit.factors.map(({ name, mult }) => `${esc(name)} <b>${multText(mult)}</b>`)];
-	return `<small><b>${esc(hit.move)} if you're right:</b> ${parts.join(' &times; ')}. Crits, Team Meteor and what your ` +
-		`teammates do this turn aren't counted yet.</small><br />`;
+	return `<img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}" width="72" height="${height}" ` +
+		`alt="${esc(hit.move)} multiplier" style="float:right;margin:0 0 0 8px" />`;
 }
 function answerForm(roomid: string, q: TeamQuestion, label: Label, big = false, beside = '') {
 	return QuizGate.answerForm({
@@ -555,9 +550,12 @@ function answerForm(roomid: string, q: TeamQuestion, label: Label, big = false, 
 		placeholder: label ? `Answer to part ${label}` : `Your answer`, unit: q.mathcounts?.unit, big, beside,
 	});
 }
+function skipButton(roomid: string, q: TeamQuestion, label: Label) {
+	return QuizGate.typedSkip(`/msgroom ${roomid},/answer`, `${q.id}:${label || 'Q'}`);
+}
 /** The bottom of a raid card, the same as on a 1v1 card with a typed answer. */
 function cardControls(roomid: string, q: TeamQuestion, label: Label, beside = '') {
-	return QuizGate.cardControls('view-amcraid', `team:${q.id}`, answerForm(roomid, q, label, false, beside));
+	return QuizGate.cardControls('view-amcraid', `team:${q.id}`, answerForm(roomid, q, label, false, beside), skipButton(roomid, q, label));
 }
 function partName(label: Label) {
 	return label ? `part ${label}` : `the question`;
@@ -578,18 +576,13 @@ function yourPartOnly(label: Label) {
 export function renderPart(
 	q: TeamQuestion, label: Label, seconds: number, roomid: string, note = '', picked: PickedHit | null = null
 ): string {
-	const [[fast], [medium]] = speedTiers(seconds);
-	const typing = q.mathcounts ? `Calculators are allowed, as in the real Team round. Any finished form counts, like ` +
-		`<code>3/4</code> or <code>0.75</code>, <code>2sqrt3</code>, <code>3pi</code>. ` : ``;
+	const hint = q.mathcounts ? `<small>Calculators are allowed, as in the real Team round.</small>` : ``;
 	return `<div class="infobox"><b>&#9876;&#65039; Raid round: you answer ${partName(label)}!</b> ` +
 		`<small>(your move is picked: answer to land it)</small> ` +
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		yourPartOnly(label) + noteLine(note) +
-		cardControls(roomid, q, label, picked ? renderBadge(picked, seconds) : '') +
-		`<div style="margin-top:4px">${picked ? renderHitNote(picked) : ``}<small>Right within ${fast}s: 2x damage to the boss, within ${medium}s: 1x, after that: 0.5x. ` +
-		`Skip or time runs out: random move at 0.5x. Wrong: random move that does no damage to the boss. ` +
-		`${typing}You can also type <code>/answer 12</code>.</small></div></div>`;
+		cardControls(roomid, q, label, picked ? renderBadge(picked, seconds) : '') + `${hint}</div>`;
 }
 
 /**
@@ -665,10 +658,10 @@ export function renderFullPage(
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`}</small>` +
 		`<div id="${PAGE_CLOCK}">${QuizGate.renderTimer(left, total, 1000)}</div>` +
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` + noteLine(note) +
-		answerForm(roomid, q, label, true, picked ? renderBadge(picked, total) : '') + (picked ? renderHitNote(picked) : ``) +
+		answerForm(roomid, q, label, true, picked ? renderBadge(picked, total, true) : '') +
 		status +
 		`<div style="margin:12px 0">${QuizGate.roomLink(roomid, '&#8617; Back to battle', QuizGate.ROW_BUTTON)} ` +
-		`${QuizGate.reportButton(`team:${q.id}`, roomid, QuizGate.ROW_BUTTON)}</div></div>`;
+		`${QuizGate.reportButton(`team:${q.id}`, roomid, QuizGate.ROW_BUTTON)}${skipButton(roomid, q, label)}</div></div>`;
 }
 export function renderFullPageWaiting(
 	roomid: string | null, status = '', note = 'No raid question for you right now.'

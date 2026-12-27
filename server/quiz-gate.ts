@@ -922,10 +922,10 @@ function cardTop(title: string, small: string, rulesHtml: string, menus: string)
 		`list-style:none;box-sizing:border-box">&#9881;&#65039;</summary>${menus}</details>`;
 	return `${spacer}<b>${title}</b> <small>${small}</small>${topRules(rulesHtml)}${gear}`;
 }
-/** The bottom of a problem card: the answer row, a line, then Fullscreen and Report. */
-export function cardControls(page: string, id: string, answerRow: string) {
+/** The bottom of a problem card: the answer row, a line, then Fullscreen, Report and, on typed problems, Skip. */
+export function cardControls(page: string, id: string, answerRow: string, skip = '') {
 	return `<div style="margin:8px 0">${answerRow}<div style="padding-top:8px;border-top:1px solid #8899aa">` +
-		`${cardButtons(page, id)}</div></div>`;
+		`${cardButtons(page, id)}${skip}</div></div>`;
 }
 
 /** Skip is much smaller than the answers and Submit, so it's not the one you hit by accident. */
@@ -959,25 +959,31 @@ export function renderQuestion(
 }
 
 /**
- * The box for typing an answer, with Submit and Skip: 1v1 and Team Raid. `cmd` gets the answer (or "skip") and then `tag`,
- * which says what it answers. `field`: the box's name in the form. `big`: for the fullscreen pages.
- * The box is one block and Submit and Skip are another of the same width, so on a narrow chat they wrap together, and Skip
- * ends exactly where the box does. `beside`: goes right after the box (Team Raid's multiplier).
+ * The box for typing an answer, with Submit under it at the same width: 1v1 and Team Raid. `cmd` gets the answer and then
+ * `tag`, which says what it answers. `field`: the box's name in the form. `big`: for the fullscreen pages. `beside`: goes to
+ * the right of both (Team Raid's multiplier, ANSWER_HEIGHT tall), and the box shrinks to make room in a narrow chat.
+ * Skip isn't here: it's in the row of small buttons below (typedSkip).
  */
 export function answerForm({ cmd, tag, field, placeholder = 'Your answer', unit = '', big = false, beside = '' }: {
 	cmd: string, tag: string, field: string, placeholder?: string, unit?: string, big?: boolean, beside?: string,
 }) {
-	const [width, line, boxFont, submitPad] = big ? [300, 26, 20, 22] : [200, 22, 18, 16];
-	const block = `display:inline-block;vertical-align:top;width:${width}px;max-width:100%;margin:0 4px 8px 0`;
-	const unitHtml = unit ? `<small style="display:inline-block;line-height:${line + 18}px;margin-right:4px">` +
-		`in <b>${esc(unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b></small> ` : '';
-	return `<form data-submitsend="${esc(cmd)} {${field}} ${tag}" style="margin:8px 0 0">` +
-		`<div style="${block}"><input name="${field}" class="textbox" placeholder="${esc(placeholder)}" autocomplete="off" ` +
-		`style="font-size:${boxFont}px;line-height:${line}px;padding:8px;width:100%;box-sizing:border-box;text-align:center" /></div>${beside && !unitHtml ? `` : ` `}${unitHtml}${beside}` +
-		`<div style="${block}"><button class="button" type="submit" ` +
-		`style="font-size:18px;line-height:${line}px;padding:8px ${submitPad}px;vertical-align:top;text-align:center"><b>Submit</b></button>` +
-		`<button class="button" name="send" value="${esc(cmd)} skip ${tag}" ` +
-		`style="${SMALL_SKIP};float:right;margin-top:${(line - 10) / 2}px;text-align:center">Skip</button></div></form>`;
+	const [width, line, boxFont] = big ? [460, 26, 20] : [340, 22, 18];
+	const full = `line-height:${line}px;padding:8px;width:100%;box-sizing:border-box;text-align:center`;
+	const unitName = `<b>${esc(unit.replace(/\^2/g, '²').replace(/\^3/g, '³'))}</b>`;
+	// a short unit goes to the right of the box; a long one, or one next to the multiplier, goes above
+	const unitHtml = !unit ? '' : beside || unit.length > 12 ? `<div style="margin-bottom:4px"><small>Answer in ${unitName}</small></div>` :
+		`<small style="float:right;line-height:${line + 18}px;margin-left:8px">in ${unitName}</small>`;
+	return `<form data-submitsend="${esc(cmd)} {${field}} ${tag}" style="margin:8px 0;max-width:${width}px">${unitHtml}${beside}` +
+		`<div style="overflow:hidden"><input name="${field}" class="textbox" placeholder="${esc(placeholder)}" autocomplete="off" ` +
+		`style="font-size:${boxFont}px;${full}" />` +
+		`<button class="button" type="submit" style="font-size:18px;${full};display:block;margin:8px 0 0"><b>Submit</b></button>` +
+		`</div></form>`;
+}
+/** The box, the gap and Submit, in px: [on a card, on a fullscreen page] */
+export const ANSWER_HEIGHT = [88, 96];
+/** Skip for a typed problem, next to Report. */
+export function typedSkip(cmd: string, tag: string) {
+	return ` <button class="button" name="send" value="${esc(cmd)} skip ${tag}" style="${ROW_BUTTON}">Skip</button>`;
 }
 function typedForm(q: QuizQuestion, roomid: string, big = false) {
 	return answerForm({ cmd: `/msgroom ${roomid},/answer`, tag: q.id, field: 'quizanswer', unit: q.unit, big });
@@ -995,23 +1001,15 @@ function typedNote(note: string) {
 export function renderTypedQuestion(
 	q: QuizQuestion, seconds: number, roomid: string, forSwitch = false, note = '', level?: Level, rulesHtml = ''
 ): string {
-	const rules = rulesHtml ? '' : forSwitch ?
-		`Right: you switch. Wrong, skip or timeout: you stay in and use a random move. ` :
-		`Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. `;
-	// only Blitz has no level and no rules of its own
-	const blitz = q.contest === 'mathcounts' && !level && !rulesHtml && !isTarget(q);
-	const race = blitz && !forSwitch ? `Both right: the faster answer gets +1 priority. ` : '';
 	const levelMenu = level ? nextLevelMenu(level, roomid) : '';
-	const calculator = isTarget(q) ? 'Calculators are allowed, as in the real Target round. ' : '';
+	const hint = isTarget(q) ? `Calculators are allowed, as in the real Target round.` :
+		q.contest === 'aime' ? `The answer is a whole number from 0 to 999.` : ``;
 	const top = cardTop(`${isTarget(q) ? '&#127919;' : '&#9889;'} ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}`,
 		`${esc(q.exam)} #${q.num} &middot; ${seconds}s`, rulesHtml, levelMenu);
 	return `<div class="infobox" style="position:relative">${top}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		typedNote(note) + cardControls('view-amcquiz', q.id, typedForm(q, roomid)) +
-		`<small>${rules}${race}${calculator}` + (q.contest === 'aime' ?
-			`The answer is a whole number from 0 to 999. You can also type <code>/answer 42</code>.` :
-			`Any finished form counts, like <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, ` +
-			`<code>2sqrt3</code>, <code>3pi</code>. You can also type <code>/answer 3/4</code>.`) + `</small></div>`;
+		typedNote(note) + cardControls('view-amcquiz', q.id, typedForm(q, roomid), typedSkip(`/msgroom ${roomid},/answer`, q.id)) +
+		(hint ? `<small>${hint}</small>` : ``) + `</div>`;
 }
 
 /** Blitz: the card at the start of a battle, instead of the one for picking a level. */
@@ -1052,7 +1050,8 @@ export function renderFullPage(q: QuizQuestion, left: number, total: number, roo
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` +
 		answer +
 		`<div style="margin:12px 0">${roomLink(roomid, '&#8617; Back to battle', ROW_BUTTON)} ` +
-		`${reportButton(q.id, roomid, ROW_BUTTON)} <small>${clock}</small></div></div>`;
+		`${reportButton(q.id, roomid, ROW_BUTTON)}` +
+		`${q.typed ? typedSkip(`/msgroom ${roomid},/answer`, q.id) : ``} <small>${clock}</small></div></div>`;
 }
 
 export function renderFullPageEmpty(roomid: string | null): string {

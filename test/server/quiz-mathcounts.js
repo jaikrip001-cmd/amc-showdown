@@ -202,7 +202,7 @@ describe('MATHCOUNTS Target and Team', () => {
 			assert.match(round.q.id, /^mathcounts-2024-state-team-/);
 			for (const pq of round.open.values()) assert.equal(pq.total, 120);
 			assert(battle.p1.turnSecondsLeft >= 120);
-			assert.match(last('p1', 'raidanswer'), /Right within 40s: 2x damage to the boss, within 80s: 1x/);
+			assert.match(last('p1', 'raidanswer'), /Calculators are allowed/);
 
 			const tag = `${round.q.id}:Q`;
 			battle.answer(users[0], `6/8 ${tag}`);

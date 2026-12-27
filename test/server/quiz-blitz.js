@@ -284,14 +284,12 @@ describe('MATHCOUNTS Blitz', () => {
 			assert.match(turn.log, /\|-damage\|p2a: Regieleki/);
 		});
 	});
-	it('explains the race on Blitz move cards only', () => {
+	it('keeps the card short: Submit under the box, Skip next to Report and no rules', () => {
 		const q = QuizGate.blitzBank()[0];
-		const card = (forSwitch, level, rules) =>
-			QuizGate.renderTypedQuestion(q, 45, 'battle-1', forSwitch, '', level, rules);
-		assert.match(card(false), /faster answer gets \+1 priority/);
-		assert.doesNotMatch(card(true), /\+1 priority/);
-		assert.doesNotMatch(card(false, 'amc10'), /\+1 priority/);
-		assert.doesNotMatch(card(false, undefined, 'Raid rules'), /\+1 priority/);
+		const card = QuizGate.renderTypedQuestion({ ...q, unit: 'hours' }, 45, 'battle-1');
+		assert.match(card, /in <b>hours<\/b>.*name="quizanswer".*Submit.*border-top.*Fullscreen.*Report.*Skip/);
+		assert.doesNotMatch(card, /Wrong|priority|finished form|You can also type/);
+		assert.match(QuizGate.renderTypedQuestion({ ...q, unit: 'square centimeters' }, 45, 'battle-1'), /Answer in <b>square centimeters/);
 	});
 	it('sends how long a right answer took, adding up a turn\'s problems', async () => {
 		const sent = [];

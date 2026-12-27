@@ -306,7 +306,9 @@ const BLITZ_RULES = [
 const RAID_RULES = [
 	`Three players team up against a raid boss bot that attacks back.`,
 	`Each round is one FAMAT Team question. Each player answers their own part (A, B or C), ` +
-	`free response like <code>3/4</code>. Right = your move lands.`,
+	`free response like <code>3/4</code>. Right = your move lands: 2x damage within 25 seconds, 1x within 50, 0.5x after that. ` +
+	`Skip or timeout = a random move at 0.5x. Wrong = a random move that does no damage to the boss.`,
+	`The number next to the answer box is what multiplies your move's damage if you're right.`,
 	`If the question has a part D, everyone gets ${TeamRaid.METEOR_SECONDS} seconds for <b>Team Meteor</b>: ` +
 	`1/2/3 right = 1.25x/1.5x/3x damage to the boss that turn.`,
 	`Or pick <b>MATHCOUNTS Team</b> as the question set: everyone answers the same whole question, with ` +

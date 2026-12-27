@@ -97,7 +97,7 @@ describe('Quiz gate: FAMAT mode', () => {
 		]);
 		const typed = { ...q, typed: true };
 		inOrder(QuizGate.renderTypedQuestion(typed, 60, 'battle-1', false, '', 'target'), [
-			'title="Problem options"', 'Next problems from', '<img', 'Submit', 'Skip', 'border-top', 'Fullscreen', 'Report',
+			'title="Problem options"', 'Next problems from', '<img', 'Submit', 'border-top', 'Fullscreen', 'Report', 'Skip',
 		]);
 		// Blitz has no menus, so no gear
 		assert(!QuizGate.renderTypedQuestion(typed, 60, 'battle-1').includes('Problem options'));

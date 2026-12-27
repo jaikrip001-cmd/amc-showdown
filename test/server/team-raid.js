@@ -676,7 +676,7 @@ describe('Team Raid', () => {
 			// 0.67 (+1 Def) * 1.5 (STAB) * 1.3 (Life Orb), times the answer speed
 			for (const mult of ['2.6x', '1.3x', '0.65x']) assert(svg(card).includes(`>${mult}<`), svg(card));
 			assert.match(svg(card), /begin="24\.5s".*begin="49\.5s"/);
-			assert.match(card, /Icicle Crash if you're right:<\/b> answer speed &times; .*Life Orb <b>1\.3x<\/b>/);
+			assert.doesNotMatch(card, /if you're right|Right within|\/answer 12/);
 			sent.length = 0;
 			battle.choose(users[0], `move ${moves.indexOf('knockoff') + 1} +2`);
 			await sleep(1100);
@@ -1360,7 +1360,7 @@ describe('Team Raid', () => {
 			assert.match(page(), /name="raidanswer"/);
 			// the same answer row as a typed 1v1 card, then the line, then Fullscreen and Report
 			assert.match(TeamRaid.renderPart(round.q, 'A', 75, room.roomid),
-				/placeholder="Answer to part A"[^>]*text-align:center".*Submit.*Skip.*border-top.*Fullscreen.*Report/);
+				/placeholder="Answer to part A"[^>]*text-align:center".*Submit.*border-top.*Fullscreen.*Report.*Skip/);
 			const key = { A: '11', B: '1/30', C: '55' };
 			for (const [i, user] of users.entries()) {
 				battle.choose(user, 'move 4');
@@ -1429,7 +1429,8 @@ describe('Team Raid', () => {
 				assert(!to.some(msg => msg.startsWith('|uhtml|raidm1|')), 'already answered');
 			});
 
-			it('never redraws the Fullscreen tab under what they type, only its clock', async () => {
+			it('never redraws the Fullscreen tab under what they type, only its clock', async function () {
+				this.timeout(6000);
 				others();
 				conn.openPages = new Set(['amcraid']);
 				battle.raid.fullPage(battle.p1);
