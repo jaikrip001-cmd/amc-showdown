@@ -191,6 +191,22 @@ describe('Skills', () => {
 		assert.deepEqual(skills(), ['>quizskill p1 {"result":"blank","tier":"","damage":0.5}']);
 	});
 
+	it('colors a question for a move by its difficulty, and nothing outside Skills', async () => {
+		await start();
+		const boxes = [];
+		battle.p1.sendRoom = data => boxes.push(data);
+		battle.choose(users[0], 'move 1');
+		const { skill, question } = battle.p1.quiz;
+		const color = `background:${skill.colors[0]};color:#222`;
+		assert.equal(skill.name, 'Medium');
+		assert(boxes.find(box => /^\|uhtml\|quiz\d/.test(box)).includes(color));
+		assert(QuizGate.renderFullPage(question, 40, 45, '', '', skill).includes(color));
+		battle.answer(users[0], 'B');
+		assert(boxes.findLast(box => /^\|uhtmlchange\|quiz\d/.test(box)).includes(color));
+		for (const html of [QuizGate.renderQuestion(question), QuizGate.renderFullPage(question, 40, 45, ''),
+			QuizGate.renderResolved(question, 'B', 'wrong')]) assert.doesNotMatch(html, /color:#222/);
+	});
+
 	it('shows what the question is worth before the answer', () => {
 		const tier = QuizSkills.SKILL_TIERS[0];
 		const html = QuizGate.renderQuestion(QuizGate.findQuestion('famat-skills-algebrai-1'), 45, 'famat', undefined, '', false,

@@ -845,9 +845,9 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			seconds = this.blitz ? QuizGate.BLITZ_SECONDS : flat > 0 ? flat : QuizGate.secondsFor(question, Number((Config as any).quiztimescale) || 1);
 			if (this.skills && !forSwitch) skill = QuizSkills.tierFor(QuizSkills.chanceFor(player.id, question));
 			const rules = this.skills ? QuizSkills.questionRules(skill, forSwitch) : '';
-			html = question.typed ? this.renderTyped(player, question, seconds, forSwitch, '', rules) :
+			html = question.typed ? this.renderTyped(player, question, seconds, forSwitch, '', rules, skill) :
 				QuizGate.renderQuestion(question, seconds, QuizGate.getLevel(player.id), QuizGate.getFamat(player.id),
-					this.roomid, forSwitch, rules);
+					this.roomid, forSwitch, rules, skill);
 		} catch (err: any) {
 			console.error(`[quizgate] could not load a question: ${err.message}`);
 			if (this.blitz) {
@@ -893,10 +893,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	}
 	/** The card for a typed question; outside Blitz it has the menu for changing level. */
 	renderTyped(
-		player: RoomBattlePlayer, q: QuizGate.QuizQuestion, seconds: number, forSwitch = false, note = '', rules = ''
+		player: RoomBattlePlayer, q: QuizGate.QuizQuestion, seconds: number, forSwitch = false, note = '', rules = '',
+		skill?: QuizSkills.SkillTier
 	) {
 		return QuizGate.renderTypedQuestion(q, seconds, this.roomid, forSwitch, note,
-			this.blitz ? undefined : QuizGate.getLevel(player.id), rules);
+			this.blitz ? undefined : QuizGate.getLevel(player.id), rules, skill);
 	}
 	/** Battle start: show this player the card for picking their level, FAMAT division and test. */
 	showQuizSetup(player: RoomBattlePlayer) {
@@ -930,7 +931,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (!quiz) return;
 		this.clearQuiz(player);
 		this.saveQuizAnswer(player, quiz, '', 'unanswered');
-		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, '', 'expired', quiz.forSwitch)}`);
+		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, '', 'expired', quiz.forSwitch, quiz.skill)}`);
 	}
 	saveQuizAnswer(
 		player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz, picked: string, result: QuizAnswers.AnswerResult
@@ -1004,7 +1005,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		quiz.note = text ? `${text}: ${note}` : note;
 		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|` +
 			this.renderTyped(player, q, quiz.total!, quiz.forSwitch, quiz.note,
-				this.skills ? QuizSkills.questionRules(quiz.skill, quiz.forSwitch) : ''));
+				this.skills ? QuizSkills.questionRules(quiz.skill, quiz.forSwitch) : '', quiz.skill));
 		this.refreshFullPage(player);
 	}
 	/** letter: 'A'-'E' (or what they typed, for typed questions) for an answer, '' for blank/timeout */

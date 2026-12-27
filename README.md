@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.52** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.53** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -481,6 +481,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.53: Skills questions in their difficulty's color
+- In a **Skills** battle, each question for a move has the color of its difficulty, the same as in the table: green for Easy, blue for
+  Medium, pink for Hard and purple for Very hard. So do its result line and the **Fullscreen** tab.
 
 ### 2.12.52: Colors in the Skills table
 - In the table at the start of a **Skills** battle, each difficulty has its own color, with a shade for each column.

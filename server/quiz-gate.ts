@@ -902,6 +902,10 @@ export function renderSetupDone(level: Level, famat: FamatFilter): string {
 		`Change it with the &#9881;&#65039; on the problem card.</small></div>`;
 }
 
+/** Skills: a question for a move has its tier's color, with dark text so it's readable in dark mode too. */
+function skillStyle(skill?: SkillTier) {
+	return skill ? `;background:${skill.colors[0]};color:#222` : '';
+}
 function topRules(rulesHtml: string) {
 	return rulesHtml && `<div style="margin:4px 0">${rulesHtml}</div>`;
 }
@@ -934,7 +938,7 @@ const SMALL_SKIP = 'font-size:13px;line-height:18px;padding:4px 14px';
 /** `rulesHtml`: rules shown above the picture instead of the usual line below it (Skills: what the question is worth). */
 export function renderQuestion(
 	q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10', famat?: FamatFilter, roomid = '',
-	forSwitch = false, rulesHtml = ''
+	forSwitch = false, rulesHtml = '', skill?: SkillTier
 ): string {
 	const answerButtons = LETTERS.map(l => `<button class="button" name="send" value="/answer ${l} ${q.id}" ` +
 		`style="font-size:20px;padding:9px 0;width:18%;margin:0 2% 0 0;box-sizing:border-box"><b>${l}</b></button>`).join('');
@@ -951,7 +955,7 @@ export function renderQuestion(
 	const top = cardTop(`📐 ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}`,
 		`${esc(q.exam)} #${q.num} &middot; ${mode} &middot; ${seconds}s`, rulesHtml,
 		`<div style="margin:4px 0">${levelMenu}</div>${famatRows}`);
-	return `<div class="infobox" style="position:relative">${top}` +
+	return `<div class="infobox" style="position:relative${skillStyle(skill)}">${top}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		cardControls('view-amcquiz', q.id, answerRow) +
 		`<small>${rules}` +
@@ -999,14 +1003,15 @@ function typedNote(note: string) {
  * `rulesHtml`: see renderQuestion.
  */
 export function renderTypedQuestion(
-	q: QuizQuestion, seconds: number, roomid: string, forSwitch = false, note = '', level?: Level, rulesHtml = ''
+	q: QuizQuestion, seconds: number, roomid: string, forSwitch = false, note = '', level?: Level, rulesHtml = '',
+	skill?: SkillTier
 ): string {
 	const levelMenu = level ? nextLevelMenu(level, roomid) : '';
 	const hint = isTarget(q) ? `Calculators are allowed, as in the real Target round.` :
 		q.contest === 'aime' ? `The answer is a whole number from 0 to 999.` : ``;
 	const top = cardTop(`${isTarget(q) ? '&#127919;' : '&#9889;'} ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}`,
 		`${esc(q.exam)} #${q.num} &middot; ${seconds}s`, rulesHtml, levelMenu);
-	return `<div class="infobox" style="position:relative">${top}` +
+	return `<div class="infobox" style="position:relative${skillStyle(skill)}">${top}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		typedNote(note) + cardControls('view-amcquiz', q.id, typedForm(q, roomid), typedSkip(`/msgroom ${roomid},/answer`, q.id)) +
 		(hint ? `<small>${hint}</small>` : ``) + `</div>`;
@@ -1035,7 +1040,9 @@ export function renderTimer(left: number, total: number, maxWidth = 420): string
 }
 
 /** The wide "fullscreen" tab: big problem image, big answer buttons, and the time left as of this refresh. */
-export function renderFullPage(q: QuizQuestion, left: number, total: number, roomid: string, note = ''): string {
+export function renderFullPage(
+	q: QuizQuestion, left: number, total: number, roomid: string, note = '', skill?: SkillTier
+): string {
 	const send = (a: string) => `/msgroom ${roomid},/answer ${a} ${q.id}`;
 	const answerButtons = LETTERS.map(l =>
 		`<button class="button" name="send" value="${send(l)}" style="font-size:22px;padding:10px 26px;margin:4px"><b>${l}</b></button>`).join(' ');
@@ -1044,8 +1051,8 @@ export function renderFullPage(q: QuizQuestion, left: number, total: number, roo
 		`style="${SMALL_SKIP};margin:14px 4px 4px 40px">Skip</button></div>`;
 	const clock = q.typed ? `The clock is in the battle chat: this page can't redraw it without clearing what you're typing.` :
 		`The time shown here refreshes every few seconds; the exact live bar is in the battle chat.`;
-	return `<div class="pad" style="max-width:1100px;margin:0 auto">` +
-		`<h2 style="margin:0 0 6px">&#128208; ${esc(q.exam)} #${q.num}</h2>` +
+	return `<div class="pad" style="max-width:1100px;margin:0 auto${skillStyle(skill)}">` +
+		`<h2 style="margin:0 0 6px${skill ? ';color:#222' : ''}">&#128208; ${esc(q.exam)} #${q.num}</h2>` +
 		(q.typed ? '' : renderTimer(left, total, 1000)) +
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` +
 		answer +
@@ -1063,15 +1070,16 @@ export function renderFullPageEmpty(roomid: string | null): string {
 export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome, forSwitch = false, skill?: SkillTier): string {
 	const ans = esc(answerText(q));
 	letter = esc(letter);
+	const box = `<div class="infobox"${skill ? ` style="${skillStyle(skill).slice(1)}"` : ''}>`;
 	const head = `📐 <small>${esc(q.exam)} #${q.num}</small> &mdash; `;
 	const report = ` <span style="float:right">${reportButton(q.id)}</span>`;
 	const missed = forSwitch ? 'You stayed in and used a random move.' :
 		skill ? `A random move was used at ${skill.missDamage}x damage.` : 'A random move was used.';
 	const landed = forSwitch ? 'You switch.' : skill ? `Your move does ${skill.right}x damage.` : 'Your move goes through.';
-	if (outcome === 'correct') return `<div class="infobox">${report}${head}✅ <b>Correct!</b> (${letter}) ${landed}</div>`;
-	if (outcome === 'wrong') return `<div class="infobox">${report}${head}❌ <b>Not quite.</b> You said ${letter}; the answer was <b>${ans}</b>. ${missed}</div>`;
-	if (outcome === 'blank') return `<div class="infobox">${report}${head}⏭️ <b>No answer.</b> It was <b>${ans}</b>. ${missed}</div>`;
-	return `<div class="infobox">${report}${head}⌛ <b>Expired.</b> The answer was <b>${ans}</b>.</div>`;
+	if (outcome === 'correct') return `${box}${report}${head}✅ <b>Correct!</b> (${letter}) ${landed}</div>`;
+	if (outcome === 'wrong') return `${box}${report}${head}❌ <b>Not quite.</b> You said ${letter}; the answer was <b>${ans}</b>. ${missed}</div>`;
+	if (outcome === 'blank') return `${box}${report}${head}⏭️ <b>No answer.</b> It was <b>${ans}</b>. ${missed}</div>`;
+	return `${box}${report}${head}⌛ <b>Expired.</b> The answer was <b>${ans}</b>.</div>`;
 }
 
 /** End-of-battle (or /quizreview) summary: every problem asked, what you answered, and a worked-solution link. */

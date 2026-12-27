@@ -28,12 +28,29 @@ export interface SkillTier {
 	heal: number;
 	/** wrong answers only: stages the opponent's Pokemon gets in a random stat (2 stages = double the stat) */
 	boost: number;
+	/**
+	 * its backgrounds in the table, by column: the tier's name (also its question cards), right, your random move, your
+	 * opponent. All light, so the text on them is dark (see QuizGate.skillStyle).
+	 */
+	colors: [string, string, string, string];
 }
 export const SKILL_TIERS: SkillTier[] = [
-	{ name: 'Easy', chance: 0.75, right: 1.25, missDamage: 0.5, heal: 0.25, boost: 2 },
-	{ name: 'Medium', chance: 0.5, right: 1.5, missDamage: 0.5, heal: 0.125, boost: 0 },
-	{ name: 'Hard', chance: 0.25, right: 2, missDamage: 0.75, heal: 0, boost: 0 },
-	{ name: 'Very hard', chance: 0, right: 2.5, missDamage: 1, heal: 0, boost: 0 },
+	{
+		name: 'Easy', chance: 0.75, right: 1.25, missDamage: 0.5, heal: 0.25, boost: 2,
+		colors: ['#DCF0DC', '#ECF7EC', '#E6EFCE', '#D5E0D6'],
+	},
+	{
+		name: 'Medium', chance: 0.5, right: 1.5, missDamage: 0.5, heal: 0.125, boost: 0,
+		colors: ['#DAE8F5', '#EAF2FA', '#E4E9E0', '#D3D9EB'],
+	},
+	{
+		name: 'Hard', chance: 0.25, right: 2, missDamage: 0.75, heal: 0, boost: 0,
+		colors: ['#F5DCE6', '#FAECF1', '#F8E0D5', '#E9CEDF'],
+	},
+	{
+		name: 'Very hard', chance: 0, right: 2.5, missDamage: 1, heal: 0, boost: 0,
+		colors: ['#E6DCF5', '#F1ECFA', '#EDE0E0', '#DDCEEB'],
+	},
 ];
 /** a missed or skipped question for switching, and running out of time without picking anything */
 export const SWITCH_MISS_DAMAGE = 0.5;
@@ -90,13 +107,6 @@ export function questionRules(tier: SkillTier | undefined, forSwitch?: boolean):
 	return `<b>${tier.name} for you.</b> Right: your move does <b>${tier.right}x</b> damage. Wrong: ${missText(tier)}. ` +
 		`Skip or timeout: random move at ${tier.missDamage}x damage. `;
 }
-/** Background of each cell in the table, by column: the tier's name, right, your random move, your opponent. All light, so the text is dark. */
-const TABLE_COLORS: Record<string, string[]> = {
-	'Easy': ['#DCF0DC', '#ECF7EC', '#E6EFCE', '#D5E0D6'],
-	'Medium': ['#DAE8F5', '#EAF2FA', '#E4E9E0', '#D3D9EB'],
-	'Hard': ['#F5DCE6', '#FAECF1', '#F8E0D5', '#E9CEDF'],
-	'Very hard': ['#E6DCF5', '#F1ECFA', '#EDE0E0', '#DDCEEB'],
-};
 /** The numbers above as a table, for the card at the start of a battle and the /amchome rules. */
 export function renderTable(): string {
 	const cell = (tag: string, text: string, color?: string) =>
@@ -108,7 +118,7 @@ export function renderTable(): string {
 		SKILL_TIERS.map(t => row('td', [
 			t.name, `${t.right}x damage`, `${t.missDamage}x damage`,
 			[t.heal ? `heals ${percent(t.heal)}` : '', t.boost ? `+${t.boost} random stat` : ''].filter(Boolean).join(', ') || 'nothing',
-		], TABLE_COLORS[t.name])).join('') + `</table>`;
+		], t.colors)).join('') + `</table>`;
 }
 export function renderIntro(): string {
 	return `<div class="infobox"><b>🧠 Skills</b>: the question matters more than the move. How hard each one is for you ` +
