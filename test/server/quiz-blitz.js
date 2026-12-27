@@ -32,6 +32,13 @@ describe('Typed answers', () => {
 	it('ignores the question\'s own unit, and only that one', () => {
 		check('right', [['12', '12 cm', 'cm'], ['40', '40 square cm', 'cm^2'], ['80', '80%', '%'], ['15', '15 degrees', 'degrees']]);
 		check('retry', [['12', '12 inches', 'cm']]);
+	});
+	it('ignores a stray %, $ or °', () => {
+		check('right', [
+			['4', '4%'], ['4', '4 percent'], ['0.04', '4%'], ['1/25', '4%'], ['15', '15°'], ['15', '15°', 'cm'], ['12', '$12'],
+			['12', '12$'], ['12', '12 $', '$'], ['3π', '3pi°'],
+		]);
+		check('wrong', [['4', '5%'], ['4', '4%', 'cm'], ['4', '0.04'], ['15', '16°']]);
 		check('wrong', [['80', '0.8', '%']]);
 	});
 	it('doesn\'t take rounded or different values', () => {

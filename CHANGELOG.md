@@ -11,6 +11,12 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.6: Units in typed answers
+- Team Raid's FAMAT questions ignore a unit after your number: `4%`, `90°`, `$12` and `12 sq in` count as 4, 90, 12 and 12. Before, `4%` was
+  marked wrong when the answer was 4. If the answer is 0.04, `4%` is right too.
+- MATHCOUNTS and AIME answers ignore a stray `%`, `$` or `°` the same way.
+- FAMAT Team answers over a million have to be exact. Being off by 1 could still count as right.
+
 ### 2.14.5: Ditto copies the raid boss
 - In Team Raid, Ditto's Imposter always transforms into the boss's Pokémon. For two of the three players it used to copy a teammate's.
 

@@ -370,6 +370,21 @@ function dropUnit(text: string, unit: string): string {
 	return text;
 }
 
+const ANY_UNIT = (() => {
+	const names = [...UNITS.flat(), 'unit', 'units'].sort((a, b) => b.length - a.length)
+		.map(name => name.replace(/ /g, ' ?').replace('$', '\\$'));
+	return new RegExp(`(\\d|\\)|pi) ?(?:(?:sq\\.?|square|cu\\.?|cubic) ?)?(${names.join('|')})(?: ?\\^ ?[23])?$`);
+})();
+/**
+ * For keys that don't say what their unit is: a typed answer without the unit at its end, whichever one it is
+ * ("4%", "90°", "12 sq in"), and whether that was a percent sign.
+ */
+export function dropAnyUnit(typed: string): { text: string, percent: boolean } {
+	const text = clean(typed);
+	const unit = ANY_UNIT.exec(text)?.[2];
+	return { text: unit ? text.replace(ANY_UNIT, '$1') : text, percent: !!unit && isPercent(unit) };
+}
+
 // ---- grading -------------------------------------------------------------------
 
 /** (2, 3) or {1, 2} or 3, 5 and 7: the parts of a key with more than one, or null */
@@ -439,8 +454,9 @@ function gradeOne(key: string, typed: string, unit: string): Grade {
 		return isAlgebra(cleanKey) ? gradeAlgebra(cleanKey, text) : gradeText(cleanKey, text);
 	}
 
-	let text = dropUnit(typed, unit);
-	// 25% for a key of 1/4
+	// a stray ° or $ at the end never matters
+	let text = dropUnit(typed, unit).replace(/(\d|\)|pi) ?[°$]$/, '$1');
+	// 25% for a key of 1/4, or 4% for a key of 4 that doesn't say it's a percentage
 	const percent = !isPercent(unit) && /^(.*\d) ?(?:%|percent)$/.exec(text);
 	if (percent) text = percent[1];
 	const got = Parser.read(text);
@@ -451,6 +467,7 @@ function gradeOne(key: string, typed: string, unit: string): Grade {
 	}
 	// a power or scientific notation is only a finished answer when the key is written that way
 	if (got.issue && got.issue !== want.issue) return { result: 'retry', message: ISSUES[got.issue] };
+	if (percent && !unit && same(got.value, want.value)) return { result: 'right' };
 	if (percent) for (const [k, f] of got.value) got.value.set(k, times(f, fraction(1n, 100n)));
 	return { result: same(got.value, want.value) ? 'right' : 'wrong' };
 }

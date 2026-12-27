@@ -39,7 +39,7 @@ All the numbers are at the top of `server/quiz-skills.ts`; change them there and
 A fast 1v1 format with only MATHCOUNTS Sprint and Countdown problems, about 6,350 of them from 2000 to 2025.
 
 - You have 45 seconds for every problem, whatever your level setting is, and about 30 to pick a move.
-- You type the answer. Any finished form of the exact value counts: `3/4` or `0.75`, `1 1/4`, `2sqrt3`, `3pi`. Units are optional.
+- You type the answer. Any finished form of the exact value counts: `3/4` or `0.75`, `1 1/4`, `2sqrt3`, `3pi`. Units are optional, and a stray `%`, `$` or `°` is ignored.
 - An answer that isn't finished (`6/8`, `17*23`) or can't be read is sent back so you can fix it, while the clock keeps running.
 - Right and wrong answers do the same as in any 1v1 battle, and switching takes an easier problem.
 - **Priority:** a right answer gives your move priority that turn, even if your opponent missed. The harder the problem is for you and the

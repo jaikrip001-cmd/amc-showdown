@@ -34,6 +34,15 @@ describe('Team Raid', () => {
 			['3pi', '3π', true], ['DNE|no solution', 'dne', true], ['DNE|no solution', 'No Solution', true],
 			['(2,3)', '(2, 3)', true], ['(2,3)', '(3,2)', false], ['1,000', '1000', true],
 			['5', '', false], ['2^10', '1024', true],
+			// units: the key never says which one, so any is fine
+			['4', '4%', true], ['4', '4 percent', true], ['0.04', '4%', true], ['1/25', '4%', true], ['4', '5%', false],
+			['4', '0.04', false], ['90', '90°', true], ['90', '90 degrees', true], ['12', '$12', true], ['12', '12$', true],
+			['12', '12 cm', true], ['12', '12 sq. in.', true], ['12', '12 cm²', true], ['12', '12 square units', true],
+			['3pi', '3π ft^3', true], ['2sqrt3', '2√3 m', true], ['1/2', '1/2 mile', true], ['12', '13 cm', false],
+			// big numbers have to be exact
+			['2011015', '2011016', false], ['2011015', '2,011,015', true], ['679500000000000', '679500000000001', false],
+			['2000000.5', '2000001.5', false], ['100pi', '314.1593', true], ['1/3', '0.3333333', true],
+			['3pi', '3', false], ['4', '%', false], ['4', 'cm', false], ['4', '4x', false],
 		];
 		for (const [key, typed, ok] of cases) {
 			it(`${JSON.stringify(typed)} ${ok ? 'matches' : 'does not match'} ${JSON.stringify(key)}`, () => {

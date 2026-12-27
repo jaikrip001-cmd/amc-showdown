@@ -9,7 +9,7 @@ import * as QuizTime from './quiz-time';
 import { BotChat } from './raid-bot-chat';
 import * as RaidBots from './raid-bots';
 import * as TeamPicker from './team-picker';
-import { showAnswer } from './typed-answers';
+import { dropAnyUnit, showAnswer } from './typed-answers';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
 
 /**
@@ -451,15 +451,23 @@ export function evalNumeric(text: string): number | null {
 	return v !== null && i === s.length && Number.isFinite(v) ? v : null;
 }
 
-/** Is a typed answer right? Matches any "|"-separated alternative, as text or numerically. */
+/**
+ * Is a typed answer right? Matches any "|"-separated alternative, as text or numerically. FAMAT keys are bare numbers, so
+ * a unit after the number is ignored: 4% is right for a key of 4, and also for 0.04.
+ */
 export function isCorrectAnswer(key: string, typed: string): boolean {
 	const t = normalizeAnswer(typed);
 	if (!t) return false;
-	const tv = evalNumeric(typed);
+	const { text, percent } = dropAnyUnit(typed);
+	const tv = evalNumeric(text);
+	const values = tv === null ? [] : percent ? [tv, tv / 100] : [tv];
 	for (const alt of key.split('|')) {
 		if (normalizeAnswer(alt) === t) return true;
 		const av = evalNumeric(alt);
-		if (av !== null && tv !== null && Math.abs(av - tv) <= 1e-6 * Math.max(1, Math.abs(av))) return true;
+		if (av === null) continue;
+		// room for a decimal of something like 100pi, but never enough to take 1000001 for 1000000
+		const slack = 1e-6 * (Number.isInteger(av) ? 1 : Math.min(Math.max(1, Math.abs(av)), 1000));
+		if (values.some(v => Math.abs(av - v) <= slack)) return true;
 	}
 	return false;
 }
