@@ -643,7 +643,23 @@ export const Teams = new class Teams {
 			TeamGenerator = require(`../data/random-battles/${mod}/teams`).default;
 		}
 
-		return new TeamGenerator(format, seed);
+		const generator = new TeamGenerator(format, seed);
+		if (Dex.formats.getRuleTable(format).has('psychicterrainclause')) {
+			// Blitz: a team with a banned set is thrown away and another one is made
+			const getTeam = generator.getTeam.bind(generator);
+			generator.getTeam = (options: PlayerOptions | null = null) => {
+				for (let tries = 0; tries < 100; tries++) {
+					const team: PokemonSet[] = getTeam(options);
+					if (!team.some(set => this.breaksTerrainClause(set))) return team;
+				}
+				throw new Error(`${(format as Format).name} can't make a team without Psychic Terrain or Psychic Surge`);
+			};
+		}
+		return generator;
+	}
+	/** Does this set have what the Psychic Terrain Clause bans? */
+	breaksTerrainClause(set: Pick<PokemonSet, 'ability' | 'moves'>) {
+		return toID(set.ability) === 'psychicsurge' || set.moves.some(move => toID(move) === 'psychicterrain');
 	}
 
 	generate(format: Format | string, options: PlayerOptions | null = null): PokemonSet[] {

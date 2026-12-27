@@ -11,6 +11,12 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.2: No Psychic Terrain in Blitz
+- The move Psychic Terrain and the ability Psychic Surge are banned in Blitz, in every format you can play it in. Bring one on your own team
+  and the message says what to take off.
+- Random teams in Blitz never have them. Mr. Commuting's don't either, so his Tera Rabsca sits Blitz out.
+- 1v1 Battle, Skills and Team Raid still have both.
+
 ### 2.14.1: Commands you can copy and paste
 - [Quick start](README.md#quick-start) has the real repo address, one command per line, and a block of its own for Windows PowerShell.
 - The commands and settings in [AMC-QUIZ.md](AMC-QUIZ.md) are in proper code blocks too.

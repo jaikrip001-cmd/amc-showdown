@@ -46,6 +46,8 @@ A fast 1v1 format with only MATHCOUNTS Sprint and Countdown problems, about 6,35
   when your problem shows up, so picking a move quickly doesn't help. If you cancel and pick again, both problems' times add up.
 - When the turn starts, you see your **priority number**: your move's own priority plus any boost from a faster answer, an
   ability or Grassy Terrain. The higher number goes first, and Speed breaks ties. Only you see yours.
+- **Banned:** the move Psychic Terrain and the ability Psychic Surge, in every Blitz format. Random teams never have them, and
+  Mr. Commuting leaves Tera Rabsca at home.
 - Nobody else can see that you answered, or how it went, until both moves are locked in.
 - Your answers count toward your math rating.
 - **Start:** the **Blitz** tab of the `/amchome` card, or Find a battle: **[Gen 9] MATHCOUNTS Blitz** (random teams) or

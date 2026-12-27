@@ -309,6 +309,7 @@ const BLITZ_RULES = [
 	`Right = your move goes through. Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random ` +
 	`move, no boost. Switching takes an easier problem, as usual.`,
 	`Both right = whoever answered faster gets <b>+1 priority</b> that turn. Your time starts when your problem shows up.`,
+	`Psychic Terrain and Psychic Surge are banned.`,
 	`Any finished form counts: <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, <code>2sqrt3</code>, ` +
 	`<code>3pi</code>. Units are optional.`,
 	`An answer that isn't finished (<code>6/8</code>, <code>17*23</code>) or can't be read is sent back so you can fix it. ` +

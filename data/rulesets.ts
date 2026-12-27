@@ -3266,12 +3266,23 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 		name: 'MATHCOUNTS Blitz Mod',
 		desc: "MATHCOUNTS Blitz: every move takes a Sprint or Countdown problem, typed within 45 seconds",
 		// the problems and the clock are in server/room-battle.ts
+		ruleset: ['Psychic Terrain Clause'],
 		onBegin() {
 			(this as any).quizHold = {};
 			(this as any).quizSpeed = {};
 		},
 		onBeforeTurn() {
 			this.startBlitzTurn();
+		},
+	},
+	psychicterrainclause: {
+		effectType: 'ValidatorRule',
+		name: 'Psychic Terrain Clause',
+		desc: "Bans Psychic Terrain and Psychic Surge. In every Blitz format",
+		// random teams keep to it in sim/teams.ts, and Mr. Commuting's in server/quiz-bot.ts
+		banlist: ['Psychic Terrain', 'Psychic Surge'],
+		onBegin() {
+			this.add('rule', 'Psychic Terrain Clause: Psychic Terrain and Psychic Surge are banned');
 		},
 	},
 	skillsmod: {

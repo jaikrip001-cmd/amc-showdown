@@ -356,6 +356,50 @@ describe('MATHCOUNTS Blitz', () => {
 		assert.equal(answer.result, 'right');
 		assert.match(answer.qid, /^mathcounts-/);
 	});
+	describe('the ban on Psychic Terrain and Psychic Surge', () => {
+		const { Teams } = require('../../dist/sim/teams');
+		const { TeamValidator } = require('../../dist/sim/team-validator');
+		const QuizBot = require('../../dist/server/quiz-bot');
+		const RULE = '@@@MATHCOUNTS Blitz Mod';
+		const problems = (format, set) => (TeamValidator.get(format).validateTeam(Teams.unpack(set)) || []).join('\n');
+		const surge = 'Indeedee||leftovers|psychicsurge|psychic|Timid|,,4,252,,252|M||||';
+		const terrain = 'Hatterene||leftovers|magicbounce|psychicterrain,psychic|Modest|252,,4,252,,|F||||';
+		const hasBanned = team => team.some(set => Teams.breaksTerrainClause(set));
+
+		it('turns down teams that have them, in Blitz only', () => {
+			for (const [blitz, normal] of [
+				[QuizGate.BLITZ_CHOSEN_FORMAT_ID, 'gen9ou'], [`gen9ubers${RULE}`, 'gen9ubers'], [`gen9customgame${RULE}`, 'gen9customgame'],
+			]) {
+				assert.match(problems(blitz, surge), /Indeedee's ability Psychic Surge is banned/, blitz);
+				assert.match(problems(blitz, terrain), /Hatterene's move Psychic Terrain is banned/, blitz);
+				for (const team of [surge, terrain]) assert.doesNotMatch(problems(normal, team), /Psychic (Surge|Terrain)/, normal);
+			}
+			assert.doesNotMatch(problems('gen9amcskills', surge), /Psychic Surge/);
+		});
+		it('makes another random team when one has them', () => {
+			const Generator = require('../../dist/data/random-battles/gen9/teams').default;
+			const original = Generator.prototype.getTeam;
+			const set = ability => ({ species: 'Indeedee', ability, moves: ['psychic'] });
+			let made = 0;
+			Generator.prototype.getTeam = () => [set(++made % 3 ? 'Psychic Surge' : 'Synchronize')];
+			try {
+				assert.equal(Teams.generate(QuizGate.BLITZ_FORMAT_ID)[0].ability, 'Synchronize');
+				assert.equal(made, 3);
+				assert.equal(Teams.generate(`gen9randomdoublesbattle${RULE}`)[0].ability, 'Synchronize');
+				assert.equal(Teams.generate('gen9randombattle')[0].ability, 'Psychic Surge');
+			} finally {
+				Generator.prototype.getTeam = original;
+			}
+		});
+		it('covers Mr. Commuting, who leaves Tera Rabsca at home', () => {
+			for (const id of [QuizGate.BLITZ_FORMAT_ID, QuizGate.BLITZ_CHOSEN_FORMAT_ID, `gen9randomdoublesbattle${RULE}`]) {
+				const format = Dex.formats.get(id);
+				for (let i = 0; i < 10; i++) assert.notEqual(QuizBot.pickSignature(format, () => i / 10), QuizBot.TERA_RABSCA);
+				for (let i = 0; i < 10; i++) assert(!hasBanned(Teams.unpack(QuizBot.makeBotTeam(id).team)), id);
+			}
+			assert.equal(QuizBot.pickSignature(Dex.formats.get('gen9randombattle'), () => 0), QuizBot.TERA_RABSCA);
+		});
+	});
 	it('plays the same with chosen teams', async () => {
 		for (const player of battle.players) battle.clearQuiz(player);
 		room.destroy();

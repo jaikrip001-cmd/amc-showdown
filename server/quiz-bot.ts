@@ -211,10 +211,17 @@ export const SIGNATURES = [TERA_RABSCA, GMAX_ORBEETLE, MEGA_HERACROSS];
 /** Gen 1-3 have no abilities, held items or Physical/Special split to speak of, so no signature there */
 const SIGNATURE_MIN_GEN = 4;
 
+/** Blitz's ban on Psychic Terrain and Psychic Surge (data/rulesets.ts) */
+function hasTerrainClause(format: Format) {
+	return Dex.formats.getRuleTable(format).has('psychicterrainclause');
+}
+
 /** A random signature for this battle, or null in Gen 1-3. */
 export function pickSignature(format: Format, rng: () => number = Math.random): Signature | null {
 	if (Dex.forFormat(format).gen < SIGNATURE_MIN_GEN) return null;
-	return SIGNATURES[Math.floor(rng() * SIGNATURES.length)];
+	// Blitz bans Psychic Surge, so Tera Rabsca stays home
+	const signatures = hasTerrainClause(format) ? SIGNATURES.filter(sig => !Teams.breaksTerrainClause(sig.set)) : SIGNATURES;
+	return signatures[Math.floor(rng() * signatures.length)];
 }
 
 /** The signature's set for this format: moves the format's gen doesn't have are dropped. */
@@ -301,7 +308,9 @@ export function makeBotTeam(
 			return { team: '', signature: null };
 		}
 		if (!sig || !generated.length) return { team: '', signature: null };
-		const picked = [signatureSet(sig, dex, sig.randomLevel), ...partnerSets(sig, format)].slice(0, generated.length)
+		// this team skips the validator, so the partners have to be checked here
+		const partners = partnerSets(sig, format).filter(set => !hasTerrainClause(format) || !Teams.breaksTerrainClause(set));
+		const picked = [signatureSet(sig, dex, sig.randomLevel), ...partners].slice(0, generated.length)
 			.map(set => withDunceCap(set, dex));
 		const seen = new Set(picked.map(set => dex.species.get(set.species).baseSpecies));
 		for (const set of generated) {
