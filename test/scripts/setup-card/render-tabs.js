@@ -1,0 +1,16 @@
+const {OUT, REPO} = require('../env');
+const R=REPO + '/';
+let ready;global.before=(n,f)=>{ready=(f||n).call({timeout(){}})}; global.describe=global.it=()=>{}; global.after=()=>{};
+require(R+'test/main.js');
+(async()=>{await ready;
+const m=require(R+'dist/server/chat-plugins/amc-home.js'),Q=require(R+'dist/server/quiz-gate.js'),T=require(R+'dist/server/team-raid.js');
+global.Users=global.Users||{get:()=>({name:'Friend'})};const out={},room={roomid:'lobby'},user={id:'tester',inRooms:new Set(['lobby']),sendTo(){}},ctx={sendReply(){}};
+const go=(k,c)=>{if(c)m.commands.amchome.call(ctx,c,room,user,{sendTo(){}});out[k]=m.renderHome('tester');};
+Q.setLevel('tester','10');go('battle');go('note-real');out['battle']=m.renderHome('tester');
+Q.setLevel('tester','famat');go('famat');Q.setLevel('tester','10');
+go('skills','mode skills');go('blitz','mode blitz');go('raid','mode raid');
+go('commands','view commands');go('rules','view rules');go('back','view main');
+T.lobbies.set('friend',{host:'friend',members:['friend','tester'],invited:[],division:'Algebra I',test:'January Regional',year:2015,teams:'chosen'});
+go('guest');
+for(const k in out)if(k!=='note-real')out[k]=out[k].replace('(0)','(1133)').replace('(0 questions)','(412 questions)').replace(/<div style="margin-top:4px"><small style="color:#c0392b">(No |MATHC|Team).*?<\/div>/,'');
+require('fs').writeFileSync(OUT + '/html2.json',JSON.stringify(out));process.exit(0);})();

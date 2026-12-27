@@ -16,6 +16,7 @@ export default configure({
 		'tools/set-import/sets',
 		'tools/modlog/converter.js',
 		'server/global-variables.d.ts',
+		'test/scripts/*/', // one-off scripts, kept as they were written
 	],
 	overrides: [
 		{

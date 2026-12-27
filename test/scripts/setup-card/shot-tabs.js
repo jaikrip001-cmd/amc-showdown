@@ -1,0 +1,17 @@
+const {CLIENT, OUT} = require('../env');
+const {chromium}=require('playwright'),fs=require('fs');
+const H=JSON.parse(fs.readFileSync(OUT + '/html2.json'));
+(async()=>{const b=await chromium.launch();const p=await b.newPage({deviceScaleFactor:2,viewport:{width:1500,height:900}});
+await p.setContent('<body></body>');
+for(const f of ['battle-log.css','client.css'])await p.addStyleTag({content:fs.readFileSync(CLIENT + '/'+f,'utf8')});
+await p.evaluate(()=>{window.Config={};});
+for(const f of ['jquery-1.11.0.min.js','html-css-sanitizer-minified.js','battledata.js','battle-text-parser.js','battle-log.js'])await p.addScriptTag({content:fs.readFileSync(CLIENT + '/'+f,'utf8')});
+const put=(h,w,dark)=>p.evaluate(([h,w,dark])=>{document.documentElement.className=dark?'dark':'';document.body.style.cssText='margin:0;overflow:auto;height:auto;position:static;font-family:Verdana,sans-serif;font-size:10pt;'+(dark?'background:#222;color:#ddd':'background:#e8eef5;color:#000');
+ document.body.innerHTML=h.map(x=>'<div class="message-log" style="display:inline-block;vertical-align:top;margin:8px;width:'+w+'px"><div class="chat">'+BattleLog.sanitizeHTML(x)+'</div></div>').join('');
+ return [...document.querySelectorAll('.infobox')].map(e=>{const r=e.getBoundingClientRect();return [e.scrollWidth-e.clientWidth,[...e.querySelectorAll('button')].filter(x=>x.offsetParent&&x.getBoundingClientRect().right>r.right).length]+''})},[h,w,dark]);
+for(const w of [330,480,680,1000])console.log(w,JSON.stringify(await put(Object.values(H),w,false)));
+await p.setViewportSize({width:1400,height:900});
+await put(Object.values(H),670,false);await p.screenshot({path:OUT + '/all-light.png',fullPage:true});
+await p.setViewportSize({width:1100,height:900});await put([H.battle,H.famat,H.raid],340,true);await p.screenshot({path:OUT + '/all-dark.png',fullPage:true});
+await p.setViewportSize({width:686,height:300});await put([H.battle],670,false);await p.screenshot({path:OUT + '/final.png',fullPage:true});
+await b.close()})();

@@ -1,0 +1,32 @@
+const {OUT} = require('../env');
+const { chromium } = require('playwright');
+(async()=>{
+ const b=await chromium.launch({args:['--disable-web-security','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights']});
+ const c=await b.newContext({viewport:{width:1280,height:900},ignoreHTTPSErrors:true}); const p=await c.newPage(); p.setDefaultTimeout(8000); p.on('websocket',ws=>{ws.on('framesent',f=>console.log('>',String(f.payload).slice(0,120)));ws.on('framereceived',f=>{const t=String(f.payload); if(/request|sentchoice|error/.test(t)) console.log('<',t.slice(0,60),(t.match(/rqid.{0,8}/)||[''])[0])})});
+ p.on('console',m=>{const t=m.text(); if(!/^(<<|>>)/.test(t)) console.log('C',t.slice(0,160))}); 
+ const shot=n=>p.screenshot({path:`${OUT}/${n}.png`});
+ await p.route(/config\/config\.js/, async r=>{const x=await r.fetch(); let t=await x.text(); console.log('cfg',t.length); t+=`\n;Config.defaultserver={id:'localtest',protocol:'http',host:'localhost',port:8000,httpport:8000,altport:8000,registered:false};Config.server=Config.defaultserver;`; await r.fulfill({response:x,body:t});});
+ await p.goto('https://play.pokemonshowdown.com/',{waitUntil:'domcontentloaded'});
+
+ const w=ms=>p.waitForTimeout(ms);
+ const lobby=()=>p.evaluate(()=>{app.joinRoom('lobby');const r=app.rooms.lobby; r.$chatFrame.scrollTop(1e6); return r.$chat.find('.uhtml-amchome').length});
+ await w(5000); await lobby(); await w(600); await shot('1-guest');
+ await p.evaluate(()=>app.send('/trn New Kid,0,')); await w(1200); 
+ console.log('cards',await lobby()); await w(500); await shot('2-welcome');
+ console.log('raid tab'); await p.click('.uhtml-amchome button[value="/amchome mode raid"]'); await w(700); await shot('3-raid');
+ await p.click('.uhtml-amchome button[value="/amchome mode battle"]'); await w(500);
+ await p.click('.uhtml-amchome button[value="/quizbot"]'); await w(3500); 
+ await p.waitForSelector('button[name=chooseMove]',{timeout:20000}); await w(2500); await shot('4-battle');
+ await p.click('button[name=chooseMove]'); await w(1500); await shot('5-tip');
+ console.log(await p.evaluate(()=>{const r=app.curRoom;return [r.id,r.$chat.find('.uhtml-amctip').text(), r.$chat.find('.uhtml-amctip').length]}));
+ await p.click('.uhtml-amctip button[value="/tutorial close"]'); await w(600);
+ console.log('after Got it',await p.evaluate(()=>app.curRoom.$chat.find('.uhtml-amctip').text().length));
+ await p.click('button[value="view-amcquiz"]'); await w(1000); await shot('6-full');
+ await lobby(); await w(500); await shot('7-after');
+ console.log('welcome after battle', await p.evaluate(()=>/Welcome, /.test(app.rooms.lobby.$chat.find('.uhtml-amchome').text())));
+ await p.click('.uhtml-amchome button[value="/tutorial"]'); await w(700); await shot('8-tutorial');
+ console.log('back', await p.evaluate(()=>/Welcome, /.test(app.rooms.lobby.$chat.find('.uhtml-amchome').text())));
+ await p.click('.uhtml-amchome button[value="/tutorial skip"]'); await w(500);
+ console.log('skip', await p.evaluate(()=>/Welcome, /.test(app.rooms.lobby.$chat.find('.uhtml-amchome').text())));
+ await b.close();
+})();
