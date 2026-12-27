@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.51** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.52** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -481,6 +481,10 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.52: Colors in the Skills table
+- In the table at the start of a **Skills** battle, each difficulty has its own color, with a shade for each column.
+- The table is narrower, so it fits a narrow chat without a scrollbar.
 
 ### 2.12.51: Simpler answer card
 - On typed problems (**Team Raid**, **Team Meteor**, AIME, MATHCOUNTS and Blitz), **Submit** is as wide as the answer box, and **Skip** is in

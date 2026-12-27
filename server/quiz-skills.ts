@@ -90,16 +90,25 @@ export function questionRules(tier: SkillTier | undefined, forSwitch?: boolean):
 	return `<b>${tier.name} for you.</b> Right: your move does <b>${tier.right}x</b> damage. Wrong: ${missText(tier)}. ` +
 		`Skip or timeout: random move at ${tier.missDamage}x damage. `;
 }
+/** Background of each cell in the table, by column: the tier's name, right, your random move, your opponent. All light, so the text is dark. */
+const TABLE_COLORS: Record<string, string[]> = {
+	'Easy': ['#DCF0DC', '#ECF7EC', '#E6EFCE', '#D5E0D6'],
+	'Medium': ['#DAE8F5', '#EAF2FA', '#E4E9E0', '#D3D9EB'],
+	'Hard': ['#F5DCE6', '#FAECF1', '#F8E0D5', '#E9CEDF'],
+	'Very hard': ['#E6DCF5', '#F1ECFA', '#EDE0E0', '#DDCEEB'],
+};
 /** The numbers above as a table, for the card at the start of a battle and the /amchome rules. */
 export function renderTable(): string {
-	const cell = (tag: string, text: string) => `<${tag} style="padding:2px 8px;text-align:left">${text}</${tag}>`;
-	const row = (tag: string, cells: string[]) => `<tr>${cells.map(c => cell(tag, c)).join('')}</tr>`;
+	const cell = (tag: string, text: string, color?: string) =>
+		`<${tag} style="padding:2px 4px;text-align:left${color ? `;background:${color};color:#222` : ''}">${text}</${tag}>`;
+	const row = (tag: string, cells: string[], colors: string[] = []) =>
+		`<tr>${cells.map((c, i) => cell(tag, c, colors[i])).join('')}</tr>`;
 	return `<table border="1" cellspacing="0" style="border-collapse:collapse;margin:4px 0">` +
 		row('th', ['For you', 'Right', 'Wrong: your random move', 'Wrong: your opponent']) +
 		SKILL_TIERS.map(t => row('td', [
 			t.name, `${t.right}x damage`, `${t.missDamage}x damage`,
 			[t.heal ? `heals ${percent(t.heal)}` : '', t.boost ? `+${t.boost} random stat` : ''].filter(Boolean).join(', ') || 'nothing',
-		])).join('') + `</table>`;
+		], TABLE_COLORS[t.name])).join('') + `</table>`;
 }
 export function renderIntro(): string {
 	return `<div class="infobox"><b>🧠 Skills</b>: the question matters more than the move. How hard each one is for you ` +
