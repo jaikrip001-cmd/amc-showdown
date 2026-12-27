@@ -12,6 +12,7 @@
  */
 
 import type { HitPreviews } from '../sim/hit-preview';
+import * as HitBadge from './hit-badge';
 import { execSync } from "child_process";
 import { ProcessManager, Utils, type Streams } from '../lib';
 import { BattleStream } from "../sim/battle-stream";
@@ -134,7 +135,7 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	quizAsked = new Set<string>();
 	/** Blitz: time spent on this turn's questions, so picking again after a slow answer doesn't restart the clock */
 	quizTime = { rqid: 0, ms: 0 };
-	/** Team Raid: what multiplies each of this turn's moves (see sim/hit-preview) */
+	/** Team Raid and Skills: what multiplies each of this turn's moves (see sim/hit-preview) */
 	hitPreviews: HitPreviews | null = null;
 	quizLog: QuizGate.QuizLogEntry[] = [];
 	/** battle-start setup card: 'open' once shown, 'done' once folded away by the first problem */
@@ -827,6 +828,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (player.quiz) {
 			// Same question stays up (no rerolling an easy one); just remember the newer choice.
 			player.quiz.choice = choice;
+			this.updateBadge(player, player.quiz);
 			player.sendRoom(`|error|You already have a question pending! Answer it or /skip.`);
 			return true;
 		}
@@ -844,10 +846,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			const flat = Number((Config as any).quizseconds);
 			seconds = this.blitz ? QuizGate.BLITZ_SECONDS : flat > 0 ? flat : QuizGate.secondsFor(question, Number((Config as any).quiztimescale) || 1);
 			if (this.skills && !forSwitch) skill = QuizSkills.tierFor(QuizSkills.chanceFor(player.id, question));
-			const rules = this.skills ? QuizSkills.questionRules(skill, forSwitch) : '';
-			html = question.typed ? this.renderTyped(player, question, seconds, forSwitch, '', rules, skill) :
-				QuizGate.renderQuestion(question, seconds, QuizGate.getLevel(player.id), QuizGate.getFamat(player.id),
-					this.roomid, forSwitch, rules, skill);
+			html = this.quizCard(player, { question, total: seconds, forSwitch, skill, choice });
 		} catch (err: any) {
 			console.error(`[quizgate] could not load a question: ${err.message}`);
 			if (this.blitz) {
@@ -859,7 +858,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return false;
 		}
 		const quiz: QuizGate.PendingQuiz = {
-			choice, rqid, question, forSwitch, skill,
+			choice, rqid, question, forSwitch, skill, badge: skill && HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, choice)),
 			timeout: setTimeout(() => this.resolveQuiz(player, '', true), seconds * 1000),
 		};
 		quiz.startAt = Date.now();
@@ -885,19 +884,43 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				return;
 			}
 			const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-			player.sendRoom(`|uhtmlchange|quiztime${rqid}|${QuizGate.renderTimer(left, total)}`);
+			player.sendRoom(`|uhtmlchange|quiztime${rqid}|${QuizGate.renderTimer(left, total)}${this.changedMove(player, quiz)}`);
 			// a redraw would clear what they're typing
 			if (++ticks % 3 === 0 && !question.typed) this.refreshFullPage();
 		}, 1000);
 		return true;
 	}
-	/** The card for a typed question; outside Blitz it has the menu for changing level. */
-	renderTyped(
-		player: RoomBattlePlayer, q: QuizGate.QuizQuestion, seconds: number, forSwitch = false, note = '', rules = '',
-		skill?: QuizSkills.SkillTier
+	/** The card for a question. A typed one outside Blitz has the menu for changing level. */
+	quizCard(
+		player: RoomBattlePlayer,
+		quiz: Pick<QuizGate.PendingQuiz, 'question' | 'total' | 'forSwitch' | 'skill' | 'choice' | 'note'>
 	) {
-		return QuizGate.renderTypedQuestion(q, seconds, this.roomid, forSwitch, note,
-			this.blitz ? undefined : QuizGate.getLevel(player.id), rules, skill);
+		const { question: q, total, forSwitch, skill, note } = quiz;
+		const rules = this.skills ? QuizSkills.questionRules(skill, forSwitch) : '';
+		const level = QuizGate.getLevel(player.id);
+		const badge = this.quizBadge(player, quiz);
+		if (!q.typed) {
+			return QuizGate.renderQuestion(q, total, level, QuizGate.getFamat(player.id), this.roomid, forSwitch, rules, skill, badge);
+		}
+		return QuizGate.renderTypedQuestion(q, total!, this.roomid, forSwitch, note,
+			this.blitz ? undefined : level, rules, skill, badge);
+	}
+	/** Skills: what the picked move would hit for if they're right, for next to the answers. */
+	quizBadge(player: RoomBattlePlayer, quiz: Pick<QuizGate.PendingQuiz, 'question' | 'skill' | 'choice'>, big = false) {
+		const hit = quiz.skill ? HitBadge.pickedHit(player.hitPreviews, quiz.choice) : null;
+		const heights = quiz.question.typed ? QuizGate.ANSWER_HEIGHT : QuizGate.LETTERS_HEIGHT;
+		return hit ? HitBadge.renderBadge(hit, { steps: [[Infinity, quiz.skill!.right]], height: heights[big ? 1 : 0] }) : '';
+	}
+	/** They picked another move with the question up. A typed one isn't redrawn, so its new number goes under the clock. */
+	updateBadge(player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz) {
+		const badge = HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, quiz.choice));
+		if (!quiz.skill || quiz.question.typed || badge === quiz.badge) return;
+		quiz.badge = badge;
+		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${this.quizCard(player, quiz)}`);
+	}
+	changedMove(player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz) {
+		const hit = quiz.skill ? HitBadge.pickedHit(player.hitPreviews, quiz.choice) : null;
+		return !quiz.skill || HitBadge.badgeId(hit) === quiz.badge ? '' : HitBadge.changedMove(hit, quiz.skill.right);
 	}
 	/** Battle start: show this player the card for picking their level, FAMAT division and test. */
 	showQuizSetup(player: RoomBattlePlayer) {
@@ -1004,8 +1027,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		// not finished or not readable: say why and put the box back, without saying if it's right. The clock keeps running.
 		quiz.note = text ? `${text}: ${note}` : note;
 		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|` +
-			this.renderTyped(player, q, quiz.total!, quiz.forSwitch, quiz.note,
-				this.skills ? QuizSkills.questionRules(quiz.skill, quiz.forSwitch) : '', quiz.skill));
+			this.quizCard(player, quiz));
+		if (quiz.skill) quiz.badge = HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, quiz.choice));
 		this.refreshFullPage(player);
 	}
 	/** letter: 'A'-'E' (or what they typed, for typed questions) for an answer, '' for blank/timeout */

@@ -207,6 +207,42 @@ describe('Skills', () => {
 			QuizGate.renderResolved(question, 'B', 'wrong')]) assert.doesNotMatch(html, /color:#222/);
 	});
 
+	it('shows what the picked move would hit for next to the answers', async () => {
+		await start();
+		const boxes = [];
+		battle.p1.sendRoom = data => boxes.push(data);
+		assert(!battle.p1.request.request.includes('hitPreviews'));
+		battle.choose(users[0], 'move 1');
+		const card = boxes.find(box => /^\|uhtml\|quiz\d/.test(box));
+		const svg = Buffer.from(/svg\+xml;base64,([^"]+)/.exec(card)[1], 'base64').toString();
+		// STAB 1.5x and a Medium question's 1.5x
+		assert.match(svg, />2\.25x<.*>Tackle</);
+		assert.doesNotMatch(svg, /<set/);
+		assert.match(card, /image\/svg.*>A<.*>E<.*border-top.*Fullscreen.*Report.*Skip/);
+		assert.doesNotMatch(card, /You can also type/);
+		battle.answer(users[0], 'A');
+		// nothing for switching
+		boxes.length = 0;
+		battle.choose(users[1], 'switch 2');
+		assert.equal(battle.quizBadge(battle.p2, battle.p2.quiz), '');
+	});
+
+	it('puts another move\'s number on the card, or under the clock when they\'re typing', async () => {
+		await start();
+		const boxes = [];
+		battle.p1.sendRoom = data => boxes.push(data);
+		battle.choose(users[0], 'move 1');
+		const hit = battle.p1.hitPreviews.moves[0];
+		battle.p1.hitPreviews.moves.push({ ...hit, move: 'Body Slam', id: 'bodyslam', mult: 3 });
+		battle.choose(users[0], 'move 2');
+		assert(boxes.some(box => /^\|uhtmlchange\|quiz\d.*Body Slam multiplier/.test(box)));
+		battle.p1.quiz.question = { ...battle.p1.quiz.question, typed: true };
+		boxes.length = 0;
+		battle.choose(users[0], 'move 1');
+		assert(!boxes.some(box => /^\|uhtmlchange\|quiz\d/.test(box)));
+		assert.match(battle.changedMove(battle.p1, battle.p1.quiz), /Tackle<\/b> would hit for <b>2\.25x/);
+	});
+
 	it('shows what the question is worth before the answer', () => {
 		const tier = QuizSkills.SKILL_TIERS[0];
 		const html = QuizGate.renderQuestion(QuizGate.findQuestion('famat-skills-algebrai-1'), 45, 'famat', undefined, '', false,
@@ -217,6 +253,40 @@ describe('Skills', () => {
 		// typed questions (MATHCOUNTS Target) too
 		const typed = { ...QuizGate.findQuestion('famat-skills-algebrai-1'), typed: true, ans: '3/4' };
 		assert.match(QuizGate.renderTypedQuestion(typed, 90, '', false, '', 'target', QuizSkills.questionRules(tier)), /Easy for you/);
+	});
+});
+
+describe('Skills hit previews', () => {
+	const common = require('../common');
+	const preview = (foe, mine = {}) => {
+		const battle = common.createBattle({ formatid: 'gen9customgame@@@Skills Mod' }, [
+			[{ species: 'Garchomp', item: 'choiceband', moves: ['earthquake', 'swordsdance'], ...mine }], foe,
+		]);
+		battle.makeChoices('team 1', 'team 12');
+		return battle;
+	};
+	const hit = battle => battle.p1.activeRequest.hitPreviews.moves[0];
+	const names = battle => hit(battle).factors.map(f => f.name);
+
+	it('has the player\'s own item, for both players', () => {
+		const battle = preview([{ species: 'Snorlax', item: 'lifeorb', moves: ['tackle'] }, { species: 'Blissey', moves: ['tackle'] }]);
+		assert.deepEqual(names(battle), ['Choice Band', 'STAB']);
+		assert.equal(battle.p1.activeRequest.hitPreviews.moves[1], null);
+		assert.deepEqual(battle.p2.activeRequest.hitPreviews.moves[0].factors.map(f => f.name), ['STAB', 'Life Orb']);
+	});
+	it('does not give away an ability or item the opponent has not shown', () => {
+		const levitate = preview([{ species: 'Weezing', ability: 'levitate', moves: ['tackle'] }, { species: 'Blissey', moves: ['tackle'] }]);
+		assert.equal(hit(levitate).mult, 4.5, 'super effective, as far as they know');
+		const berry = preview([{ species: 'Pikachu', item: 'shucaberry', moves: ['tackle'] }, { species: 'Blissey', moves: ['tackle'] }]);
+		assert(!names(berry).includes('Shuca Berry'));
+		assert.equal(berry.p2.active[0].item, 'shucaberry');
+		// an Air Balloon says so as it comes in
+		const balloon = preview([{ species: 'Pikachu', item: 'airballoon', moves: ['tackle'] }, { species: 'Blissey', moves: ['tackle'] }]);
+		assert.equal(hit(balloon).mult, 0);
+	});
+	it('goes by what Illusion looks like', () => {
+		const battle = preview([{ species: 'Zoroark', ability: 'illusion', moves: ['tackle'] }, { species: 'Charizard', moves: ['tackle'] }]);
+		assert.equal(hit(battle).mult, 0, 'Earthquake on what looks like Charizard');
 	});
 });
 

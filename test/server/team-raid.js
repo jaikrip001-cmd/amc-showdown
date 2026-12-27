@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 
 const { makeUser } = require('../users-utils');
+const HitBadge = require('../../dist/server/hit-badge');
 const TeamRaid = require('../../dist/server/team-raid');
 const common = require('../common');
 global.Ladders = require('../../dist/server/ladders').Ladders;
@@ -684,10 +685,10 @@ describe('Team Raid', () => {
 			assert(sent.some(line => line.startsWith('|uhtmlchange|raidq1t|') && /changed your move.*Knock Off/.test(line)));
 			// a status move has no number
 			battle.choose(users[1], `move ${moves.indexOf('swordsdance') + 1}`);
-			assert.equal(battle.raid.pickedHit(battle.p2, battle.raid.round.open.get('p2').choice), null);
+			assert.equal(HitBadge.pickedHit(battle.p2.hitPreviews, battle.raid.round.open.get('p2').choice), null);
 			// nor does one aimed at a teammate; names work too
-			assert.equal(battle.raid.pickedHit(battle.p1, 'move 2 +1'), null);
-			assert.equal(battle.raid.pickedHit(battle.p1, 'move ice shard +2').move, 'Ice Shard');
+			assert.equal(HitBadge.pickedHit(battle.p1.hitPreviews, 'move 2 +1'), null);
+			assert.equal(HitBadge.pickedHit(battle.p1.hitPreviews, 'move ice shard +2').move, 'Ice Shard');
 		});
 
 		it('runs a round: parts A-C gate the moves, then Team Meteor sets the damage multiplier', async () => {

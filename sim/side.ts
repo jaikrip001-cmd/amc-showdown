@@ -153,7 +153,7 @@ export interface MoveRequest {
 	active: PokemonMoveRequestData[];
 	side: SideRequestData;
 	ally?: SideRequestData;
-	/** Team Raid: see hit-preview */
+	/** Team Raid and Skills: see hit-preview */
 	hitPreviews?: HitPreviews;
 	noCancel?: boolean;
 	update?: boolean;

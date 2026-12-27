@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import * as HitBadge from './hit-badge';
 import * as Onboarding from './onboarding';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
@@ -7,8 +8,6 @@ import { BotChat } from './raid-bot-chat';
 import * as RaidBots from './raid-bots';
 import * as TeamPicker from './team-picker';
 import { showAnswer } from './typed-answers';
-import { COLORS, multText } from '../sim/battle-counters';
-import type { HitPreview } from '../sim/hit-preview';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
 
 /**
@@ -501,49 +500,6 @@ function report(q: TeamQuestion) {
 function noteLine(note: string) {
 	return note ? `<div style="margin:4px 0;color:#c0392b"><b>${esc(note)}</b></div>` : ``;
 }
-/** The move you picked, for the number next to the answer box. */
-export interface PickedHit {
-	hit: HitPreview;
-	/** seconds since the question came up */
-	elapsed: number;
-	/** makes the picture its own, or the browser would show an old one with its clock already running */
-	key: string;
-}
-const badgeId = (hit: HitPreview | null) => hit ? `${hit.id} ${hit.mult}` : '';
-/** the picture drops this much before the speed limit, so it never promises more than you'd get */
-const BADGE_EARLY = 0.5;
-/**
- * What the picked move would hit for if you answer right now. It's a picture that steps down by itself as the answer-speed
- * tiers pass: redrawing the card would clear the answer you're typing.
- */
-export function renderBadge({ hit, elapsed, key }: PickedHit, total: number, big = false) {
-	// as tall as the answer box and Submit together
-	const height = QuizGate.ANSWER_HEIGHT[big ? 1 : 0];
-	const middle = height / 2;
-	const name = hit.move.length > 13 ? `${hit.move.slice(0, 12).trim()}…` : hit.move;
-	const fit = (text: string, size: number) => Math.min(size, 105 / text.length).toFixed(1);
-	let start = 0;
-	let frames = '';
-	for (const [secs, speed] of speedTiers(total)) {
-		const mult = hit.mult * speed;
-		const color = COLORS.find(([min]) => mult >= min)![1];
-		const end = secs - BADGE_EARLY - elapsed;
-		// each step is drawn over the one before
-		if (end > 0) {
-			frames += `<g fill="#fff" text-anchor="middle"${start > 0 ? ` visibility="hidden"` : ``}>` +
-				(start > 0 ? `<set attributeName="visibility" to="visible" begin="${start.toFixed(1)}s" fill="freeze"/>` : ``) +
-				`<rect width="72" height="${height}" rx="8" fill="${color}"/>` +
-				`<text x="36" y="${middle + 2}" font-size="${fit(multText(mult), 22)}" font-weight="bold">${multText(mult)}</text>` +
-				`<text x="36" y="${middle + 18}" font-size="${fit(name, 10)}">${esc(name)}</text></g>`;
-			start = end;
-		}
-	}
-	if (!frames) return '';
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="${height}" font-family="Verdana,Arial,sans-serif">` +
-		`<!--${key.replace(/[^a-z0-9]+/gi, '.')}-->${frames}</svg>`;
-	return `<img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}" width="72" height="${height}" ` +
-		`alt="${esc(hit.move)} multiplier" style="float:right;margin:0 0 0 8px" />`;
-}
 function answerForm(roomid: string, q: TeamQuestion, label: Label, big = false, beside = '') {
 	return QuizGate.answerForm({
 		cmd: `/msgroom ${roomid},/answer`, tag: `${q.id}:${label || 'Q'}`, field: 'raidanswer',
@@ -551,7 +507,7 @@ function answerForm(roomid: string, q: TeamQuestion, label: Label, big = false, 
 	});
 }
 function skipButton(roomid: string, q: TeamQuestion, label: Label) {
-	return QuizGate.typedSkip(`/msgroom ${roomid},/answer`, `${q.id}:${label || 'Q'}`);
+	return QuizGate.skipButton(`/msgroom ${roomid},/answer`, `${q.id}:${label || 'Q'}`);
 }
 /** The bottom of a raid card, the same as on a 1v1 card with a typed answer. */
 function cardControls(roomid: string, q: TeamQuestion, label: Label, beside = '') {
@@ -574,7 +530,7 @@ function yourPartOnly(label: Label) {
 }
 
 export function renderPart(
-	q: TeamQuestion, label: Label, seconds: number, roomid: string, note = '', picked: PickedHit | null = null
+	q: TeamQuestion, label: Label, seconds: number, roomid: string, note = '', badge = ''
 ): string {
 	const hint = q.mathcounts ? `<small>Calculators are allowed, as in the real Team round.</small>` : ``;
 	return `<div class="infobox"><b>&#9876;&#65039; Raid round: you answer ${partName(label)}!</b> ` +
@@ -582,7 +538,7 @@ export function renderPart(
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`} &middot; ${seconds}s</small>` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		yourPartOnly(label) + noteLine(note) +
-		cardControls(roomid, q, label, picked ? renderBadge(picked, seconds) : '') + `${hint}</div>`;
+		cardControls(roomid, q, label, badge) + `${hint}</div>`;
 }
 
 /**
@@ -650,7 +606,7 @@ const PAGE_STATUS = 'amcraid-status';
  */
 export function renderFullPage(
 	q: TeamQuestion, label: Label, meteor: boolean, left: number, total: number, roomid: string, status = '', note = '',
-	picked: PickedHit | null = null
+	badge = ''
 ): string {
 	const heading = meteor ? meteorBanner(label) + METEOR_PAYOFF :
 		`<h2 style="margin:0 0 6px">&#9876;&#65039; You answer ${partName(label)}</h2>`;
@@ -658,7 +614,7 @@ export function renderFullPage(
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`}</small>` +
 		`<div id="${PAGE_CLOCK}">${QuizGate.renderTimer(left, total, 1000)}</div>` +
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` + noteLine(note) +
-		answerForm(roomid, q, label, true, picked ? renderBadge(picked, total, true) : '') +
+		answerForm(roomid, q, label, true, badge) +
 		status +
 		`<div style="margin:12px 0">${QuizGate.roomLink(roomid, '&#8617; Back to battle', QuizGate.ROW_BUTTON)} ` +
 		`${QuizGate.reportButton(`team:${q.id}`, roomid, QuizGate.ROW_BUTTON)}${skipButton(roomid, q, label)}</div></div>`;
@@ -761,7 +717,7 @@ interface PartQuestion {
 	note?: string;
 	/** the Fullscreen tab shows the question as it is now, so redrawing it would only clear what they're typing */
 	onPage?: boolean;
-	/** the move and multiplier on the card (see badgeId), to notice when they pick another one */
+	/** the move and multiplier on the card (see HitBadge.badgeId), to notice when they pick another one */
 	badge?: string;
 }
 
@@ -1183,40 +1139,26 @@ export class RaidController {
 		if (tip) player.sendRoom(`|uhtml|amctip|${tip}`);
 	}
 
-	/** The move in this player's choice and what would multiply it; null if there's no number for it. */
-	pickedHit(player: RoomBattlePlayer, choice: string): HitPreview | null {
-		const previews = player.hitPreviews;
-		const words = /^\s*move\s+([^,]+)/i.exec(choice)?.[1].trim().split(/\s+/);
-		if (!previews || !words) return null;
-		const tera = words.some(word => /^tera(stallize)?$/i.test(word));
-		const target = words.slice(1).find(word => /^[+-]?\d$/.test(word));
-		if (target && Number(target) !== previews.boss) return null;
-		const moves = (tera && previews.tera) || previews.moves;
-		if (/^\d$/.test(words[0])) return moves[Number(words[0]) - 1] || null;
-		const id = toID(words.filter(word => !/^([+-]?\d|tera(stallize)?)$/i.test(word)).join(''));
-		return moves.find(hit => hit?.id === id) || null;
-	}
 	/** A player's question card, with the multiplier of the move they've picked. */
 	partCard(player: RoomBattlePlayer, round: Round, pq: PartQuestion) {
-		const hit = this.pickedHit(player, pq.choice);
-		pq.badge = badgeId(hit);
-		return renderPart(pq.q, pq.label, pq.total, this.battle.roomid, pq.note, hit && this.badgeFor(player, round, pq, hit));
+		pq.badge = HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, pq.choice));
+		return renderPart(pq.q, pq.label, pq.total, this.battle.roomid, pq.note, this.badgeFor(player, round, pq));
 	}
-	badgeFor(player: RoomBattlePlayer, round: Round, pq: PartQuestion, hit: HitPreview): PickedHit {
+	badgeFor(player: RoomBattlePlayer, round: Round, pq: PartQuestion, big = false) {
+		const hit = HitBadge.pickedHit(player.hitPreviews, pq.choice);
+		if (!hit) return '';
 		const elapsed = Date.now() - pq.startAt;
-		return { hit, elapsed: elapsed / 1000, key: `${this.battle.roomid} ${round.num} ${player.slot} ${elapsed}` };
+		return HitBadge.renderBadge(hit, {
+			steps: speedTiers(pq.total), height: QuizGate.ANSWER_HEIGHT[big ? 1 : 0], elapsed: elapsed / 1000,
+			key: `${this.battle.roomid} ${round.num} ${player.slot} ${elapsed}`,
+		});
 	}
 	/** The clock under the card. If they picked another move, its multiplier goes here: the card keeps what they've typed. */
 	partTimer(player: RoomBattlePlayer, pq: PartQuestion, left: number) {
-		const hit = this.pickedHit(player, pq.choice);
+		const hit = HitBadge.pickedHit(player.hitPreviews, pq.choice);
 		const timer = QuizGate.renderTimer(left, pq.total);
-		if (badgeId(hit) === pq.badge || !pq.choice) return timer;
-		let note = `The number by the answer box is for the old one.`;
-		if (hit) {
-			const now = hit.mult * speedMult((Date.now() - pq.startAt) / 1000, pq.total);
-			note = `<b>${esc(hit.move)}</b> would hit for <b>${multText(now)}</b> now.`;
-		}
-		return `${timer}<div style="margin-top:4px">You changed your move. ${note}</div>`;
+		if (HitBadge.badgeId(hit) === pq.badge || !pq.choice) return timer;
+		return timer + HitBadge.changedMove(hit, speedMult((Date.now() - pq.startAt) / 1000, pq.total));
 	}
 
 	/** What this player's Fullscreen tab shows right now. */
@@ -1239,9 +1181,8 @@ export class RaidController {
 		}
 		const left = Math.max(0, Math.ceil((pq.endAt - Date.now()) / 1000));
 		pq.onPage = true;
-		const hit = this.pickedHit(player, pq.choice);
 		return renderFullPage(pq.q, pq.label, false, left, pq.total, roomid, status, pq.note,
-			hit && this.badgeFor(player, round, pq, hit));
+			this.badgeFor(player, round, pq, true));
 	}
 	/** Players whose Fullscreen tab already shows the question they're answering. */
 	typingOnPage(): RoomBattlePlayer[] {

@@ -93,7 +93,7 @@ describe('Quiz gate: FAMAT mode', () => {
 		}, 0);
 		inOrder(QuizGate.renderQuestion(q, 60, 'famat', QuizGate.getFamat('famattester')), [
 			'title="Problem options"', 'Next problems from', 'Division', 'Test:', '<img',
-			`/answer A ${q.id}`, `/answer skip ${q.id}`, 'border-top', 'Fullscreen', 'Report',
+			`/answer A ${q.id}`, 'border-top', 'Fullscreen', 'Report', `/answer skip ${q.id}`,
 		]);
 		const typed = { ...q, typed: true };
 		inOrder(QuizGate.renderTypedQuestion(typed, 60, 'battle-1', false, '', 'target'), [

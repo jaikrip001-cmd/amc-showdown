@@ -138,6 +138,8 @@ export interface PendingQuiz {
 	forSwitch?: boolean;
 	/** Skills formats: how hard the question is for the player (none for a question for switching) */
 	skill?: SkillTier;
+	/** Skills: the move and multiplier on the card (HitBadge.badgeId) */
+	badge?: string;
 	/** typed answers: why the last one was sent back */
 	note?: string;
 	rqid: number;
@@ -926,47 +928,47 @@ function cardTop(title: string, small: string, rulesHtml: string, menus: string)
 		`list-style:none;box-sizing:border-box">&#9881;&#65039;</summary>${menus}</details>`;
 	return `${spacer}<b>${title}</b> <small>${small}</small>${topRules(rulesHtml)}${gear}`;
 }
-/** The bottom of a problem card: the answer row, a line, then Fullscreen, Report and, on typed problems, Skip. */
+/** The bottom of a problem card: the answer row, a line, then Fullscreen, Report and Skip. */
 export function cardControls(page: string, id: string, answerRow: string, skip = '') {
 	return `<div style="margin:8px 0">${answerRow}<div style="padding-top:8px;border-top:1px solid #8899aa">` +
 		`${cardButtons(page, id)}${skip}</div></div>`;
 }
 
-/** Skip is much smaller than the answers and Submit, so it's not the one you hit by accident. */
-const SMALL_SKIP = 'font-size:13px;line-height:18px;padding:4px 14px';
+/** Skip, next to Report. */
+export function skipButton(cmd: string, tag: string) {
+	return ` <button class="button" name="send" value="${esc(cmd)} skip ${tag}" style="${ROW_BUTTON}">Skip</button>`;
+}
+/** A to E in one row at any width. `badge`: goes to its right (Skills), and the buttons shrink to make room in a narrow chat. */
+function letterButtons(cmd: string, id: string, badge = '', big = false) {
+	const buttons = LETTERS.map((l, i) => `<button class="button" name="send" value="${esc(cmd)} ${l} ${id}" ` +
+		`style="font-size:${big ? 22 : 20}px;line-height:24px;padding:${big ? 11 : 9}px 0;width:18.3%;` +
+		`margin:0${i < LETTERS.length - 1 ? ` 2% 0 0` : ``};box-sizing:border-box"><b>${l}</b></button>`).join('');
+	return `<div style="margin-bottom:6px;max-width:${big ? 460 : 340}px">${badge}<div style="overflow:hidden;padding-bottom:2px">${buttons}</div></div>`;
+}
+/** How tall that row is, in px: [on a card, on a fullscreen page] */
+export const LETTERS_HEIGHT = [44, 48];
 
-/** `rulesHtml`: rules shown above the picture instead of the usual line below it (Skills: what the question is worth). */
+/** `rulesHtml`: rules shown above the picture (Skills: what the question is worth). `badge`: see letterButtons. */
 export function renderQuestion(
 	q: QuizQuestion, seconds = QUIZ_SECONDS, level: Level = '10', famat?: FamatFilter, roomid = '',
-	forSwitch = false, rulesHtml = '', skill?: SkillTier
+	forSwitch = false, rulesHtml = '', skill?: SkillTier, badge = ''
 ): string {
-	const answerButtons = LETTERS.map(l => `<button class="button" name="send" value="/answer ${l} ${q.id}" ` +
-		`style="font-size:20px;padding:9px 0;width:18%;margin:0 2% 0 0;box-sizing:border-box"><b>${l}</b></button>`).join('');
-	// A to E share one row at any width. Skip is at the far right, or drops to its own row, so nobody hits it by accident
-	const answerRow = `<div style="overflow:hidden"><div style="float:left;width:100%;max-width:330px;margin-bottom:8px">${answerButtons}</div>` +
-		`<div style="float:right;padding:8px 2px 8px 40px"><button class="button" name="send" value="/answer skip ${q.id}" ` +
-		`style="${SMALL_SKIP}">Skip</button></div></div>`;
 	const levelMenu = nextLevelMenu(level, roomid);
 	const famatRows = level === 'famat' && famat ? renderFamatMenus(famat, roomid) : '';
 	const mode = level === 'famat' && famat ? `FAMAT: ${esc(famatFilterName(famat))}` : level === 'mix' ? 'mixed levels' : 'AMC ' + level;
-	const rules = rulesHtml ? '' : forSwitch ?
-		`Right: you switch. Wrong, skip or timeout: you stay in and use a random move. ` :
-		`Right: your move goes through. Wrong: random move + the opponent gets a boost. Skip or timeout: random move, no boost. `;
 	const top = cardTop(`📐 ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}`,
 		`${esc(q.exam)} #${q.num} &middot; ${mode} &middot; ${seconds}s`, rulesHtml,
 		`<div style="margin:4px 0">${levelMenu}</div>${famatRows}`);
 	return `<div class="infobox" style="position:relative${skillStyle(skill)}">${top}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		cardControls('view-amcquiz', q.id, answerRow) +
-		`<small>${rules}` +
-		`You can also type <code>/answer C</code>.</small></div>`;
+		cardControls('view-amcquiz', q.id, letterButtons('/answer', q.id, badge), skipButton('/answer', q.id)) + `</div>`;
 }
 
 /**
  * The box for typing an answer, with Submit under it at the same width: 1v1 and Team Raid. `cmd` gets the answer and then
  * `tag`, which says what it answers. `field`: the box's name in the form. `big`: for the fullscreen pages. `beside`: goes to
  * the right of both (Team Raid's multiplier, ANSWER_HEIGHT tall), and the box shrinks to make room in a narrow chat.
- * Skip isn't here: it's in the row of small buttons below (typedSkip).
+ * Skip isn't here: it's in the row of small buttons below (skipButton).
  */
 export function answerForm({ cmd, tag, field, placeholder = 'Your answer', unit = '', big = false, beside = '' }: {
 	cmd: string, tag: string, field: string, placeholder?: string, unit?: string, big?: boolean, beside?: string,
@@ -977,20 +979,16 @@ export function answerForm({ cmd, tag, field, placeholder = 'Your answer', unit 
 	// a short unit goes to the right of the box; a long one, or one next to the multiplier, goes above
 	const unitHtml = !unit ? '' : beside || unit.length > 12 ? `<div style="margin-bottom:4px"><small>Answer in ${unitName}</small></div>` :
 		`<small style="float:right;line-height:${line + 18}px;margin-left:8px">in ${unitName}</small>`;
-	return `<form data-submitsend="${esc(cmd)} {${field}} ${tag}" style="margin:8px 0;max-width:${width}px">${unitHtml}${beside}` +
-		`<div style="overflow:hidden"><input name="${field}" class="textbox" placeholder="${esc(placeholder)}" autocomplete="off" ` +
+	return `<form data-submitsend="${esc(cmd)} {${field}} ${tag}" style="margin:8px 0 6px;max-width:${width}px">${unitHtml}${beside}` +
+		`<div style="overflow:hidden;padding-bottom:2px"><input name="${field}" class="textbox" placeholder="${esc(placeholder)}" autocomplete="off" ` +
 		`style="font-size:${boxFont}px;${full}" />` +
 		`<button class="button" type="submit" style="font-size:18px;${full};display:block;margin:8px 0 0"><b>Submit</b></button>` +
 		`</div></form>`;
 }
 /** The box, the gap and Submit, in px: [on a card, on a fullscreen page] */
 export const ANSWER_HEIGHT = [88, 96];
-/** Skip for a typed problem, next to Report. */
-export function typedSkip(cmd: string, tag: string) {
-	return ` <button class="button" name="send" value="${esc(cmd)} skip ${tag}" style="${ROW_BUTTON}">Skip</button>`;
-}
-function typedForm(q: QuizQuestion, roomid: string, big = false) {
-	return answerForm({ cmd: `/msgroom ${roomid},/answer`, tag: q.id, field: 'quizanswer', unit: q.unit, big });
+function typedForm(q: QuizQuestion, roomid: string, big = false, beside = '') {
+	return answerForm({ cmd: `/msgroom ${roomid},/answer`, tag: q.id, field: 'quizanswer', unit: q.unit, big, beside });
 }
 /** Why the last typed answer was sent back. */
 function typedNote(note: string) {
@@ -1004,7 +1002,7 @@ function typedNote(note: string) {
  */
 export function renderTypedQuestion(
 	q: QuizQuestion, seconds: number, roomid: string, forSwitch = false, note = '', level?: Level, rulesHtml = '',
-	skill?: SkillTier
+	skill?: SkillTier, badge = ''
 ): string {
 	const levelMenu = level ? nextLevelMenu(level, roomid) : '';
 	const hint = isTarget(q) ? `Calculators are allowed, as in the real Target round.` :
@@ -1013,7 +1011,7 @@ export function renderTypedQuestion(
 		`${esc(q.exam)} #${q.num} &middot; ${seconds}s`, rulesHtml, levelMenu);
 	return `<div class="infobox" style="position:relative${skillStyle(skill)}">${top}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
-		typedNote(note) + cardControls('view-amcquiz', q.id, typedForm(q, roomid), typedSkip(`/msgroom ${roomid},/answer`, q.id)) +
+		typedNote(note) + cardControls('view-amcquiz', q.id, typedForm(q, roomid, false, badge), skipButton(`/msgroom ${roomid},/answer`, q.id)) +
 		(hint ? `<small>${hint}</small>` : ``) + `</div>`;
 }
 
@@ -1041,14 +1039,10 @@ export function renderTimer(left: number, total: number, maxWidth = 420): string
 
 /** The wide "fullscreen" tab: big problem image, big answer buttons, and the time left as of this refresh. */
 export function renderFullPage(
-	q: QuizQuestion, left: number, total: number, roomid: string, note = '', skill?: SkillTier
+	q: QuizQuestion, left: number, total: number, roomid: string, note = '', skill?: SkillTier, badge = ''
 ): string {
-	const send = (a: string) => `/msgroom ${roomid},/answer ${a} ${q.id}`;
-	const answerButtons = LETTERS.map(l =>
-		`<button class="button" name="send" value="${send(l)}" style="font-size:22px;padding:10px 26px;margin:4px"><b>${l}</b></button>`).join(' ');
-	const answer = q.typed ? typedNote(note) + typedForm(q, roomid, true) :
-		`<div style="margin:8px 0">${answerButtons} <button class="button" name="send" value="${send('skip')}" ` +
-		`style="${SMALL_SKIP};margin:14px 4px 4px 40px">Skip</button></div>`;
+	const cmd = `/msgroom ${roomid},/answer`;
+	const answer = q.typed ? typedNote(note) + typedForm(q, roomid, true, badge) : letterButtons(cmd, q.id, badge, true);
 	const clock = q.typed ? `The clock is in the battle chat: this page can't redraw it without clearing what you're typing.` :
 		`The time shown here refreshes every few seconds; the exact live bar is in the battle chat.`;
 	return `<div class="pad" style="max-width:1100px;margin:0 auto${skillStyle(skill)}">` +
@@ -1058,7 +1052,7 @@ export function renderFullPage(
 		answer +
 		`<div style="margin:12px 0">${roomLink(roomid, '&#8617; Back to battle', ROW_BUTTON)} ` +
 		`${reportButton(q.id, roomid, ROW_BUTTON)}` +
-		`${q.typed ? typedSkip(`/msgroom ${roomid},/answer`, q.id) : ``} <small>${clock}</small></div></div>`;
+		`${skipButton(cmd, q.id)} <small>${clock}</small></div></div>`;
 }
 
 export function renderFullPageEmpty(roomid: string | null): string {

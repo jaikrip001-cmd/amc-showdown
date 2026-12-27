@@ -1,19 +1,19 @@
 /**
- * Team Raid: what multiplies the damage of each move you could pick, for the number next to the answer box. It's worked out
- * on a copy of the battle when the turn starts, so it can't change anything (no used-up items, no random numbers drawn).
- * The answer speed and Team Meteor aren't in it, and nor is anything the party hasn't seen yet.
+ * Team Raid and Skills: what multiplies the damage of each move you could pick, for the number next to the answer box. It's
+ * worked out on a copy of the battle when the turn starts, so it can't change anything (no used-up items, no random numbers
+ * drawn). What the answer itself does isn't in it, and nor is anything about the target that the player hasn't seen yet.
  */
 import { toID } from './dex';
 import { State } from './state';
 import { readHit } from './battle-counters';
 import type { Battle } from './battle';
-import type { MoveRequest } from './side';
+import type { MoveRequest, Side } from './side';
 import type { Pokemon } from './pokemon';
 
 export interface HitPreview { move: string; id: ID; mult: number; factors: { name: string, mult: number }[] }
 export interface HitPreviews {
-	/** the boss's position, as in "move 1 +2" */
-	boss: number;
+	/** the position of the Pokemon they're for (in a raid, the boss), as in "move 1 +2" */
+	target: number;
 	/** in the order of the request's moves; null: a status move, or one with fixed damage */
 	moves: (HitPreview | null)[];
 	/** the same after Terastallizing */
@@ -70,36 +70,50 @@ function previewMove(battle: Battle, source: Pokemon, target: Pokemon, id: strin
 	};
 }
 
-/** Adds `hitPreviews` to the party's move requests. The server takes it out again before players get them. */
-export function addHitPreviews(battle: Battle) {
-	const boss = battle.sides[3]?.active[0];
-	if (!boss || boss.fainted) return;
-	try {
-		const copy = copyBattle(battle);
-		const target = copy.sides[3]!.active[0];
-		// Illusion: the types it would show aren't what it looks like
-		if (target.illusion) return;
-		if (!wasShown(battle, boss, boss.getItem().name)) target.item = '';
-		if (!wasShown(battle, boss, boss.getAbility().name)) target.ability = '' as ID;
-		for (const side of battle.sides.slice(0, 3)) {
-			const request = side.activeRequest as MoveRequest | null;
-			const active = request?.active?.[0];
-			const source = copy.sides[side.n].active[0];
-			if (!active || !source || source.fainted) continue;
-			const tryAll = () => active.moves.map(({ id }) => {
-				try {
-					return previewMove(copy, source, target, id);
-				} catch {
-					return null;
-				}
-			});
-			const previews: HitPreviews = { boss: source.getLocOf(target), moves: tryAll() };
-			if (active.canTerastallize) {
-				source.terastallized = active.canTerastallize;
-				previews.tera = tryAll();
-				source.terastallized = undefined;
+/** Hide from the copy what this player can't know about the target. Leaving the number out instead would give it away too. */
+function hideUnseen(battle: Battle, target: Pokemon, copy: Pokemon) {
+	if (!wasShown(battle, target, target.getItem().name)) copy.item = '' as ID;
+	if (!wasShown(battle, target, target.getAbility().name)) copy.ability = '' as ID;
+	// Illusion: it has the types it looks like it has
+	if (copy.illusion && !copy.terastallized) copy.types = [...copy.illusion.species.types];
+}
+
+/** Adds each of these sides' `hitPreviews` against the target to its move request. */
+function previewSides(battle: Battle, sides: Side[], target: Pokemon | null | undefined) {
+	if (!target || target.fainted) return;
+	const copy = copyBattle(battle);
+	const copiedTarget = copy.sides[target.side.n]!.active[target.position];
+	hideUnseen(battle, target, copiedTarget);
+	for (const side of sides) {
+		const request = side.activeRequest as MoveRequest | null;
+		const active = request?.active?.[0];
+		const source = copy.sides[side.n]!.active[0];
+		if (!active || !source || source.fainted) continue;
+		const tryAll = () => active.moves.map(({ id }) => {
+			try {
+				return previewMove(copy, source, copiedTarget, id);
+			} catch {
+				return null;
 			}
-			request.hitPreviews = previews;
+		});
+		const previews: HitPreviews = { target: source.getLocOf(copiedTarget), moves: tryAll() };
+		if (active.canTerastallize) {
+			source.terastallized = active.canTerastallize;
+			previews.tera = tryAll();
+			source.terastallized = undefined;
+		}
+		request.hitPreviews = previews;
+	}
+}
+
+/** Adds `hitPreviews` to the players' move requests. The server takes it out again before they get them. */
+export function addHitPreviews(battle: Battle) {
+	try {
+		if ((battle as any).raidDamageMod !== undefined) {
+			previewSides(battle, battle.sides.slice(0, 3), battle.sides[3]?.active[0]);
+		} else if ((battle as any).skillsDamage && battle.gameType === 'singles') {
+			// a copy for each player, as each one knows different things
+			for (const side of battle.sides) previewSides(battle, [side], side.foe.active[0]);
 		}
 	} catch (err) {
 		// just for fun, so never worth stopping a battle for

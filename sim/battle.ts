@@ -1455,7 +1455,7 @@ export class Battle {
 		for (let i = 0; i < this.sides.length; i++) {
 			this.sides[i].activeRequest = requests[i];
 		}
-		if (type === 'move' && (this as any).raidDamageMod !== undefined) addHitPreviews(this);
+		if (type === 'move') addHitPreviews(this);
 		this.sentRequests = false;
 
 		if (this.sides.every(side => side.isChoiceDone())) {

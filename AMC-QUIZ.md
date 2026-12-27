@@ -187,8 +187,9 @@ Each turn is a round built from one FAMAT Team question:
 - **Number by the answer box:** `sim/hit-preview.ts` tries every move on a copy of the battle when the turn starts (about 2 ms) and adds
   `hitPreviews` to the party's requests; `RoomBattle` takes it out before players get them. The boss's item and ability are blank in the
   copy until the log or a counter has shown them. The number is an SVG picture that steps down by itself (`renderBadge` in
-  `server/team-raid.ts`), because the client can only redraw a whole card and that would clear the answer box. If a player picks another
-  move with the card open, the new number goes under the clock.
+  `server/hit-badge.ts`), because the client can only redraw a whole card and that would clear the answer box. If a player picks another
+  move with the card open, the new number goes under the clock. Skills (singles) has it too, with one copy per player: each only gets what
+  they could know about the other's Pokémon, Illusion included.
 - **Fullscreen tab:** while a player is answering, only its clock and status line change (`|selectorhtml|`). Redrawing the page would clear
   their answer box.
 - If the question has a part D, all three players then get 30 seconds for **Team Meteor**: 1 right gives the party

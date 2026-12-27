@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.53** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.12.54** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -144,6 +144,7 @@ what it's worth, before you answer.
 - Switching takes an easy question, as in every 1v1 battle. Miss or skip it and you stay in with a random move at 0.5x damage.
 - Questions come from your usual setting (AMC, FAMAT or MATHCOUNTS Target), and your answers count toward your math rating.
 - A **multiplier counter** under every hit shows what multiplied it, question included. Your opponent's items and abilities stay hidden.
+- The number next to the answers shows what your picked move would hit for if you're right.
 - Moves that always do the same damage, like Seismic Toss, aren't multiplied, and status moves work as usual.
 - **Start:** the **Skills** tab of the `/amchome` card, or Find a battle: **[Gen 9] AMC Random Skills** (random teams) or
   **[Gen 9] AMC Skills** (your own team, OU rules). Mr. Commuting plays both. For any other format, pick **Your own team** on the card,
@@ -481,6 +482,12 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.12.54: Your multiplier in Skills, and tidier A to E cards
+- In **Skills**, the question card shows what your picked move hits for if you're right, next to the answers, like in Team Raid. It counts how
+  hard the question is, but not crits, or items and abilities your opponent hasn't shown yet. Singles only.
+- On **A** to **E** problems in every mode, **Skip** is next to **Report** instead of on a row of its own, the buttons fill the row, and the
+  rules under them are gone. They're in the `?` next to each mode on the `/amchome` card.
 
 ### 2.12.53: Skills questions in their difficulty's color
 - In a **Skills** battle, each question for a move has the color of its difficulty, the same as in the table: green for Easy, blue for
@@ -1340,7 +1347,8 @@ A few other things you might notice:
 | `server/chat-plugins/amc-home.ts` | New: the `/amchome` card (modes, click-to-pick menus, start buttons, `?` rules tooltips and a Commands view), and what Showdown's own Battle! button does |
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe). `>quizskill`: the same for Skills |
 | `sim/battle-counters.ts` | The multiplier counter of Team Raid and Skills, and the priority number of Blitz |
-| `sim/hit-preview.ts` | New: the multiplier of each move you could pick in Team Raid, for the number next to the answer box |
+| `sim/hit-preview.ts` | New: the multiplier of each move you could pick in Team Raid and Skills, for the number next to the answer box |
+| `server/hit-badge.ts` | New: draws that number on the problem card and the Fullscreen tab |
 | `sim/raid-log.ts` | New: Team Raid's log says things that cover the whole party once |
 | `sim/quiz-results.ts`  | What `>quizresult` does. In Blitz: holding it back until the turn starts, and +1 priority for the faster answer (`>quizspeed`) |
 | `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
