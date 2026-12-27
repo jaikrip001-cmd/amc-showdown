@@ -2,7 +2,7 @@
 
 This fork of the Pokémon Showdown **server** adds a "quiz gate": every time a player picks a move, they first get a
 real contest problem: AMC 8 / 10 / 12, FAMAT, MATHCOUNTS or AIME (shown as an image). Players use the normal Showdown client.
-This page is the reference for running and changing it. The [README](README.md) is the player's guide.
+This page is the reference for running and changing it. The [README](README.md) and [`docs/`](docs) are the player's guide.
 
 | You...                                          | What happens                                                                                     |
 |-------------------------------------------------|--------------------------------------------------------------------------------------------------|
@@ -155,7 +155,7 @@ restarts it and `/tutorial skip` ends it. The last line for a name in the log is
 
 ## Skills
 **[Gen 9] AMC Random Skills** and **[Gen 9] AMC Skills** (own team, OU rules) are normal quiz battles with the `Skills Mod` rule, which
-works in any two-player format. The table of what each question is worth is in the [README](README.md#skills).
+works in any two-player format. The table of what each question is worth is in the [game modes page](docs/modes.md#skills).
 - **Numbers:** `SKILL_TIERS` and `SWITCH_MISS_DAMAGE` in `server/quiz-skills.ts`, nowhere else. The rules on the cards come from them too.
 - **Tier:** Glicko-2's expected score for the player's math rating against the question's rating, taken when the question comes up.
   For Mr. Commuting, who has no math rating, it is his own chance of getting the question right.

@@ -1,0 +1,89 @@
+# Playing
+
+[Back to the README](../README.md)
+
+- [Your setup card](#your-setup-card)
+- [Timer](#timer)
+- [Feedback](#feedback)
+
+## Your setup card
+
+Everything starts from one card in the lobby. `/amchome` (or `/amc`) brings it back, and clicks redraw it instead of posting chat lines.
+From top to bottom:
+
+1. **Pick a mode:** **1v1 Battle**, **[Skills](modes.md#skills)**, **[Blitz](modes.md#blitz)** or **[Team Raid](modes.md#team-raid)**. The `?` next to them has the rules.
+2. **Pick your problems:** on 1v1 Battle and Skills, the blue **Problems** button opens the list: AMC 8, 10, 12 or a mix, FAMAT, MATHCOUNTS or
+   AIME. FAMAT adds **Division** and **Test** menus. On Team Raid the same button has FAMAT Team and MATHCOUNTS Team, for the whole party. Blitz always uses its own problems.
+   The row under it has your **Time** and **Time warning** (see [Timer](#timer)).
+3. **Press a start button:**
+   - **Green, to play people:** **Find an opponent** searches for one, and **Start Raid** opens a raid lobby.
+     While you're searching, the green button is **Cancel search**.
+   - **Purple, to play bots right away:** **Battle Mr. Commuting**, or **Raid with Jim Bot & Crackers**.
+
+Next to the problems is a menu for a random team or your own, which both start buttons use. On 1v1 Battle, Skills and Blitz it's
+**Format & team**: Random Battle, or **Your own team**, where the start buttons open Showdown's window to pick any format and one of your
+teams. That includes Skills and Blitz: Skills in Ubers, or Blitz in VGC.
+
+- **Invite from active**, under the green button, lists everyone online, labeled Free, In a battle, Away and so on. **Invite** challenges
+  them to what your card is set to, or invites them to your raid.
+- **Showdown's own Battle! button** brings up this card first. Press it again within 2 minutes to search anyway.
+- **My stats**, **Study** and **Ranks** are at the top, and **Tutorial**, **Commands**, **Feedback** and the server's version at the bottom.
+- **New here?** The card shows these 3 steps with numbers until your first battle. **Tutorial** brings them back.
+
+## Timer
+
+Each problem gets a time limit that rises steadily from problem 1 to problem 25 of its exam, rounded to 5 seconds.
+
+| Exam   | Problem #1 | Problem #25 |
+|--------|-----------:|------------:|
+| AMC 8  | 30s        | 75s         |
+| AMC 10 | 45s        | 120s        |
+| AMC 12 | 60s        | 150s        |
+| FAMAT  | 45s        | 150s (#30)  |
+| MATHCOUNTS Target | 90s | 150s (#8)  |
+| AIME   | 180s       | 240s (#5)   |
+| MATHCOUNTS Blitz | 45s | 45s       |
+
+FAMAT tests have 30 problems, so their range is spread over 30 instead of 25, and Target rounds have 8. Battles only use the first 5 of the AIME's 15. In `mix` mode each problem uses its own exam's range. The AMC 12 maximum matches Showdown's 150-second cap on a ladder
+turn. Hosts can change this in `config/config.js`:
+
+- `quizseconds`: leave it out for the scaled timer, or set a number for one flat limit on every problem.
+- `quiztimescale`: a multiplier for the scaled timer (for example, `1.5` gives 50% more time).
+
+### Your own time
+The **Time** menu on the `/amchome` card changes how long you get for each problem: a multiplier of the normal time from 0.5x to 3x, or one
+limit for every problem, from 10 seconds to 5 minutes. `/quiztime 1.25x`, `/quiztime 75` and `/quiztime normal` do the same with any number.
+
+- It counts from your next battle, and only changes your own clock. Your opponent doesn't have to agree, but the battle log says what you
+  picked. Mr. Commuting takes as long as he always does.
+- **Ranked battles** and tournaments always have the normal time.
+- **Blitz** is always 45 seconds, since it's a race. Team Meteor is always 30.
+- In a **Team Raid**, the host's time is for the whole party. The limits for 2x and 1x damage stretch or shrink with it.
+- Problems you had extra time for don't change your math rating, like in Study mode. They're still in **My stats**.
+
+### Time warning
+The clock flashes red and says that time is almost up when 10 seconds are left, in every mode and on the **Fullscreen** tab. The
+**Time warning** menu on the `/amchome` card sets it to 5, 10, 20, 30 or 60 seconds, or off. `/quizwarning 20` and `/quizwarning off` do too, even
+during a battle. On a very short problem it waits until half of the time is gone.
+
+Both settings go back to normal when the server restarts, like your problem setting.
+
+## Feedback
+
+Players can tell you when something is wrong without leaving the game:
+
+- **🚩 Report** on any problem (the problem card, the one-line result, the review, the Fullscreen tab, Team Raid
+  parts and Team Meteor too) opens a small box with one-click reasons: *Answer choices missing*, *Answer key looks
+  wrong*, *Cut off or hard to read*, *Wrong picture / not a full problem*, or a line to type what's wrong. The battle
+  carries on while they do it.
+- **Feedback** at the bottom of the `/amchome` card, or `/feedback`, opens a short form for a bug, an idea or anything else
+  (`/feedback idea, let us pick the year` works typed too).
+
+Admins (`~`) get each new item as a private message from the server (and in the staff room, if there is one), and
+see everything on **`/feedbacklist`**: reported problems grouped by problem with how many reports, the reasons, notes,
+the answer key and a **Show problem** button for the picture and solution, then general feedback newest first. **Mark
+done** hides an item (`/feedbacklist done` or `all` shows it again, with **Reopen**). Players need a name, locked
+users can't send, and each player can send 8 items per 10 minutes.
+
+Everything is also saved on the server, one JSON line per item, in `logs/feedback.jsonl`, so it survives restarts.
+On the Pi: `tail -n 20 ~/amc-showdown/logs/feedback.jsonl`.
