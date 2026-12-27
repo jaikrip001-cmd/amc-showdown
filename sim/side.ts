@@ -672,8 +672,12 @@ export class Side {
 		}
 		if (maxMove) targetType = this.battle.dex.moves.get(maxMove).target;
 
+		// The second turn of Solar Beam, Outrage and the like has no target in the request. "move 1" is fine without one,
+		// but the input log writes "move solarbeam", which has to work too when the battle is played again.
+		const lockedTarget = !zMove && !maxMove && moveSlot !== undefined && !request.moves[moveSlot]?.target;
+
 		// Validate targeting
-		if (autoChoose || moveid === 'testfight') {
+		if (autoChoose || moveid === 'testfight' || (lockedTarget && !targetLoc)) {
 			targetLoc = 0;
 		} else if (this.battle.actions.targetTypeChoices(targetType)) {
 			if (!targetLoc && this.active.length >= 2) {

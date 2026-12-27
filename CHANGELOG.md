@@ -11,6 +11,11 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.9: Solar Beam after a restart
+- In double battles, a battle couldn't come back after a server restart if someone had used the second turn of a move like Solar Beam, Meteor
+  Beam or Outrage. Now it can. 1v1 battles and Team Raid were fine.
+- The tests for restarts sometimes failed when nothing was wrong. They don't anymore.
+
 ### 2.14.8: Raid teammates are on your side
 - In Team Raid, abilities used to treat your teammates as opponents. Now they only see the boss:
   - Trace copies the boss's ability, and Download compares only the boss's defenses.

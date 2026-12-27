@@ -333,8 +333,10 @@ describe('Battles through a restart', function () {
 		const [one] = reconnect('Saver One', 'Saver Two');
 		assert(got(one, `|uhtml|raidm${battle.raid.round.num}|`));
 		battle.answer(one, '4');
-		await until(() => battle.room.log.log.some(line => line.startsWith('|move|p4')), 'the turn');
-		await until(() => battle.raid.round.num === 2 || battle.players.some(p => p.request.request.includes('forceSwitch')), 'the next round');
+		// not a move of the boss: it can flinch, or faint
+		await until(() => battle.room.log.log.some(line => line.startsWith('|-message|Answer speed')), 'the turn');
+		await until(() => battle.ended || battle.raid.round.num === 2 ||
+			battle.players.some(p => p.request.request.includes('forceSwitch')), 'the next round');
 		assert.equal(battle.raid.log(battle.p1).length, 2);
 	});
 
@@ -478,13 +480,15 @@ describe('Battles through a restart', function () {
 				return lines.filter(line => line && !line.startsWith('requesteddata'));
 			};
 			const old = new BattleStream({ keepAlive: true });
-			await old.write(`>start {"formatid":"${format}","seed":"gen5,0001000200030004"}\n>player p1 {"name":"A"}\n>player p2 {"name":"B"}`);
+			// the players' seeds pick their teams, so these are the same battles every time
+			await old.write(`>start {"formatid":"${format}","seed":"gen5,0001000200030004"}\n` +
+				`>player p1 {"name":"A","seed":"gen5,0001000200030005"}\n>player p2 {"name":"B","seed":"gen5,0001000200030006"}`);
 			const choices = ['>p1 default', '>p2 default'];
-			for (let i = 0; i < 12 && !old.battle.ended; i++) {
+			for (let i = 0; i < 8; i++) {
 				await old.write(i % 3 ? choices.join('\n') : `>quizresult p1 wrong atk\n${choices.join('\n')}`);
 			}
-			if (old.battle.ended) continue;
 			await old.write('>p1 default');
+			assert(!old.battle.ended, `${format} should still be going, or there's nothing to bring back`);
 			old.buf = [];
 			await old.write('>requestsnapshot');
 			const snapshot = old.buf.pop().slice('requesteddata\n'.length);
@@ -497,5 +501,24 @@ describe('Battles through a restart', function () {
 				assert.deepEqual(read(back), read(old), format);
 			}
 		}
+	});
+
+	it('plays the second turn of a move like Solar Beam again in doubles', async () => {
+		const stream = new BattleStream({ keepAlive: true });
+		const team = Teams.pack(['Venusaur', 'Blissey'].map(species => ({ species, ability: 'noability', moves: ['solarbeam', 'softboiled'], level: 100 })));
+		await stream.write(`>start {"formatid":"gen9doublescustomgame"}\n>player p1 {"name":"A","team":"${team}"}\n` +
+			`>player p2 {"name":"B","team":"${team}"}\n>p1 team 12\n>p2 team 12`);
+		await stream.write('>p1 move solarbeam +1, move softboiled\n>p2 move softboiled, move softboiled');
+		assert.equal(stream.battle.turn, 2);
+		// what the client sends: the request has only that move, and no target to pick
+		await stream.write('>p1 move 1, move softboiled\n>p2 move softboiled, move softboiled');
+		assert.equal(stream.battle.turn, 3);
+		assert(stream.battle.inputLog.includes('>p1 move solarbeam, move softboiled'));
+		stream.buf = [];
+		await stream.write('>requestsnapshot');
+		const snapshot = stream.buf.pop().slice('requesteddata\n'.length);
+		const back = new BattleStream({ keepAlive: true });
+		await back.write(`>restore ${snapshot}`);
+		assert.deepEqual(back.buf, ['requesteddata\n']);
 	});
 });
