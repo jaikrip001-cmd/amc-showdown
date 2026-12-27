@@ -11,6 +11,19 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.8: Raid teammates are on your side
+- In Team Raid, abilities used to treat your teammates as opponents. Now they only see the boss:
+  - Trace copies the boss's ability, and Download compares only the boss's defenses.
+  - Shadow Tag, Arena Trap and Magnet Pull don't stop teammates from switching.
+  - Unnerve doesn't stop teammates from eating their Berries.
+  - Opportunist and Mirror Herb don't copy teammates' boosts.
+  - Frisk, Forewarn and Anticipation don't report on teammates.
+- Abilities that help allies now help your teammates, as in a double battle. These did nothing for them before:
+  - Power Spot, Battery, Steely Spirit, Flower Gift, Plus and Minus boost their attacks.
+  - Friend Guard, Queenly Majesty, Dazzling, Armor Tail, Sweet Veil, Pastel Veil, Aroma Veil and Flower Veil protect them.
+  - Hospitality and Healer heal them, Costar copies their boosts, and Receiver and Symbiosis work with them.
+- Imprison doesn't block teammates' moves, and Follow Me doesn't take the support moves they aim at each other.
+
 ### 2.14.7: Pressing Submit with nothing typed
 - In Team Raid, pressing Submit on an empty box left the card on "Submitted!" with nowhere to type. Now the box comes right back with
   "Type an answer first, or press Skip." Same for Team Meteor and Fullscreen. The clock keeps running, and it doesn't count as an answer.

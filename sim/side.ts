@@ -408,6 +408,15 @@ export class Side {
 		}
 		return this.foe.allies(all);
 	}
+	/** Team Raid is a free-for-all to the simulator, but p1-p3 are a team (see teamRaidRules in config/formats.ts) */
+	isRaidTeammate(side: Side) {
+		return side !== this && this.n < 3 && side.n < 3 && (this.battle as any).raidDamageMod !== undefined;
+	}
+	/** the teammates' Pokemon that are up */
+	raidTeammates() {
+		return this.battle.sides.filter(side => side && this.isRaidTeammate(side))
+			.map(side => side.active[0]).filter(pokemon => pokemon?.hp);
+	}
 	activeTeam() {
 		if (this.battle.gameType !== 'multi') return this.active;
 

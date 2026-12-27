@@ -344,6 +344,243 @@ describe('Team Raid', () => {
 		}
 	});
 
+	describe('teammates are not opponents', () => {
+		const splash = species => ({ species, moves: ['splash'] });
+		/** p1's Pokemon and bench, p2's, the boss's; p3 has a Magikarp */
+		function raid(first, second, boss, seed = [1, 2, 3, 4]) {
+			return common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID, seed }, [
+				[].concat(first), [].concat(second), [splash('Magikarp')], [{ species: 'Snorlax', moves: ['sleeptalk'], ...boss }],
+			]);
+		}
+		const mon = (battle, n) => battle.sides[n - 1].active[0];
+
+		it('Trace copies the boss\'s ability', () => {
+			for (let i = 1; i <= 8; i++) {
+				const battle = raid({ species: 'Porygon2', ability: 'trace', moves: ['splash'] },
+					{ species: 'Gyarados', ability: 'moxie', moves: ['splash'] }, { ability: 'thickfat' }, [i, 2, 3, 4]);
+				assert.equal(mon(battle, 1).ability, 'thickfat');
+			}
+		});
+
+		it('Download compares the boss\'s defenses only', () => {
+			// the boss's Defense is lower, but with Steelix's added it wouldn't be
+			const battle = raid({ species: 'Genesect', ability: 'download', moves: ['splash'] }, splash('Steelix'));
+			assert.equal(mon(battle, 1).boosts.spa, 0);
+			assert.equal(mon(battle, 1).boosts.atk, 1);
+		});
+
+		for (const [ability, species] of [['shadowtag', 'Gothitelle'], ['arenatrap', 'Dugtrio'], ['magnetpull', 'Magnezone']]) {
+			it(`${ability} doesn't trap teammates`, () => {
+				const battle = raid([splash('Steelix'), splash('Magikarp')], { species, ability, moves: ['splash'] });
+				assert(!mon(battle, 1).trapped && !mon(battle, 1).maybeTrapped);
+				battle.makeChoices('switch 2', 'move splash', 'move splash', 'move sleeptalk');
+				assert.equal(mon(battle, 1).species.name, 'Magikarp');
+			});
+		}
+
+		it('still lets the boss trap the party', () => {
+			const battle = raid([splash('Steelix'), splash('Magikarp')], splash('Magikarp'), { species: 'Gothitelle', ability: 'shadowtag' });
+			assert(mon(battle, 1).trapped);
+		});
+
+		it('Unnerve only stops the boss\'s Berries', () => {
+			const battle = raid({ species: 'Snorlax', item: 'sitrusberry', moves: ['splash'] },
+				{ species: 'Tyranitar', ability: 'unnerve', moves: ['splash'] }, { item: 'lumberry' });
+			assert(battle.runEvent('TryEatItem', mon(battle, 1), null, null, mon(battle, 1).getItem()));
+			assert(!battle.runEvent('TryEatItem', mon(battle, 4), null, null, mon(battle, 4).getItem()));
+		});
+
+		for (const holder of ['opportunist', 'mirrorherb']) {
+			it(`${holder} doesn't copy a teammate's boosts`, () => {
+				const battle = raid({ species: 'Espathra', ability: holder === 'opportunist' ? holder : 'frisk', moves: ['splash'] },
+					{ species: 'Scizor', moves: ['swordsdance'] });
+				// now, or the boss's own boosts would use it up
+				if (holder === 'mirrorherb') mon(battle, 1).setItem(holder);
+				const before = mon(battle, 1).boosts.atk;
+				battle.makeChoices('move splash', 'move swordsdance', 'move splash', 'move sleeptalk');
+				assert.equal(mon(battle, 2).boosts.atk, 2);
+				assert.equal(mon(battle, 1).boosts.atk, before);
+			});
+		}
+
+		it('Imprison doesn\'t block teammates', () => {
+			const battle = raid({ species: 'Mew', moves: ['imprison', 'splash'] }, splash('Magikarp'));
+			battle.makeChoices('move imprison', 'move splash', 'move splash', 'move sleeptalk');
+			assert(!battle.log.some(line => line.startsWith('|cant|p2')));
+			assert(!mon(battle, 2).moveSlots[0].disabled);
+		});
+
+		it('Follow Me doesn\'t take a teammate\'s support move', () => {
+			const battle = raid({ species: 'Clefable', moves: ['followme'] }, { species: 'Blissey', moves: ['healpulse'] });
+			mon(battle, 3).hp = 1;
+			battle.makeChoices('move followme', `move healpulse ${mon(battle, 2).getLocOf(mon(battle, 3))}`, 'move splash', 'move sleeptalk');
+			assert(mon(battle, 3).hp > 1);
+		});
+
+		it('Frisk, Forewarn and Anticipation only look at the boss', () => {
+			for (const ability of ['frisk', 'forewarn', 'anticipation']) {
+				const battle = raid({ species: 'Snorlax', ability, moves: ['splash'] },
+					{ species: 'Machamp', item: 'leftovers', moves: ['closecombat'] });
+				assert(!battle.log.some(line => /Frisk|Forewarn|Anticipation/.test(line)), ability);
+			}
+		});
+
+		it('Intimidate and Supersweet Syrup lower the boss only', () => {
+			for (const [ability, stat] of [['intimidate', 'atk'], ['supersweetsyrup', 'evasion']]) {
+				const battle = raid({ species: 'Snorlax', ability, moves: ['splash'] }, splash('Magikarp'));
+				for (const n of [2, 3]) assert.equal(mon(battle, n).boosts[stat], 0);
+				assert(battle.log.some(line => line.startsWith(`|-unboost|p4b: Snorlax|${stat}`)));
+			}
+		});
+
+		it('keeps what teammates\' auras do for each other', () => {
+			const damage = ability => {
+				const battle = raid({ species: 'Clefable', moves: ['moonblast'] }, { species: 'Xerneas', ability, moves: ['splash'] });
+				battle.makeChoices('move moonblast', 'move splash', 'move splash', 'move sleeptalk');
+				return mon(battle, 4).maxhp - mon(battle, 4).hp;
+			};
+			assert(damage('fairyaura') > damage('honeygather') * 1.2);
+		});
+
+		it('keeps the damage of spread moves', () => {
+			const battle = raid({ species: 'Garchomp', moves: ['earthquake'] }, splash('Magikarp'));
+			battle.makeChoices('move earthquake', 'move splash', 'move splash', 'move sleeptalk');
+			assert(battle.log.some(line => line.startsWith('|raw|') && line.includes('Spread move')));
+			assert.equal(mon(battle, 2).hp, mon(battle, 2).maxhp);
+		});
+	});
+
+	describe('teammates are allies', () => {
+		const splash = { species: 'Magikarp', moves: ['splash'] };
+		function raid(first, second, boss, third = splash) {
+			return common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID, seed: [1, 2, 3, 4] }, [
+				[].concat(first), [].concat(second), [third], [{ species: 'Snorlax', ability: 'honeygather', moves: ['sleeptalk'], ...boss }],
+			]);
+		}
+		const mon = (battle, n) => battle.sides[n - 1].active[0];
+		const attacker = move => ({ species: 'Porygon2', ability: 'honeygather', moves: [move] });
+		/** how much damage p1's move does to the boss next to a p2 with this ability */
+		function damage(move, species, ability, weather) {
+			const battle = raid(attacker(move), { species, ability, moves: ['splash'] });
+			if (weather) battle.field.setWeather(weather, mon(battle, 1));
+			battle.makeChoices(`move ${move}`, 'move splash', 'move splash', 'move sleeptalk');
+			return mon(battle, 4).maxhp - mon(battle, 4).hp;
+		}
+
+		for (const [name, move, species, mult, weather] of [
+			['Power Spot', 'triattack', 'Stonjourner', 1.3], ['Battery', 'triattack', 'Charjabug', 1.3],
+			['Steely Spirit', 'flashcannon', 'Perrserker', 1.5], ['Flower Gift', 'bodyslam', 'Cherrim', 1.5, 'sunnyday'],
+		]) {
+			it(`${name} boosts a teammate's attack`, () => {
+				const ratio = damage(move, species, toID(name), weather) / damage(move, species, 'honeygather', weather);
+				assert(Math.abs(ratio - mult) < 0.1, `${ratio}`);
+			});
+		}
+
+		it('Telepathy or not, Earthquake doesn\'t hurt a teammate, but the boss\'s does', () => {
+			for (const ability of ['telepathy', 'honeygather']) {
+				const battle = raid(attacker('earthquake'), { species: 'Snorlax', ability, moves: ['splash'] }, { moves: ['earthquake'] });
+				battle.p4.active[0].addVolatile('flinch');
+				battle.makeChoices('move earthquake', 'move splash', 'move splash', 'move earthquake');
+				assert.equal(mon(battle, 2).hp, mon(battle, 2).maxhp);
+				assert(mon(battle, 4).hp < mon(battle, 4).maxhp);
+				battle.makeChoices('move earthquake', 'move splash', 'move splash', 'move earthquake');
+				assert(mon(battle, 2).hp < mon(battle, 2).maxhp);
+			}
+		});
+
+		it('Friend Guard protects a teammate from the boss, and doesn\'t protect the boss', () => {
+			const lost = (ability, n, moves) => {
+				const battle = raid(attacker('triattack'), { species: 'Clefairy', ability, moves: ['splash'] }, { moves });
+				battle.makeChoices('move triattack', 'move splash', 'move splash', moves[0] === 'tackle' ? 'move tackle 1' : 'move splash');
+				return mon(battle, n).maxhp - mon(battle, n).hp;
+			};
+			// the boss aims at p1 (its location 1)
+			assert(Math.abs(lost('friendguard', 1, ['tackle']) / lost('honeygather', 1, ['tackle']) - 0.75) < 0.05);
+			assert.equal(lost('friendguard', 4, ['splash']), lost('honeygather', 4, ['splash']));
+		});
+
+		it('Plus and Minus work together', () => {
+			const spa = ability => {
+				const battle = raid({ species: 'Plusle', ability: 'plus', moves: ['splash'] },
+					{ species: 'Minun', ability, moves: ['splash'] });
+				return mon(battle, 1).getStat('spa', false, false);
+			};
+			assert(Math.abs(spa('minus') / spa('honeygather') - 1.5) < 0.05);
+		});
+
+		for (const [ability, move, broken] of [
+			['sweetveil', 'spore', mon1 => mon1.status], ['pastelveil', 'toxic', mon1 => mon1.status],
+			['aromaveil', 'taunt', mon1 => mon1.volatiles['taunt']],
+		]) {
+			it(`${ability} protects a teammate`, () => {
+				const hit = other => {
+					const battle = raid(attacker('splash'), { species: 'Alcremie', ability: other, moves: ['splash'] },
+						{ moves: [move] });
+					mon(battle, 4).boosts.accuracy = 6;
+					battle.makeChoices('move splash', 'move splash', 'move splash', `move ${move} 1`);
+					return !!broken(mon(battle, 1));
+				};
+				assert(hit('honeygather'));
+				assert(!hit(ability));
+			});
+		}
+
+		it('Queenly Majesty stops the boss\'s priority moves against a teammate, not a teammate\'s own', () => {
+			const battle = raid(attacker('quickattack'), { species: 'Tsareena', ability: 'queenlymajesty', moves: ['splash'] },
+				{ moves: ['quickattack'] });
+			battle.makeChoices('move quickattack', 'move splash', 'move splash', 'move quickattack 1');
+			assert.equal(mon(battle, 1).hp, mon(battle, 1).maxhp);
+			assert(mon(battle, 4).hp < mon(battle, 4).maxhp);
+		});
+
+		it('Hospitality heals and Costar copies a teammate', () => {
+			const bench = (species, ability) => [splash, { species, ability, moves: ['splash'] }];
+			let battle = raid(bench('Sinistcha', 'hospitality'), { species: 'Blissey', moves: ['splash'] });
+			mon(battle, 2).hp = 1;
+			battle.makeChoices('switch 2', 'move splash', 'move splash', 'move sleeptalk');
+			assert.equal(mon(battle, 2).hp, 1 + Math.floor(mon(battle, 2).maxhp / 4));
+			battle = raid(bench('Flamigo', 'costar'), { species: 'Scizor', moves: ['splash'] });
+			mon(battle, 2).boosts.atk = 3;
+			battle.makeChoices('switch 2', 'move splash', 'move splash', 'move sleeptalk');
+			assert.equal(mon(battle, 1).boosts.atk, 3);
+		});
+
+		it('Healer cures teammates, and Receiver takes the Ability of one that faints', () => {
+			let battle = raid({ species: 'Blissey', ability: 'healer', moves: ['splash'] }, splash);
+			mon(battle, 2).setStatus('par');
+			for (let i = 0; i < 12 && mon(battle, 2).status; i++) battle.makeChoices('move splash', 'move splash', 'move splash', 'move sleeptalk');
+			assert.equal(mon(battle, 2).status, '');
+			battle = raid({ species: 'Passimian', ability: 'receiver', moves: ['splash'] },
+				[{ species: 'Gyarados', ability: 'moxie', moves: ['splash'] }, splash], { moves: ['swift'] });
+			mon(battle, 2).hp = 1;
+			battle.makeChoices('move splash', 'move splash', 'move splash', 'move swift');
+			assert.equal(mon(battle, 1).ability, 'moxie');
+		});
+
+		it('Symbiosis passes its item to a teammate, and Flower Veil guards a Grass-type one', () => {
+			const battle = raid({ species: 'Snorlax', item: 'sitrusberry', moves: ['bellydrum'] },
+				{ species: 'Oranguru', ability: 'symbiosis', item: 'leftovers', moves: ['splash'] });
+			mon(battle, 1).hp = Math.floor(mon(battle, 1).maxhp * 0.6);
+			battle.makeChoices('move bellydrum', 'move splash', 'move splash', 'move sleeptalk');
+			assert.equal(mon(battle, 1).item, 'leftovers');
+			const veil = raid({ species: 'Shaymin', moves: ['splash'] },
+				{ species: 'Comfey', ability: 'flowerveil', moves: ['splash'] }, { moves: ['growl'] });
+			veil.makeChoices('move splash', 'move splash', 'move splash', 'move growl');
+			assert.equal(mon(veil, 1).boosts.atk, 0);
+			assert.equal(mon(veil, 3).boosts.atk, -1);
+		});
+
+		it('party-wide moves still work once per player', () => {
+			const battle = raid({ species: 'Blissey', moves: ['lifedew', 'howl'] }, splash);
+			for (const n of [1, 2, 3]) mon(battle, n).hp = 1;
+			battle.makeChoices('move lifedew', 'move splash', 'move splash', 'move sleeptalk');
+			for (const n of [1, 2, 3]) assert.equal(mon(battle, n).hp, 1 + Math.round(mon(battle, n).maxhp / 4), `p${n}`);
+			battle.makeChoices('move howl', 'move splash', 'move splash', 'move sleeptalk');
+			for (const n of [1, 2, 3]) assert.equal(mon(battle, n).boosts.atk, 1, `p${n}`);
+		});
+	});
+
 	describe('party-wide moves', () => {
 		function raid(moves) {
 			return common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [

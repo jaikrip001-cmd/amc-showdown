@@ -734,29 +734,32 @@ export class Pokemon {
 		});
 	}
 
+	/** Team Raid teammates count as allies here, unlike in `side.allies()`. */
 	alliesAndSelf(): Pokemon[] {
-		return this.side.allies();
+		return [...this.side.allies(), ...this.side.raidTeammates()];
 	}
 
 	allies(): Pokemon[] {
-		return this.side.allies().filter(ally => ally !== this);
+		return this.alliesAndSelf().filter(ally => ally !== this);
 	}
 
 	adjacentAllies(): Pokemon[] {
-		return this.side.allies().filter(ally => this.isAdjacent(ally));
+		return this.alliesAndSelf().filter(ally => this.isAdjacent(ally));
 	}
 
+	/** Unlike `side.foes()`, this leaves out Team Raid teammates. */
 	foes(all?: boolean): Pokemon[] {
-		return this.side.foes(all);
+		return this.side.foes(all).filter(foe => !this.side.isRaidTeammate(foe.side));
 	}
 
 	adjacentFoes(): Pokemon[] {
-		if (this.battle.activePerHalf <= 2) return this.side.foes();
-		return this.side.foes().filter(foe => this.isAdjacent(foe));
+		if (this.battle.activePerHalf <= 2) return this.foes();
+		return this.foes().filter(foe => this.isAdjacent(foe));
 	}
 
 	isAlly(pokemon: Pokemon | null) {
-		return !!pokemon && (this.side === pokemon.side || this.side.allySide === pokemon.side);
+		return !!pokemon && (this.side === pokemon.side || this.side.allySide === pokemon.side ||
+			this.side.isRaidTeammate(pokemon.side));
 	}
 
 	isAdjacent(pokemon2: Pokemon) {
@@ -811,6 +814,7 @@ export class Pokemon {
 
 	getMoveTargets(move: ActiveMove, target: Pokemon): { targets: Pokemon[], pressureTargets: Pokemon[] } {
 		let targets: Pokemon[] = [];
+		// These go by side, not by ally and foe: Team Raid's rules take care of teammates (see config/formats.ts)
 
 		switch (move.target) {
 		case 'all':
@@ -818,26 +822,26 @@ export class Pokemon {
 		case 'allySide':
 		case 'allyTeam':
 			if (!move.target.startsWith('foe')) {
-				targets.push(...this.alliesAndSelf());
+				targets.push(...this.side.allies());
 			}
 			if (!move.target.startsWith('ally')) {
-				targets.push(...this.foes(true));
+				targets.push(...this.side.foes(true));
 			}
 			if (targets.length && !targets.includes(target)) {
 				this.battle.retargetLastMove(targets[targets.length - 1]);
 			}
 			break;
 		case 'allAdjacent':
-			targets.push(...this.adjacentAllies());
+			if (this.battle.gameType !== 'freeforall') targets.push(...this.adjacentAllies());
 			// falls through
 		case 'allAdjacentFoes':
-			targets.push(...this.adjacentFoes());
+			targets.push(...(this.battle.gameType === 'freeforall' ? this.side.foes() : this.adjacentFoes()));
 			if (targets.length && !targets.includes(target)) {
 				this.battle.retargetLastMove(targets[targets.length - 1]);
 			}
 			break;
 		case 'allies':
-			targets = this.alliesAndSelf();
+			targets = this.side.allies();
 			break;
 		default:
 			const selectedTarget = target;
