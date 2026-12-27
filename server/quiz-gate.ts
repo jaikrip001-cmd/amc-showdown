@@ -153,6 +153,8 @@ export interface PendingQuiz {
 	/** when the question expires (ms since epoch) and its total allowed seconds, for the fullscreen page */
 	endAt?: number;
 	total?: number;
+	/** the player's own time setting gave it longer than normal (see quiz-time) */
+	moreTime?: boolean;
 }
 
 export interface QuizLogEntry {
@@ -1028,31 +1030,38 @@ export function renderBlitzIntro(): string {
 export type Outcome = 'correct' | 'wrong' | 'blank' | 'expired';
 
 /** The compact line a problem card collapses into once it's resolved (no buttons, so stale clicks can't happen). */
-/** Countdown bar shown under the problem card; updated once a second while the question is open. */
-export function renderTimer(left: number, total: number, maxWidth = 420): string {
+/**
+ * Countdown bar shown under the problem card; updated once a second while the question is open. `warn`: time is running out
+ * (see quiz-time), so it flashes. It stays the same height, so that the buttons above don't move under someone's mouse.
+ */
+export function renderTimer(left: number, total: number, maxWidth = 420, warn = false): string {
 	const pct = Math.max(0, Math.min(100, Math.round(100 * left / total)));
-	const color = pct > 50 ? '#3a9a5b' : pct > 20 ? '#d9a21b' : '#d34a3a';
-	return `<div style="margin:2px 0"><b style="color:${color}">&#9201; ${left}s</b>` +
+	const color = warn ? '#d34a3a' : pct > 50 ? '#3a9a5b' : pct > 20 ? '#d9a21b' : '#d34a3a';
+	const time = warn ? `<b style="background:${left % 2 ? '#d34a3a' : '#a3261a'};color:#fff;padding:0 8px;border-radius:3px">` +
+		`&#9201; ${left}s left! Time is almost up</b>` : `<b style="color:${color}">&#9201; ${left}s</b>`;
+	return `<div style="margin:2px 0">${time}` +
 		`<div style="background:#888;height:6px;width:100%;max-width:${maxWidth}px;border-radius:3px;margin-top:2px">` +
 		`<div style="background:${color};height:6px;width:${pct}%;border-radius:3px"></div></div></div>`;
 }
 
-/** The wide "fullscreen" tab: big problem image, big answer buttons, and the time left as of this refresh. */
+/** The clock on the fullscreen tab: the battle updates it by itself, so that what they're typing stays */
+export function pageClockId(q: QuizQuestion) {
+	return `amcquiz-clock-${q.id.replace(/\W/g, '')}`;
+}
+/** The wide "fullscreen" tab: big problem image, big answer buttons, and the time left. */
 export function renderFullPage(
-	q: QuizQuestion, left: number, total: number, roomid: string, note = '', skill?: SkillTier, badge = ''
+	q: QuizQuestion, left: number, total: number, roomid: string, note = '', skill?: SkillTier, badge = '', warn = false
 ): string {
 	const cmd = `/msgroom ${roomid},/answer`;
 	const answer = q.typed ? typedNote(note) + typedForm(q, roomid, true, badge) : letterButtons(cmd, q.id, badge, true);
-	const clock = q.typed ? `The clock is in the battle chat: this page can't redraw it without clearing what you're typing.` :
-		`The time shown here refreshes every few seconds; the exact live bar is in the battle chat.`;
 	return `<div class="pad" style="max-width:1100px;margin:0 auto${skillStyle(skill)}">` +
 		`<h2 style="margin:0 0 6px${skill ? ';color:#222' : ''}">&#128208; ${esc(q.exam)} #${q.num}</h2>` +
-		(q.typed ? '' : renderTimer(left, total, 1000)) +
+		`<div id="${pageClockId(q)}">${renderTimer(left, total, 1000, warn)}</div>` +
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` +
 		answer +
 		`<div style="margin:12px 0">${roomLink(roomid, '&#8617; Back to battle', ROW_BUTTON)} ` +
 		`${reportButton(q.id, roomid, ROW_BUTTON)}` +
-		`${skipButton(cmd, q.id)} <small>${clock}</small></div></div>`;
+		`${skipButton(cmd, q.id)}</div></div>`;
 }
 
 export function renderFullPageEmpty(roomid: string | null): string {

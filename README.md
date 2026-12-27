@@ -8,7 +8,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.12.54** (Team Raid is still in beta; see [Updates](#updates))
+**Current version: 2.13.0** (Team Raid is still in beta; see [Updates](#updates))
 
 ## Contents
 - [Play it](#play-it)
@@ -65,6 +65,8 @@ problems get more time (see [Timer](#timer)). A countdown bar under each problem
 - **Click to answer**: each problem card has A-E buttons (or a box to type in, for MATHCOUNTS and AIME), a Skip button and a
   ⚙️ gear that opens the difficulty menus (typing `/answer C` still works). Once answered, the card collapses into a one-line result.
 - **Scaled timer with a live countdown**: more time for later, harder problems, and a bar that goes green, yellow, then red.
+- **Your own time**: pick a multiplier or a time limit for your problems before a battle, and when the clock warns you that time is
+  running out (see [Timer](#timer)).
 - **Fullscreen questions**: a **Fullscreen** button on each card opens a wide tab with a much bigger problem and large answer buttons.
 - **Pick your difficulty**: `/quizlevel 8|10|12|mix|famat|target|aime`, per player, so a friend on AMC 8 can battle you on AMC 12.
 - **FAMAT mode (beta)**: `/quizlevel famat` swaps in FAMAT Individual test problems instead, narrowed by division
@@ -112,6 +114,7 @@ From top to bottom:
 1. **Pick a mode:** **1v1 Battle**, **[Skills](#skills)**, **[Blitz](#blitz)** or **[Team Raid](#team-raid)**. The `?` next to them has the rules.
 2. **Pick your problems:** on 1v1 Battle and Skills, the blue **Problems** button opens the list: AMC 8, 10, 12 or a mix, FAMAT, MATHCOUNTS or
    AIME. FAMAT adds **Division** and **Test** menus. On Team Raid the same button has FAMAT Team and MATHCOUNTS Team, for the whole party. Blitz always uses its own problems.
+   The row under it has your **Time** and **Time warning** (see [Timer](#timer)).
 3. **Press a start button:**
    - **Green, to play people:** **Find an opponent** searches for one, and **Start Raid** opens a raid lobby.
      While you're searching, the green button is **Cancel search**.
@@ -382,6 +385,24 @@ turn. Hosts can change this in `config/config.js`:
 - `quizseconds`: leave it out for the scaled timer, or set a number for one flat limit on every problem.
 - `quiztimescale`: a multiplier for the scaled timer (for example, `1.5` gives 50% more time).
 
+### Your own time
+The **Time** menu on the `/amchome` card changes how long you get for each problem: a multiplier of the normal time from 0.5x to 3x, or one
+limit for every problem, from 10 seconds to 5 minutes. `/quiztime 1.25x`, `/quiztime 75` and `/quiztime normal` do the same with any number.
+
+- It counts from your next battle, and only changes your own clock. Your opponent doesn't have to agree, but the battle log says what you
+  picked. Mr. Commuting takes as long as he always does.
+- **Ranked battles** and tournaments always have the normal time.
+- **Blitz** is always 45 seconds, since it's a race. Team Meteor is always 30.
+- In a **Team Raid**, the host's time is for the whole party. The limits for 2x and 1x damage stretch or shrink with it.
+- Problems you had extra time for don't change your math rating, like in Study mode. They're still in **My stats**.
+
+### Time warning
+The clock flashes red and says that time is almost up when 10 seconds are left, in every mode and on the **Fullscreen** tab. The
+**Time warning** menu on the `/amchome` card sets it to 5, 10, 20, 30 or 60 seconds, or off. `/quizwarning 20` and `/quizwarning off` do too, even
+during a battle. On a very short problem it waits until half of the time is gone.
+
+Both settings go back to normal when the server restarts, like your problem setting.
+
 ## Feedback
 
 Players can tell you when something is wrong without leaving the game:
@@ -482,6 +503,14 @@ If an update is x.y.z:
 
 ### Update list
 Newest first.
+
+### 2.13.0: Time warning, and your own time
+- **Time warning**: the clock under a problem flashes red when 10 seconds are left. The new **Time warning** menu on the `/amchome` card
+  changes that to 5 to 60 seconds, or turns it off, and so does `/quizwarning`.
+- **Your own time**: the new **Time** menu, or `/quiztime`, sets a multiplier or a limit for your problems from your next battle. Your
+  opponent sees it. In a Team Raid the host's is for the whole party. Ranked battles, tournaments and Blitz keep the normal time.
+- Problems you had extra time for don't change your math rating.
+- The **Fullscreen** tab's clock is live, and it has one on typed problems too.
 
 ### 2.12.54: Your multiplier in Skills, and tidier A to E cards
 - In **Skills**, the question card shows what your picked move hits for if you're right, next to the answers, like in Team Raid. It counts how
@@ -1315,15 +1344,13 @@ Newest first.
 ## Future Updates
 
 Updates that may come, organized from most to least likely
-1. Last Second Warning, allows you to toggle a warning before your timer runs out.
-2. Custom Time Settings, pick your own time limit or multiplier before a match instead of relying on the host's settings.
-3. Game Modes, to change the way the engine handles questions, like priority based on answer speed for FAMAT team
+1. Game Modes, to change the way the engine handles questions, like priority based on answer speed for FAMAT team
    (Blitz has it since 2.12.44).
-4. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or locking
+2. CHOICE ITEMS REWORK, the most annoying for me, maybe removing random move rolls on Choice specs or locking
    in the first move after a random roll but giving a larger stat boost to opponent on incorrect, TBD I guess.
-5. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
+3. Importing Competitions, maybe, but likely not soon since it shouldn't be cumbersome but it also shouldn't be too complex
    currently not a priority.
-6. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
+4. UI Overhaul, although favorable, insanely annoying to pull off since it would require me to fully separate from the client
    so don't be surprised if it never comes. It would also allow a true click-the-question-to-fill-the-screen mode, since
    the current Fullscreen tab is a workaround within the official client.
 
@@ -1348,6 +1375,7 @@ A few other things you might notice:
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe). `>quizskill`: the same for Skills |
 | `sim/battle-counters.ts` | The multiplier counter of Team Raid and Skills, and the priority number of Blitz |
 | `sim/hit-preview.ts` | New: the multiplier of each move you could pick in Team Raid and Skills, for the number next to the answer box |
+| `server/quiz-time.ts` | New: each player's own time for problems, and the warning before it runs out |
 | `server/hit-badge.ts` | New: draws that number on the problem card and the Fullscreen tab |
 | `sim/raid-log.ts` | New: Team Raid's log says things that cover the whole party once |
 | `sim/quiz-results.ts`  | What `>quizresult` does. In Blitz: holding it back until the turn starts, and +1 priority for the faster answer (`>quizspeed`) |

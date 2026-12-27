@@ -16,6 +16,7 @@
 import * as QuizGate from '../quiz-gate';
 import * as QuizRanks from '../quiz-ranks';
 import * as QuizRatings from '../quiz-ratings';
+import * as QuizTime from '../quiz-time';
 import * as QuizBot from '../quiz-bot';
 import * as QuizModes from '../quiz-modes';
 import * as TeamPicker from '../team-picker';
@@ -1203,6 +1204,32 @@ export const commands: Chat.ChatCommands = {
 	},
 	quizlevelhelp: [
 		`/quizlevel [8|10|12|mix|famat|target|aime] - Choose which contest your battle questions come from. AMC 8 is the easiest, AMC 12 the hardest. FAMAT uses Florida Mu Alpha Theta Individual tests; see /famatdivision and /famattest. Target uses MATHCOUNTS Target rounds, with typed answers. AIME uses #1 to #${QuizGate.AIME_BATTLE_LAST} of each AIME, with typed answers and 3 to 4 minutes each.`,
+	],
+	quiztime(target, room, user) {
+		if (!target.trim()) {
+			return this.sendReply(`You get ${QuizTime.clockName(QuizTime.getClock(user.id))}. Usage: /quiztime ${QuizTime.CLOCK_USAGE}`);
+		}
+		const clock = QuizTime.parseClock(target);
+		if (clock === undefined) throw new Chat.ErrorMessage(`Usage: /quiztime ${QuizTime.CLOCK_USAGE}`);
+		QuizTime.setClock(user.id, clock);
+		const lobby = TeamRaid.lobbies.get(user.id);
+		if (lobby) TeamRaid.updateLobbyCard(lobby);
+		this.sendReply(`You now get ${QuizTime.clockName(clock)}, from your next battle.` +
+			(clock ? ` Ranked battles and Blitz keep the normal time.` : ``));
+	},
+	quiztimehelp: [
+		`/quiztime [1.5x | 90 | normal] - Your own time for problems, from your next battle: ${QuizTime.CLOCK_USAGE}.`,
+		`Only your clock changes, except in a Team Raid you host, where it's for the whole party. Ranked battles, tournaments and Blitz keep the normal time. Problems you had extra time for don't change your math rating.`,
+	],
+	quizwarning(target, room, user) {
+		const seconds = target.trim() ? QuizTime.parseWarning(target) : QuizTime.getWarning(user.id);
+		if (seconds === null) throw new Chat.ErrorMessage(`Usage: /quizwarning ${QuizTime.WARNING_USAGE}`);
+		QuizTime.setWarning(user.id, seconds);
+		this.sendReply((seconds ? `The clock warns you when ${seconds} second${seconds === 1 ? ' is' : 's are'} left.` : `The time warning is off.`) +
+			(target.trim() ? `` : ` Usage: /quizwarning ${QuizTime.WARNING_USAGE}`));
+	},
+	quizwarninghelp: [
+		`/quizwarning [on | off | seconds] - The clock on a problem flashes red when this many seconds are left (${QuizTime.DEFAULT_WARNING} unless you change it). Works in every mode, and during a battle.`,
 	],
 	rating: 'elo',
 	mathrating: 'elo',

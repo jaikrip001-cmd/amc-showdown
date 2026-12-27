@@ -40,6 +40,8 @@ export interface SavedAnswer {
 	mode: AnswerMode;
 	/** an easy question for switching out (Update 1.4.27), rather than one for a move */
 	forSwitch?: boolean;
+	/** they had more than the normal time for it, by their own setting (Update 2.13.0), so it doesn't change any rating */
+	moreTime?: boolean;
 	/** the battle it was asked in (Update 2.6.0; missing on older answers), see battleId */
 	battle?: string;
 }

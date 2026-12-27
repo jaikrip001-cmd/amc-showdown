@@ -30,6 +30,7 @@ import * as QuizHistory from './quiz-history';
 import * as QuizRanks from './quiz-ranks';
 import * as QuizRatings from './quiz-ratings';
 import * as QuizSkills from './quiz-skills';
+import * as QuizTime from './quiz-time';
 import * as RaidBots from './raid-bots';
 import * as TeamRaid from './team-raid';
 import * as QuizBot from './quiz-bot';
@@ -135,6 +136,8 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	quizAsked = new Set<string>();
 	/** Blitz: time spent on this turn's questions, so picking again after a slow answer doesn't restart the clock */
 	quizTime = { rqid: 0, ms: 0 };
+	/** this player's own time for problems, set when the battle starts (null = the normal time) */
+	clock: QuizTime.Clock | null = null;
 	/** Team Raid and Skills: what multiplies each of this turn's moves (see sim/hit-preview) */
 	hitPreviews: HitPreviews | null = null;
 	quizLog: QuizGate.QuizLogEntry[] = [];
@@ -381,7 +384,7 @@ export class RoomBattleTimer {
 		this.timer = setTimeout(() => this.nextTick(), TICK_TIME * SECONDS);
 	}
 	/**
-	 * Typed questions (Blitz, Target, AIME, MATHCOUNTS in raids): one gets its whole time, however long the player took to pick a move (plus 2 ticks, for
+	 * Typed questions (Blitz, Target, AIME, MATHCOUNTS in raids) and players with their own time: a question gets its whole time, however long the player took to pick a move (plus 2 ticks, for
 	 * rounding), and never runs their total down so far that the next turn or switch-in is cut short.
 	 */
 	allow(player: RoomBattlePlayer, seconds: number) {
@@ -833,6 +836,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return true;
 		}
 		let question, html, seconds;
+		let moreTime = false;
 		let skill: QuizSkills.SkillTier | undefined;
 		try {
 			if (player.mathStart === null && player.id) {
@@ -844,7 +848,10 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			question = pick(player.id, player.quizAsked, Math.random, forSwitch);
 			// A positive quizseconds is a flat limit for every problem; otherwise the time scales with level and problem number.
 			const flat = Number((Config as any).quizseconds);
-			seconds = this.blitz ? QuizGate.BLITZ_SECONDS : flat > 0 ? flat : QuizGate.secondsFor(question, Number((Config as any).quiztimescale) || 1);
+			const normal = this.blitz ? QuizGate.BLITZ_SECONDS : flat > 0 ? flat :
+				QuizGate.secondsFor(question, Number((Config as any).quiztimescale) || 1);
+			seconds = QuizTime.secondsWith(player.clock, normal);
+			moreTime = seconds > normal;
 			if (this.skills && !forSwitch) skill = QuizSkills.tierFor(QuizSkills.chanceFor(player.id, question));
 			html = this.quizCard(player, { question, total: seconds, forSwitch, skill, choice });
 		} catch (err: any) {
@@ -858,7 +865,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return false;
 		}
 		const quiz: QuizGate.PendingQuiz = {
-			choice, rqid, question, forSwitch, skill, badge: skill && HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, choice)),
+			choice, rqid, question, forSwitch, skill, moreTime, badge: skill && HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, choice)),
 			timeout: setTimeout(() => this.resolveQuiz(player, '', true), seconds * 1000),
 		};
 		quiz.startAt = Date.now();
@@ -868,7 +875,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		quiz.endAt = endAt;
 		quiz.total = total;
 		player.quiz = quiz;
-		if (question.typed) this.timer.allow(player, seconds);
+		if (question.typed || player.clock) this.timer.allow(player, seconds);
 		this.closeQuizSetup(player);
 		player.sendRoom(`|uhtml|quiz${rqid}|${html}`);
 		// live countdown under the card (only this small line is re-sent each second, not the image)
@@ -884,11 +891,19 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				return;
 			}
 			const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-			player.sendRoom(`|uhtmlchange|quiztime${rqid}|${QuizGate.renderTimer(left, total)}${this.changedMove(player, quiz)}`);
+			const warn = QuizTime.warns(player.id, left, total);
+			player.sendRoom(`|uhtmlchange|quiztime${rqid}|${QuizGate.renderTimer(left, total, undefined, warn)}${this.changedMove(player, quiz)}`);
+			this.updatePageClock(player, question, QuizGate.renderTimer(left, total, 1000, warn));
 			// a redraw would clear what they're typing
 			if (++ticks % 3 === 0 && !question.typed) this.refreshFullPage();
 		}, 1000);
 		return true;
+	}
+	/** Change only the clock on a player's Fullscreen tab. */
+	updatePageClock(player: RoomBattlePlayer, question: QuizGate.QuizQuestion, html: string) {
+		for (const conn of player.getUser()?.connections || []) {
+			if (conn.openPages?.has('amcquiz')) conn.send(`>view-amcquiz\n|selectorhtml|#${QuizGate.pageClockId(question)}|${html}`);
+		}
 	}
 	/** The card for a question. A typed one outside Blitz has the menu for changing level. */
 	quizCard(
@@ -930,10 +945,22 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			player.sendRoom(`|uhtml|quizsetup|${QuizGate.renderBlitzIntro()}`);
 			return;
 		}
+		this.setClock(player);
 		if (this.skills) player.sendRoom(`|uhtml|skillsintro|${QuizSkills.renderIntro()}`);
 		player.quizSetup = 'open';
 		player.sendRoom(`|uhtml|quizsetup|${QuizGate.renderSetup(QuizGate.getLevel(player.id),
 			QuizGate.getFamat(player.id), this.roomid)}`);
+	}
+	/** Battle start: this player's own time counts from now on, unless the battle is ranked. Both players see it. */
+	setClock(player: RoomBattlePlayer) {
+		const clock = QuizTime.getClock(player.id);
+		if (!clock) return;
+		if (this.rated || this.challengeType === 'tour') {
+			player.sendRoom(`|-message|This is a ${this.rated ? 'ranked' : 'tournament'} battle, so problems have the normal time, not your own setting.`);
+			return;
+		}
+		player.clock = clock;
+		this.room.add(`|-message|${player.name} plays with ${QuizTime.clockName(clock)}.`).update();
 	}
 	/** Redraw the setup card after a /quizlevel, /famatdivision or /famattest pick, while it's still open. */
 	refreshQuizSetup(user: User) {
@@ -965,7 +992,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		QuizAnswers.saveAnswer({
 			userid: quiz.userid, qid: quiz.question.id, picked, result, ms: Date.now() - quiz.startAt,
 			readMs: QuizAnswers.readMs(QuizGate.imageBytes(quiz.question)), mode: this.blitz ? 'blitz' : this.quizBot ? 'bot' : '1v1',
-			...(quiz.forSwitch ? { forSwitch: true } : {}), battle: QuizAnswers.battleId(this.roomid),
+			...(quiz.forSwitch ? { forSwitch: true } : {}), ...(quiz.moreTime ? { moreTime: true } : {}), battle: QuizAnswers.battleId(this.roomid),
 		});
 	}
 	clearQuiz(player: RoomBattlePlayer) {

@@ -14,6 +14,7 @@ import * as Onboarding from '../onboarding';
 import * as QuizGate from '../quiz-gate';
 import { RAID_BOTS } from '../raid-bots';
 import * as QuizModes from '../quiz-modes';
+import * as QuizTime from '../quiz-time';
 import * as TeamPicker from '../team-picker';
 import * as TeamRaid from '../team-raid';
 import * as QuizBot from '../quiz-bot';
@@ -22,7 +23,7 @@ import * as AmcVersion from '../amc-version';
 
 type Mode = 'battle' | 'skills' | 'blitz' | 'raid';
 const MODE_NAMES: Record<Mode, string> = { battle: '1v1 Battle', skills: 'Skills', blitz: 'Blitz', raid: 'Team Raid' };
-type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules' | 'chosenrules';
+type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules' | 'chosenrules' | 'timerules';
 type View = 'main' | 'commands' | HelpView;
 /** roomid: the room the card was last shown in */
 interface HomeState {
@@ -250,6 +251,19 @@ function teamsMenu(userid: string, mode: Mode, minWidth = 0) {
 	// kept together, so the "?" never wraps to a line of its own
 	return `<span style="display:inline-block;vertical-align:top">${menu}${menuStrut(ACTIVE_STYLE)}${help}</span>`;
 }
+/**
+ * The timer row, under the problems: your own time for them, and the warning before it runs out. `time` is false where the
+ * time isn't yours to pick: Blitz has one clock for everyone, and in a raid it's the host's.
+ */
+function timerMenus(userid: string, time = true) {
+	const clock = QuizTime.getClock(userid);
+	const seconds = QuizTime.getWarning(userid);
+	const timeMenu = QuizGate.picker('Time', QuizTime.clockOptions(clock), QuizTime.clockId(clock), v => `/amchome time ${v}`);
+	const warningMenu = QuizGate.picker('Time warning', QuizTime.warningOptions(seconds), seconds ? `${seconds}` : 'off',
+		v => `/amchome warning ${v}`);
+	return `${THIN_LINE}<div>${time ? timeMenu : ''}<span style="display:inline-block;vertical-align:top">${warningMenu}${menuStrut('')}` +
+		`${helpIcon('timerules', TIME_RULES)}</span></div>`;
+}
 function warning(note: string) {
 	return note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
 }
@@ -343,12 +357,25 @@ const CHOSEN_RULES = [
 	`It works on 1v1 Battle, Skills and Blitz, so you can play all three in any format.`,
 	`You only meet players searching in the same mode and format.`,
 ];
+/** "?" on the timer row */
+const TIME_RULES = [
+	`<b>Time</b>: how long you get for each problem. Pick a multiplier, or one limit for every problem. For any other number, type ` +
+	`<code>/quiztime 1.25x</code> or <code>/quiztime 75</code>.`,
+	`It counts from your next battle. It's only your clock, and your opponent sees what you picked. In a Team Raid, the host's time is ` +
+	`for the whole party, and the time limits for 2x and 1x damage stretch or shrink with it.`,
+	`Ranked and tournament battles always have the normal time. Blitz is always ${QuizGate.BLITZ_SECONDS} seconds, and Team Meteor ` +
+	`${TeamRaid.METEOR_SECONDS}.`,
+	`Problems you had extra time for don't change your math rating.`,
+	`<b>Time warning</b>: the clock flashes red when this much time is left, or at half time on a very short problem. It works in every ` +
+	`mode, and you can change it during a battle with <code>/quizwarning 20</code> or <code>/quizwarning off</code>.`,
+];
 /** The page each "?" opens on a tap: its title and its own lines, and which side of the card it's on. */
 const HELP_PAGES: Record<Exclude<HelpView, 'rules'>, { title: string, rules: string[], mode: Mode }> = {
 	botrules: { title: `Battle ${QuizBot.BOT_NAME}`, rules: BOT_RULES, mode: 'battle' },
 	setrules: { title: 'Question set for the whole party', rules: SET_RULES, mode: 'raid' },
 	teamrules: { title: 'Random or chosen teams', rules: TEAM_RULES, mode: 'raid' },
 	chosenrules: { title: 'Format and team', rules: CHOSEN_RULES, mode: 'battle' },
+	timerules: { title: 'Time and warning', rules: TIME_RULES, mode: 'battle' },
 };
 
 /**
@@ -395,7 +422,7 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 	const people = peopleBox(userid, mode, formatName);
 	const bot = botBox(userid, mode, skills ? `/quizbot ${difficulty}, ${QuizSkills.SKILLS_FORMAT_ID}` : '/quizbot', formatName);
 	return (skills ? `<div>The harder a question is for you, the more damage a right answer does.</div>` : ``) +
-		THICK_LINE + problems + warning(note) + THICK_LINE + people + THIN_LINE + bot;
+		THICK_LINE + problems + warning(note) + timerMenus(userid) + THICK_LINE + people + THIN_LINE + bot;
 }
 
 function blitzSettings(userid: string) {
@@ -404,7 +431,7 @@ function blitzSettings(userid: string) {
 	const format = QuizGate.BLITZ_FORMAT_ID;
 	const problems = `${menuStrut(ACTIVE_STYLE)}${problemsLabel(userid, count)} MATHCOUNTS Sprint and Countdown, ${QuizGate.BLITZ_SECONDS} seconds each ${teamsMenu(userid, 'blitz')}`;
 	return `<div>Fast 1v1: type the answer to land your move.</div>` +
-		THICK_LINE + problems + warning(note) + THICK_LINE +
+		THICK_LINE + problems + warning(note) + timerMenus(userid, false) + THICK_LINE +
 		peopleBox(userid, 'blitz', 'Blitz') + THIN_LINE +
 		botBox(userid, 'blitz', `/quizbot ${QuizBot.getDifficulty(userid)}, ${format}`, 'Blitz');
 }
@@ -442,6 +469,8 @@ function raidSettings(userid: ID) {
 		// a guest has no menus, so spell out what the host picked
 		const picked = [teams === 'chosen' ? 'Chosen teams' : 'Random teams', division ? shortDivision(division) : 'All FAMAT',
 			shortTest(test, 'Any competition'), year ? `${year}` : 'Any year'];
+		const clock = QuizTime.getClock(guest.host);
+		if (clock) picked.push(QuizTime.clockName(clock));
 		set = `<div>${problemsLabel(userid, count)} <b>${picked.map(esc).join(' | ')}</b></div>` +
 			`<div style="margin-top:4px"><small>You're in <b>${hostName}</b>'s raid lobby. ${hostName} is the host and picks this set ` +
 			`for everyone.</small> ${button('/raid card', 'Show raid card', { small: true })} ` +
@@ -470,7 +499,7 @@ function raidSettings(userid: ID) {
 			`${menuStrut(ACTIVE_STYLE)}${contests}${helpIcon('setrules', SET_RULES)} ${teamsMenu(userid, 'raid', menuWidth)}</div></div>` +
 			`${THIN_LINE}<div>${menus.join('')}</div>`;
 	}
-	html += THICK_LINE + set + warning(note);
+	html += THICK_LINE + set + warning(note) + timerMenus(userid, !guest);
 	if (!guest) html += THICK_LINE;
 	if (!guest && lobby) {
 		// with a raid open, this row leads back to it, or closes it so you can start over
@@ -500,6 +529,10 @@ function inputForm(cmd: string, field: string, placeholder: string, label: strin
 const STATS_COMMANDS = 'your stats and every question you\'ve answered, or only the ones you missed.';
 const LEADERBOARD_COMMANDS = 'everyone\'s rank, by math rating or battle rating.';
 const STUDY_COMMANDS = 'practice the questions you missed, or any AIME problem, with no clock.';
+const TIME_COMMANDS = [
+	commandRow(`<code>/quiztime 1.5x</code>, <code>/quiztime 90</code>, <code>/quiztime normal</code>`, 'same as the Time menu, with any number.'),
+	commandRow(`<code>/quizwarning 20</code>, <code>/quizwarning off</code>`, 'same as the Time warning menu. Works during a battle too.'),
+];
 function commandsView(mode: Mode) {
 	const small = { small: true };
 	if (mode === 'raid') {
@@ -514,6 +547,7 @@ function commandsView(mode: Mode) {
 				'starts a raid with Jim Bot and Crackers. <code>/raid addbot Crackers</code> adds just one to your lobby.'),
 			commandRow(inputForm('/raid join', 'host', 'Host', 'Join'), 'joins someone\'s lobby.'),
 			commandRow(`${button('/raid leave', 'Leave lobby', small)} ${button('/raid cancel', 'Close my lobby', small)}`, ''),
+			...TIME_COMMANDS,
 			commandRow(`${button('/raid divisions', 'List divisions', small)} ${button('/raid tests', 'List competitions', small)}`,
 				'shows how many Team questions each one has.'),
 			commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
@@ -531,6 +565,7 @@ function commandsView(mode: Mode) {
 			commandRow(`<code>/answer 3/4</code>, <code>/skip</code>`, 'answer or skip the problem (the box on the card does the same).'),
 			commandRow(button('/join view-amcquiz', 'Big problem view', small), 'opens the current problem in a wide tab.'),
 			commandRow(`<code>/quizbot [easy|normal|hard], ${QuizGate.BLITZ_FORMAT_ID}</code>`, `plays Blitz against ${QuizBot.BOT_NAME}.`),
+			TIME_COMMANDS[1],
 			commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
 			commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
 			commandRow(`<code>/study</code>`, STUDY_COMMANDS),
@@ -546,6 +581,7 @@ function commandsView(mode: Mode) {
 		commandRow(`<code>/quizlevel 8|10|12|mix|famat|target|aime</code>`, 'same as the Problems menu.'),
 		commandRow(`<code>/famatdivision [name]</code>, <code>/famattest [name]</code>`,
 			'same as the FAMAT buttons; short forms like "alg 2" or "feb reg" work.'),
+		...TIME_COMMANDS,
 		commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
 		commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
 		commandRow(`<code>/study</code>`, STUDY_COMMANDS),
@@ -724,8 +760,8 @@ export const commands: Chat.ChatCommands = {
 				const view: string = toID(arg);
 				if (Object.hasOwn(HELP_PAGES, view)) {
 					state.view = view as keyof typeof HELP_PAGES;
-					// these two are on every 1v1 tab, so Back returns to the one you came from
-					if (!['botrules', 'chosenrules'].includes(view) || state.mode === 'raid') state.mode = HELP_PAGES[state.view].mode;
+					// these two are on every 1v1 tab and the timer's is on all of them, so Back returns to the one you came from
+					if (view !== 'timerules' && (!['botrules', 'chosenrules'].includes(view) || state.mode === 'raid')) state.mode = HELP_PAGES[state.view].mode;
 				} else {
 					state.view = view === 'rules' || view === 'commands' ? view : 'main';
 				}
@@ -793,6 +829,20 @@ export const commands: Chat.ChatCommands = {
 				const difficulty = QuizBot.parseDifficulty(arg);
 				if (!difficulty) throw new Chat.ErrorMessage(`Usage: /amchome bot easy, normal or hard`);
 				QuizBot.setDifficulty(user.id, difficulty);
+				break;
+			}
+			case 'time': {
+				const clock = QuizTime.parseClock(arg);
+				if (clock === undefined) throw new Chat.ErrorMessage(`Usage: /amchome time ${QuizTime.CLOCK_USAGE}`);
+				QuizTime.setClock(user.id, clock);
+				const lobby = TeamRaid.lobbies.get(user.id);
+				if (lobby) TeamRaid.updateLobbyCard(lobby);
+				break;
+			}
+			case 'warning': {
+				const seconds = QuizTime.parseWarning(arg);
+				if (seconds === null) throw new Chat.ErrorMessage(`Usage: /amchome warning ${QuizTime.WARNING_USAGE}`);
+				QuizTime.setWarning(user.id, seconds);
 				break;
 			}
 			case 'invites':

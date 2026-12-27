@@ -478,6 +478,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 
 ## What the mod changes
 - `server/quiz-gate.ts` (new): problem bank, levels, picking, answer parsing, random-legal-move builder, rendering
+- `server/quiz-time.ts` (new): each player's own time (`/quiztime`) and time warning (`/quizwarning`)
 - `server/typed-answers.ts` (new): checks typed answers (MATHCOUNTS and AIME)
 - `server/quiz-answers.ts` (new): saved answers, and the too-fast and guessing checks
 - `server/quiz-history.ts`, `server/chat-plugins/amc-stats.ts` (new): the My stats tab and Study mode, worked out from the saved

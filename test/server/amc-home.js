@@ -113,8 +113,9 @@ describe('/amchome card', () => {
 		await run('/amchome');
 		await run('/amchome level 10');
 		const lines = () => [...sent.at(-1).matchAll(/border-top:(\d)px solid rgba\(128,128,128,0\.7/g)].map(m => m[1] === '1' ? 'thin' : 'thick');
-		const plain = ['thin', 'thick', 'thick', 'thin'];
-		const withMenus = ['thin', 'thick', 'thin', 'thick', 'thin'];
+		// the timer row has a thin line above it on every tab
+		const plain = ['thin', 'thick', 'thin', 'thick', 'thin'];
+		const withMenus = ['thin', 'thick', 'thin', 'thin', 'thick', 'thin'];
 		for (const [mode, expected] of [['battle', plain], ['skills', plain], ['blitz', plain], ['raid', withMenus]]) {
 			await run(`/amchome mode ${mode}`);
 			assert.deepEqual(lines(), expected, mode);
@@ -122,6 +123,26 @@ describe('/amchome card', () => {
 		await run('/amchome mode battle');
 		await run('/amchome level famat');
 		assert.deepEqual(lines(), withMenus, 'FAMAT has menus under the problem sets');
+	});
+
+	it('has the time and warning menus, without the time on Blitz', async () => {
+		await run('/amchome');
+		for (const mode of ['battle', 'skills', 'blitz', 'raid']) {
+			await run(`/amchome mode ${mode}`);
+			assert.equal(sent.at(-1).includes('<small>Time:</small>'), mode !== 'blitz', mode);
+			assert(sent.at(-1).includes('<small>Time warning:</small> <b>10s left</b>'), mode);
+			await run('/amchome view timerules');
+			await run('/amchome view main');
+			assert(sent.at(-1).includes(`&#10003; ${{ battle: '⚔️ 1v1 Battle', skills: '🧠 Skills', blitz: '⚡ Blitz', raid: '🛡️ Team Raid' }[mode]}`), mode);
+		}
+		await run('/amchome time 75');
+		assert(sent.at(-1).includes('<small>Time:</small> <b>75s</b>'));
+		await run('/amchome time 9000');
+		assert(sent.at(-1).includes('Usage: /amchome time') && sent.at(-1).includes('<b>75s</b>'));
+		await run('/amchome time normal');
+		await run('/amchome warning off');
+		assert(sent.at(-1).includes('<small>Time warning:</small> <b>Off</b>'));
+		await run('/amchome warning on');
 	});
 
 	it('has no text shadow on colored buttons, where it would smear white text', async () => {

@@ -4,6 +4,7 @@ import * as HitBadge from './hit-badge';
 import * as Onboarding from './onboarding';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
+import * as QuizTime from './quiz-time';
 import { BotChat } from './raid-bot-chat';
 import * as RaidBots from './raid-bots';
 import * as TeamPicker from './team-picker';
@@ -606,13 +607,13 @@ const PAGE_STATUS = 'amcraid-status';
  */
 export function renderFullPage(
 	q: TeamQuestion, label: Label, meteor: boolean, left: number, total: number, roomid: string, status = '', note = '',
-	badge = ''
+	badge = '', warn = false
 ): string {
 	const heading = meteor ? meteorBanner(label) + METEOR_PAYOFF :
 		`<h2 style="margin:0 0 6px">&#9876;&#65039; You answer ${partName(label)}</h2>`;
 	return `<div class="pad" style="max-width:1100px;margin:0 auto">${heading}` +
 		`<small>${title(q)}${q.mathcounts ? `` : ` &middot; ${esc(q.division)} Team`}</small>` +
-		`<div id="${PAGE_CLOCK}">${QuizGate.renderTimer(left, total, 1000)}</div>` +
+		`<div id="${PAGE_CLOCK}">${QuizGate.renderTimer(left, total, 1000, warn)}</div>` +
 		`<div style="margin:10px 0"><img src="${imageDataUri(q)}" style="width:100%;background:#fff;border-radius:4px"></div>` + noteLine(note) +
 		answerForm(roomid, q, label, true, badge) +
 		status +
@@ -805,6 +806,8 @@ export class RaidController {
 	year: number;
 	/** the player who sets the question set for everyone: the lobby host or the challenger */
 	host: ID;
+	/** the host's own time for problems, for the whole party; set when the raid starts (null = the normal time) */
+	clock: QuizTime.Clock | null;
 	asked = new Set<string>();
 	logs = new Map<string, RaidLogEntry[]>();
 	round: Round | null = null;
@@ -821,6 +824,15 @@ export class RaidController {
 		this.test = test;
 		this.year = year;
 		this.host = host;
+		this.clock = battle.rated ? null : QuizTime.getClock(host);
+	}
+	/** How long a player gets for their part, or the whole question, in this raid. */
+	secondsFor(q: TeamQuestion) {
+		return QuizTime.secondsWith(this.clock, secondsFor(q));
+	}
+	/** What the raid plays with: the question set, and the time if the host changed it. */
+	setText() {
+		return setName(this.division, this.test, this.year) + (this.clock ? `, ${QuizTime.clockName(this.clock)}` : ``);
 	}
 	hostName() {
 		return this.battle.playerTable[this.host]?.name || Users.get(this.host)?.name || this.host;
@@ -862,7 +874,7 @@ export class RaidController {
 	 */
 	showFilterCard(change = false) {
 		const host = this.host && this.battle.playerTable[this.host];
-		const head = `<b>&#128218; Raid questions:</b> ${esc(setName(this.division, this.test, this.year))}`;
+		const head = `<b>&#128218; Raid questions:</b> ${esc(this.setText())}`;
 		const when = `<small>A change applies from the next round, or right away if nobody has answered yet.</small>`;
 		const menus = renderFilterMenus(this.division, this.test, this.year, this.battle.roomid);
 		const verb = change ? 'uhtmlchange' : 'uhtml';
@@ -878,7 +890,7 @@ export class RaidController {
 
 	/** The host's own copy of the question-set card, with the menus. */
 	hostCard() {
-		const head = `<b>&#128218; Raid questions:</b> ${esc(setName(this.division, this.test, this.year))}`;
+		const head = `<b>&#128218; Raid questions:</b> ${esc(this.setText())}`;
 		const when = `<small>A change applies from the next round, or right away if nobody has answered yet.</small>`;
 		const menus = renderFilterMenus(this.division, this.test, this.year, this.battle.roomid);
 		return `<div class="infobox">${head} <small>(you're the host: pick below and it's set for everyone)</small>` +
@@ -909,7 +921,7 @@ export class RaidController {
 				const id = `raidm${round.num}`;
 				const left = Math.max(1, Math.ceil((meteor.endAt - Date.now()) / 1000));
 				to.sendTo(roomid, `|uhtml|${id}|${renderMeteor(round.q, roomid)}`);
-				to.sendTo(roomid, `|uhtml|${id}t|${QuizGate.renderTimer(Math.min(left, METEOR_SECONDS), METEOR_SECONDS)}`);
+				to.sendTo(roomid, `|uhtml|${id}t|${this.timerFor(player, Math.min(left, METEOR_SECONDS), METEOR_SECONDS)}`);
 			} catch {}
 		}
 	}
@@ -967,7 +979,7 @@ export class RaidController {
 			const assigned = round.assign.get(p.slot);
 			if (!p.raidBot || !assigned || round.bots.has(p.slot) || round.held.has(p.slot)) continue;
 			const { q, label } = assigned;
-			const total = secondsFor(q);
+			const total = this.secondsFor(q);
 			const chance = this.botChance(q, label);
 			const seconds = RaidBots.thinkSeconds(total, chance);
 			const now = Date.now();
@@ -1055,7 +1067,7 @@ export class RaidController {
 		const now = Date.now();
 		const round: Round = this.round = {
 			num, kind, q, assign, open: new Map(), held: new Map(), results: new Map(), speed: new Map(),
-			startAt: now, endAt: now + secondsFor(q) * 1000, timeout: null, ticker: null, meteor: null, done: false,
+			startAt: now, endAt: now + this.secondsFor(q) * 1000, timeout: null, ticker: null, meteor: null, done: false,
 			skipped: new Set(), bots: new Map(),
 		};
 		// each player's part shows, with their own clock, once they pick their move
@@ -1115,7 +1127,7 @@ export class RaidController {
 	present(player: RoomBattlePlayer, round: Round, choice: string, rqid: number) {
 		const assigned = round.assign.get(player.slot);
 		if (!assigned) return;
-		const seconds = secondsFor(assigned.q);
+		const seconds = this.secondsFor(assigned.q);
 		const now = Date.now();
 		const pq: PartQuestion = {
 			q: assigned.q, label: assigned.label, choice, rqid, userid: player.id,
@@ -1131,7 +1143,7 @@ export class RaidController {
 		}
 		round.open.set(player.slot, pq);
 		// the battle timer's turn is made for 75-second parts, so a longer question asks it for the time
-		if (assigned.q.mathcounts) this.battle.timer.allow(player, seconds);
+		if (assigned.q.mathcounts || this.clock) this.battle.timer.allow(player, seconds);
 		const id = `raidq${round.num}`;
 		player.sendRoom(`|uhtml|${id}|${html}`);
 		player.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(seconds, seconds)}`);
@@ -1153,10 +1165,13 @@ export class RaidController {
 			key: `${this.battle.roomid} ${round.num} ${player.slot} ${elapsed}`,
 		});
 	}
+	timerFor(player: RoomBattlePlayer, left: number, total: number, maxWidth?: number) {
+		return QuizGate.renderTimer(left, total, maxWidth, QuizTime.warns(player.id, left, total));
+	}
 	/** The clock under the card. If they picked another move, its multiplier goes here: the card keeps what they've typed. */
 	partTimer(player: RoomBattlePlayer, pq: PartQuestion, left: number) {
 		const hit = HitBadge.pickedHit(player.hitPreviews, pq.choice);
-		const timer = QuizGate.renderTimer(left, pq.total);
+		const timer = this.timerFor(player, left, pq.total);
 		if (HitBadge.badgeId(hit) === pq.badge || !pq.choice) return timer;
 		return timer + HitBadge.changedMove(hit, speedMult((Date.now() - pq.startAt) / 1000, pq.total));
 	}
@@ -1172,7 +1187,8 @@ export class RaidController {
 			if (meteor.answers.has(player.slot)) return renderFullPageWaiting(roomid, status, 'Team Meteor answer locked in.');
 			const left = Math.max(0, Math.ceil((meteor.endAt - Date.now()) / 1000));
 			meteor.onPage.add(player.slot);
-			return renderFullPage(round.q, meteorLabel(round.q) ?? 'D', true, left, METEOR_SECONDS, roomid, status);
+			return renderFullPage(round.q, meteorLabel(round.q) ?? 'D', true, left, METEOR_SECONDS, roomid, status, '', '',
+				QuizTime.warns(player.id, left, METEOR_SECONDS));
 		}
 		const pq = round.open.get(player.slot);
 		if (!pq) {
@@ -1182,7 +1198,7 @@ export class RaidController {
 		const left = Math.max(0, Math.ceil((pq.endAt - Date.now()) / 1000));
 		pq.onPage = true;
 		return renderFullPage(pq.q, pq.label, false, left, pq.total, roomid, status, pq.note,
-			this.badgeFor(player, round, pq, true));
+			this.badgeFor(player, round, pq, true), QuizTime.warns(player.id, left, pq.total));
 	}
 	/** Players whose Fullscreen tab already shows the question they're answering. */
 	typingOnPage(): RoomBattlePlayer[] {
@@ -1212,7 +1228,7 @@ export class RaidController {
 		}
 	}
 	updatePageClock(player: RoomBattlePlayer, left: number, total: number) {
-		this.updatePage(player, PAGE_CLOCK, QuizGate.renderTimer(left, total, 1000));
+		this.updatePage(player, PAGE_CLOCK, this.timerFor(player, left, total, 1000));
 	}
 
 	statusRows(round: Round): RaidStatusRow[] {
@@ -1422,7 +1438,7 @@ export class RaidController {
 			const left = Math.max(0, Math.ceil((meteor.endAt - Date.now()) / 1000));
 			for (const p of this.party()) {
 				if (meteor.answers.has(p.slot)) continue;
-				p.sendRoom(`|uhtmlchange|${id}t|${QuizGate.renderTimer(left, seconds)}`);
+				p.sendRoom(`|uhtmlchange|${id}t|${this.timerFor(p, left, seconds)}`);
 				this.updatePageClock(p, left, seconds);
 			}
 		}, 1000);
@@ -1939,6 +1955,11 @@ export function renderBotButtons(joined: readonly RaidBots.RaidBotId[], prefix =
 	}).join(' ');
 }
 
+/** ", 2x time", if the host has a time of their own: it's for the whole party */
+function lobbyTime(lobby: RaidLobby) {
+	const clock = QuizTime.getClock(lobby.host);
+	return clock ? `, ${QuizTime.clockName(clock)}` : ``;
+}
 export function renderLobby(lobby: RaidLobby, closed = '', viewer: ID = '') {
 	const names = lobby.members.map(id => Users.get(id)?.name || id).map(n => n.replace(/</g, '&lt;'));
 	const chosen = lobby.teams === 'chosen';
@@ -1963,7 +1984,7 @@ export function renderLobby(lobby: RaidLobby, closed = '', viewer: ID = '') {
 		botsRow = `<div style="margin:4px 0">Teammate bots: ${renderBotButtons(lobby.bots || [])} ` +
 			`<small>(as good at math as your party's average rating)</small></div>`;
 	}
-	return `<div class="infobox"><b>&#9876;&#65039; Team Raid</b> <small>${esc(setName(lobby.division, lobby.test, lobby.year))} questions</small><br />` +
+	return `<div class="infobox"><b>&#9876;&#65039; Team Raid</b> <small>${esc(setName(lobby.division, lobby.test, lobby.year))} questions${lobbyTime(lobby)}</small><br />` +
 		`3 players vs. a raid boss. Players (${partySize(lobby)}/3): ${players}${bots}` +
 		`${lobby.invited?.length ? ` <small>(invited: ${lobby.invited.map(id => esc(Users.get(id)?.name || id)).join(', ')})</small>` : ``}<br />` +
 		`${renderFilterMenus(lobby.division, lobby.test, lobby.year)}<small>(only ${names[0] || lobby.host} can change these; ` +
@@ -2071,7 +2092,7 @@ export function renderInvite(lobby: RaidLobby, from: string) {
 	const names = lobby.members.map(id => esc(Users.get(id)?.name || id));
 	const bots = (lobby.bots || []).map(id => `${RaidBots.RAID_BOTS[id].name} (bot)`);
 	return `<div class="infobox"><b>&#9876;&#65039; ${esc(from)} invited you to a Team Raid</b> ` +
-		`<small>${esc(setName(lobby.division, lobby.test, lobby.year))} questions, ` +
+		`<small>${esc(setName(lobby.division, lobby.test, lobby.year))} questions${lobbyTime(lobby)}, ` +
 		`${lobby.teams === 'chosen' ? `your own team (${OWN_TEAM_RULES})` : `random teams`}</small><br />` +
 		`Players (${partySize(lobby)}/3): ${[...names, ...bots].join(', ')}<br />` +
 		`<button class="button" name="send" value="/raid join ${lobby.host}"><b>Join</b></button> ` +
