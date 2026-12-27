@@ -138,7 +138,9 @@ export interface PendingQuiz {
 	forSwitch?: boolean;
 	/** Skills formats: how hard the question is for the player (none for a question for switching) */
 	skill?: SkillTier;
-	/** Skills: the move and multiplier on the card (HitBadge.badgeId) */
+	/** Blitz: the same, for how much priority a right answer gives (see blitz-priority) */
+	tier?: SkillTier;
+	/** Skills and Blitz: the move and number on the card (HitBadge.badgeId) */
 	badge?: string;
 	/** typed answers: why the last one was sent back */
 	note?: string;
@@ -1000,17 +1002,17 @@ function typedNote(note: string) {
 /**
  * The problem card for a typed question (Blitz, Target and AIME). `note`: why the answer they just typed was sent back.
  * `level`: the player's level, for the menu to change it; left out in Blitz, where levels don't apply.
- * `rulesHtml`: see renderQuestion.
+ * `rulesHtml`: see renderQuestion. `badge`: goes next to the answer box. `tier`: Blitz, how hard it is for them.
  */
 export function renderTypedQuestion(
 	q: QuizQuestion, seconds: number, roomid: string, forSwitch = false, note = '', level?: Level, rulesHtml = '',
-	skill?: SkillTier, badge = ''
+	skill?: SkillTier, badge = '', tier?: SkillTier
 ): string {
 	const levelMenu = level ? nextLevelMenu(level, roomid) : '';
 	const hint = isTarget(q) ? `Calculators are allowed, as in the real Target round.` :
 		q.contest === 'aime' ? `The answer is a whole number from 0 to 999.` : ``;
 	const top = cardTop(`${isTarget(q) ? '&#127919;' : '&#9889;'} ${forSwitch ? 'Easy one to switch!' : 'Answer to move!'}`,
-		`${esc(q.exam)} #${q.num} &middot; ${seconds}s`, rulesHtml, levelMenu);
+		`${esc(q.exam)} #${q.num} &middot; ${seconds}s${tier ? ` &middot; ${tier.name} for you` : ''}`, rulesHtml, levelMenu);
 	return `<div class="infobox" style="position:relative${skillStyle(skill)}">${top}` +
 		`<div style="margin:6px 0"><img src="${imageDataUri(q)}" style="${IMG_STYLE}"></div>` +
 		typedNote(note) + cardControls('view-amcquiz', q.id, typedForm(q, roomid, false, badge), skipButton(`/msgroom ${roomid},/answer`, q.id)) +
@@ -1022,7 +1024,8 @@ export function renderBlitzIntro(): string {
 	const count = blitzBank().length;
 	return `<div class="infobox"><b>&#9889; MATHCOUNTS Blitz</b><br />Pick a move, then type the answer to a MATHCOUNTS ` +
 		`Sprint or Countdown problem. You have <b>${BLITZ_SECONDS} seconds</b> for each one, whatever your level setting is. ` +
-		`If you both get it right, whoever answered faster gets <b>+1 priority</b> that turn.` +
+		`A right answer gives your move <b>priority</b> that turn: the harder the problem is for you and the faster you are, the ` +
+		`more, up to <b>+180</b>. The number next to the answer box is what you'd get right now.` +
 		(count ? '' : `<br /><span style="color:#c0392b">This server has no MATHCOUNTS problems yet, so moves go through ` +
 			`without a question.</span>`) + `</div>`;
 }
@@ -1070,7 +1073,10 @@ export function renderFullPageEmpty(roomid: string | null): string {
 		(roomid ? `${roomLink(roomid, '&#8617; Back to battle')}` : ``) + `</div>`;
 }
 
-export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome, forSwitch = false, skill?: SkillTier): string {
+/** `priority`: what a right answer in Blitz gave */
+export function renderResolved(
+	q: QuizQuestion, letter: string, outcome: Outcome, forSwitch = false, skill?: SkillTier, priority = 0
+): string {
 	const ans = esc(answerText(q));
 	letter = esc(letter);
 	const box = `<div class="infobox"${skill ? ` style="${skillStyle(skill).slice(1)}"` : ''}>`;
@@ -1078,7 +1084,8 @@ export function renderResolved(q: QuizQuestion, letter: string, outcome: Outcome
 	const report = ` <span style="float:right">${reportButton(q.id)}</span>`;
 	const missed = forSwitch ? 'You stayed in and used a random move.' :
 		skill ? `A random move was used at ${skill.missDamage}x damage.` : 'A random move was used.';
-	const landed = forSwitch ? 'You switch.' : skill ? `Your move does ${skill.right}x damage.` : 'Your move goes through.';
+	const landed = forSwitch ? 'You switch.' : skill ? `Your move does ${skill.right}x damage.` :
+		priority ? `Your move goes through with <b>+${priority} priority</b>.` : 'Your move goes through.';
 	if (outcome === 'correct') return `${box}${report}${head}✅ <b>Correct!</b> (${letter}) ${landed}</div>`;
 	if (outcome === 'wrong') return `${box}${report}${head}❌ <b>Not quite.</b> You said ${letter}; the answer was <b>${ans}</b>. ${missed}</div>`;
 	if (outcome === 'blank') return `${box}${report}${head}⏭️ <b>No answer.</b> It was <b>${ans}</b>. ${missed}</div>`;

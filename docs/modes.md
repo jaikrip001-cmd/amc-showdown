@@ -42,10 +42,27 @@ A fast 1v1 format with only MATHCOUNTS Sprint and Countdown problems, about 6,35
 - You type the answer. Any finished form of the exact value counts: `3/4` or `0.75`, `1 1/4`, `2sqrt3`, `3pi`. Units are optional.
 - An answer that isn't finished (`6/8`, `17*23`) or can't be read is sent back so you can fix it, while the clock keeps running.
 - Right and wrong answers do the same as in any 1v1 battle, and switching takes an easier problem.
-- **Speed matters:** if you're both right and both use a move, whoever answered faster gets **+1 priority** that turn. Your time starts
-  when your problem shows up, so picking a move quickly doesn't help. If you cancel and pick again, both problems' times add up.
-- When the turn starts, you see your **priority number**: your move's own priority plus any boost from a faster answer, an
-  ability or Grassy Terrain. The higher number goes first, and Speed breaks ties. Only you see yours.
+- **Priority:** a right answer gives your move priority that turn, even if your opponent missed. The harder the problem is for you and the
+  faster you are, the more you get: **difficulty × seconds left × seconds left ÷ 45**. Easy counts as 1, Medium 2, Hard 3 and Very hard 4.
+
+  | Problem   | Your time      | Priority |
+  | --------- | -------------- | -------- |
+  | Easy      | 15s            | +20      |
+  | Medium    | 20s            | +28      |
+  | Hard      | 25s            | +27      |
+  | Very hard | 30s            | +20      |
+  | Very hard | under a second | +180     |
+
+  - It's usually in the 20s. 180 is the most you can get, and a right answer always gives at least 1.
+  - How hard a problem is for you comes from your math rating, with the same four difficulties as [Skills](#skills). The same problem can
+    be Medium for you and Hard for your opponent, and it's worth more to them then.
+  - Your time starts when your problem shows up, so picking a move quickly doesn't help. If you cancel and pick again, both problems' times
+    add up. A miss, a skip or a switch gives nothing.
+  - It's added to the move's own priority. The highest number goes first, so a big one even goes before Protect. Speed breaks ties.
+- The box next to the answer shows the priority your move gets if you're right at that moment, and it counts down. Only you see it. When the
+  turn starts, you also see your final number and what it's made of.
+- **Dazzling, Queenly Majesty and Armor Tail** don't block priority moves in Blitz. While that Pokémon is out, the opponent's moves get
+  **-5 priority** instead, right answer or not. Mold Breaker and the like ignore it.
 - **Banned:** the move Psychic Terrain and the ability Psychic Surge, in every Blitz format. Random teams never have them, and
   Mr. Commuting leaves Tera Rabsca at home.
 - Nobody else can see that you answered, or how it went, until both moves are locked in.

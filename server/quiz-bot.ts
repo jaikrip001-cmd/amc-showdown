@@ -17,6 +17,7 @@
 import { Utils } from '../lib';
 import { Teams } from '../sim/teams';
 import { QuizBotChat } from './quiz-bot-chat';
+import * as BlitzPriority from './blitz-priority';
 import * as QuizGate from './quiz-gate';
 import * as QuizSkills from './quiz-skills';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
@@ -35,7 +36,7 @@ const BASE_CHANCE: Record<Difficulty, number> = { easy: 0.45, normal: 0.65, hard
 /** share of the problem's time limit the bot spends thinking */
 const THINK_SHARE: Record<Difficulty, [number, number]> = { easy: [0.2, 0.4], normal: [0.12, 0.3], hard: [0.08, 0.2] };
 /**
- * Blitz: the share of the 45 seconds his answer counts as having taken, in the race for +1 priority. It's what a person might
+ * Blitz: the share of the 45 seconds his answer counts as having taken, for his priority. It's what a person might
  * need. He locks in sooner than that, so that nobody waits for him.
  */
 const BLITZ_SHARE: Record<Difficulty, [number, number]> = { easy: [0.55, 0.95], normal: [0.35, 0.75], hard: [0.2, 0.55] };
@@ -453,7 +454,12 @@ export class QuizBotController {
 				this.right++;
 				void this.battle.stream.write(`>quizresult ${player.slot} right ${q ? questionLabel(q) : ''}`.trimEnd());
 				if (tier) this.battle.sendSkill(player, 'right', tier);
-				if (this.battle.blitz) void this.battle.stream.write(`>quizspeed ${player.slot} ${blitzMs(this.difficulty)}`);
+				if (this.battle.blitz && q) {
+					// how hard it is for the player he's up against, so that being good at math doesn't make him slower than you
+					const worth = QuizSkills.tierFor(QuizSkills.chanceFor(this.opponentId, q));
+					const ms = blitzMs(this.difficulty);
+					void this.battle.stream.write(`>quizpriority ${player.slot} ${BlitzPriority.answerPriority(worth, ms)} ${ms} ${worth.name}`);
+				}
 				this.commit(player, request.rqid, null);
 				return;
 			}

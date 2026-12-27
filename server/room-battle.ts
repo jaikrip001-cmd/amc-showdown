@@ -12,6 +12,8 @@
  */
 
 import type { HitPreviews } from '../sim/hit-preview';
+import type { PriorityPreview } from '../sim/blitz-priority';
+import * as BlitzPriority from './blitz-priority';
 import * as HitBadge from './hit-badge';
 import { execSync } from "child_process";
 import { ProcessManager, Utils, type Streams } from '../lib';
@@ -144,6 +146,8 @@ export class RoomBattlePlayer extends RoomGamePlayer<RoomBattle> {
 	clock: QuizTime.Clock | null = null;
 	/** Team Raid and Skills: what multiplies each of this turn's moves (see sim/hit-preview) */
 	hitPreviews: HitPreviews | null = null;
+	/** Blitz: the priority of each of this turn's moves, before the answer (see sim/blitz-priority) */
+	priorities: PriorityPreview[] | null = null;
 	quizLog: QuizGate.QuizLogEntry[] = [];
 	/** battle-start setup card: 'open' once shown, 'done' once folded away by the first problem */
 	quizSetup: '' | 'open' | 'done' = '';
@@ -882,6 +886,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		let question, html, seconds;
 		let moreTime = false;
 		let skill: QuizSkills.SkillTier | undefined;
+		let tier: QuizSkills.SkillTier | undefined;
 		try {
 			if (player.mathStart === null && player.id) {
 				const rated = QuizRatings.ratings().player(player.id);
@@ -897,7 +902,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			seconds = QuizTime.secondsWith(player.clock, normal);
 			moreTime = seconds > normal;
 			if (this.skills && !forSwitch) skill = QuizSkills.tierFor(QuizSkills.chanceFor(player.id, question));
-			html = this.quizCard(player, { question, total: seconds, forSwitch, skill, choice });
+			if (this.blitz && !forSwitch) tier = QuizSkills.tierFor(QuizSkills.chanceFor(player.id, question));
+			html = this.quizCard(player, { question, total: seconds, forSwitch, skill, tier, choice, rqid });
 		} catch (err: any) {
 			console.error(`[quizgate] could not load a question: ${err.message}`);
 			if (this.blitz) {
@@ -909,9 +915,9 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return false;
 		}
 		const quiz: QuizGate.PendingQuiz = {
-			choice, rqid, question, forSwitch, skill, moreTime, badge: skill && HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, choice)),
-			timeout: null,
+			choice, rqid, question, forSwitch, skill, tier, moreTime, timeout: null,
 		};
+		quiz.badge = this.badgeFor(player, quiz);
 		quiz.startAt = Date.now();
 		quiz.userid = player.id;
 		const total = seconds;
@@ -959,7 +965,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 	/** The card for a question. A typed one outside Blitz has the menu for changing level. */
 	quizCard(
 		player: RoomBattlePlayer,
-		quiz: Pick<QuizGate.PendingQuiz, 'question' | 'total' | 'forSwitch' | 'skill' | 'choice' | 'note'>
+		quiz: Pick<QuizGate.PendingQuiz, 'question' | 'total' | 'forSwitch' | 'skill' | 'tier' | 'choice' | 'note' | 'rqid' | 'startAt'>
 	) {
 		const { question: q, total, forSwitch, skill, note } = quiz;
 		const rules = this.skills ? QuizSkills.questionRules(skill, forSwitch) : '';
@@ -969,22 +975,47 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return QuizGate.renderQuestion(q, total, level, QuizGate.getFamat(player.id), this.roomid, forSwitch, rules, skill, badge);
 		}
 		return QuizGate.renderTypedQuestion(q, total!, this.roomid, forSwitch, note,
-			this.blitz ? undefined : level, rules, skill, badge);
+			this.blitz ? undefined : level, rules, skill, badge, quiz.tier);
 	}
-	/** Skills: what the picked move would hit for if they're right, for next to the answers. */
-	quizBadge(player: RoomBattlePlayer, quiz: Pick<QuizGate.PendingQuiz, 'question' | 'skill' | 'choice'>, big = false) {
+	/** What the picked move would hit for if they're right (Skills), or the priority it would get (Blitz), for next to the answers. */
+	quizBadge(
+		player: RoomBattlePlayer,
+		quiz: Pick<QuizGate.PendingQuiz, 'question' | 'skill' | 'tier' | 'choice' | 'rqid' | 'startAt'>, big = false
+	) {
+		if (quiz.tier) {
+			const ms = this.quizMs(player, quiz);
+			return HitBadge.renderPriority(HitBadge.pickedPriority(player.priorities, quiz.choice), {
+				steps: BlitzPriority.prioritySteps(quiz.tier, ms), height: QuizGate.ANSWER_HEIGHT[big ? 1 : 0],
+				key: `${this.roomid} ${quiz.rqid} ${player.slot} ${quiz.question.id} ${ms}`,
+			});
+		}
 		const hit = quiz.skill ? HitBadge.pickedHit(player.hitPreviews, quiz.choice) : null;
 		const heights = quiz.question.typed ? QuizGate.ANSWER_HEIGHT : QuizGate.LETTERS_HEIGHT;
 		return hit ? HitBadge.renderBadge(hit, { steps: [[Infinity, quiz.skill!.right]], height: heights[big ? 1 : 0] }) : '';
 	}
+	/** Blitz: how long they've taken this turn so far, counting problems from before a Cancel. */
+	quizMs(player: RoomBattlePlayer, quiz: Pick<QuizGate.PendingQuiz, 'rqid' | 'startAt'>) {
+		return (player.quizTime.rqid === quiz.rqid ? player.quizTime.ms : 0) + (quiz.startAt ? Math.max(1, Date.now() - quiz.startAt) : 0);
+	}
+	/** Which move and number the card shows, to notice when they pick another move. */
+	badgeFor(player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz) {
+		if (quiz.skill) return HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, quiz.choice));
+		const picked = quiz.tier && HitBadge.pickedPriority(player.priorities, quiz.choice);
+		return picked ? `${picked.id} ${picked.priority}` : '';
+	}
 	/** They picked another move with the question up. A typed one isn't redrawn, so its new number goes under the clock. */
 	updateBadge(player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz) {
-		const badge = HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, quiz.choice));
+		const badge = this.badgeFor(player, quiz);
 		if (!quiz.skill || quiz.question.typed || badge === quiz.badge) return;
 		quiz.badge = badge;
 		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${this.quizCard(player, quiz)}`);
 	}
 	changedMove(player: RoomBattlePlayer, quiz: QuizGate.PendingQuiz) {
+		if (quiz.tier) {
+			if (this.badgeFor(player, quiz) === quiz.badge) return '';
+			return HitBadge.changedPriority(HitBadge.pickedPriority(player.priorities, quiz.choice),
+				BlitzPriority.answerPriority(quiz.tier, this.quizMs(player, quiz)));
+		}
 		const hit = quiz.skill ? HitBadge.pickedHit(player.hitPreviews, quiz.choice) : null;
 		return !quiz.skill || HitBadge.badgeId(hit) === quiz.badge ? '' : HitBadge.changedMove(hit, quiz.skill.right);
 	}
@@ -1113,7 +1144,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		quiz.note = text ? `${text}: ${note}` : note;
 		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|` +
 			this.quizCard(player, quiz));
-		if (quiz.skill) quiz.badge = HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, quiz.choice));
+		quiz.badge = this.badgeFor(player, quiz);
 		this.refreshFullPage(player);
 	}
 	/** letter: 'A'-'E' (or what they typed, for typed questions) for an answer, '' for blank/timeout */
@@ -1128,14 +1159,14 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return;
 		}
 
-		if (player.quizTime.rqid !== quiz.rqid) player.quizTime = { rqid: quiz.rqid, ms: 0 };
-		player.quizTime.ms += Math.max(1, Date.now() - quiz.startAt!);
+		player.quizTime = { rqid: quiz.rqid, ms: this.quizMs(player, quiz) };
 		let finalChoice = quiz.choice;
 		const outcome = letter && QuizGate.isCorrect(quiz.question, letter) ? 'correct' : letter ? 'wrong' : 'blank';
+		const priority = quiz.tier ? BlitzPriority.answerPriority(quiz.tier, player.quizTime.ms) : 0;
 		player.quizLog.push({ q: quiz.question, picked: letter, outcome });
 		const result = outcome === 'correct' ? 'right' : outcome === 'wrong' ? 'wrong' : timedOut ? 'timeout' : 'skip';
 		this.saveQuizAnswer(player, quiz, letter, result);
-		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, letter, outcome, quiz.forSwitch, quiz.skill)}`);
+		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, letter, outcome, quiz.forSwitch, quiz.skill, priority)}`);
 		if (outcome !== 'correct') {
 			finalChoice = QuizGate.randomMoveChoice(request.request) || quiz.choice;
 			if (this.skills) {
@@ -1149,7 +1180,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		} else if (this.skills) {
 			this.sendSkill(player, 'right', quiz.skill);
 		} else if (this.blitz) {
-			void this.stream.write(`>quizspeed ${player.slot} ${quiz.forSwitch ? 0 : player.quizTime.ms}`);
+			void this.stream.write(`>quizpriority ${player.slot} ${priority} ${player.quizTime.ms} ${quiz.tier?.name || ''}`.trimEnd());
 		}
 		request.isWait = true;
 		request.choice = finalChoice;
@@ -1458,6 +1489,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				request.rqid = this.rqid;
 				if (player) player.hitPreviews = request.hitPreviews || null;
 				delete request.hitPreviews;
+				if (player) player.priorities = request.priorities || null;
+				delete request.priorities;
 				const requestJSON = JSON.stringify(request);
 				this[slot].request = {
 					rqid: this.rqid,
@@ -1636,7 +1669,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (!quiz) return;
 		try {
 			const left = Math.max(1, Math.ceil((quiz.endAt! - Date.now()) / 1000));
-			if (quiz.skill) quiz.badge = HitBadge.badgeId(HitBadge.pickedHit(player.hitPreviews, quiz.choice));
+			quiz.badge = this.badgeFor(player, quiz);
 			to.sendTo(this.roomid, `|uhtml|quiz${quiz.rqid}|${this.quizCard(player, quiz)}`);
 			to.sendTo(this.roomid, `|uhtml|quiztime${quiz.rqid}|${QuizGate.renderTimer(Math.min(left, quiz.total!), quiz.total!)}`);
 		} catch (err: any) {
@@ -2092,7 +2125,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				secondsLeft: player.secondsLeft as number | null, turnSecondsLeft: player.turnSecondsLeft as number | null,
 				dcSecondsLeft: player.dcSecondsLeft, invite: player.invite, hasTeam: player.hasTeam, raidTeam: player.raidTeam,
 				quiz: player.quiz && { ...player.quiz, timeout: null, ticker: null },
-				quizAsked: [...player.quizAsked], quizTime: player.quizTime, clock: player.clock, hitPreviews: player.hitPreviews,
+				quizAsked: [...player.quizAsked], quizTime: player.quizTime, clock: player.clock, hitPreviews: player.hitPreviews, priorities: player.priorities,
 				quizLog: player.quizLog, quizSetup: player.quizSetup,
 				mathStart: player.mathStart, mathRankStart: player.mathRankStart?.name || null,
 				isRaidBoss: player.isRaidBoss, isQuizBot: player.isQuizBot, raidBot: player.raidBot,

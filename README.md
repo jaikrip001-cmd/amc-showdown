@@ -10,7 +10,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.14.2** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
+**Current version: 2.14.3** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
 
 ## Contents
 - [Battles](#battles)
@@ -46,7 +46,7 @@ Real battles on a test server, a little sped up. The questions in them are made 
 
 ![A Skills battle against Mr. Commuting](docs/images/skills.gif)
 
-**[Blitz](docs/modes.md#blitz):** the faster answer goes first
+**[Blitz](docs/modes.md#blitz):** a harder problem and a faster answer give your move more priority, up to +180
 
 ![A Blitz battle against Mr. Commuting](docs/images/blitz.gif)
 
@@ -100,7 +100,7 @@ problems get more time (see [Timer](docs/playing.md#timer)). A countdown bar und
 - **MATHCOUNTS Target**: `/quizlevel target` uses MATHCOUNTS Target problems (2000 to 2025) in any battle. You type the answer.
 - **AIME**: `/quizlevel aime` uses #1 to #5 of every AIME (1983 to 2026) in any battle, with 3 to 4 minutes each. Study mode has all 15.
 - **MATHCOUNTS Blitz**: a fast 1v1 format with random teams or your own, using MATHCOUNTS Sprint and Countdown problems. You type the
-  answer, with 45 seconds for each one. Play a friend or Mr. Commuting (see [Blitz](docs/modes.md#blitz)).
+  answer, with 45 seconds for each one, and a right answer gives your move priority: the harder and the faster, the more. Play a friend or Mr. Commuting (see [Blitz](docs/modes.md#blitz)).
 - **Skills**: a 1v1 format where the question matters more than the move. The harder it is for your math rating, the more
   damage a right answer does and the less a miss costs (see [Skills](docs/modes.md#skills)).
 - **Team Raid (beta)**: 3 players against a server-run raid boss that attacks back, answering the parts of FAMAT Team

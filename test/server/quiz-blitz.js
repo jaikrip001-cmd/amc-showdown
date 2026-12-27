@@ -220,11 +220,11 @@ describe('MATHCOUNTS Blitz', () => {
 			return ['p1', 'p2'].map(side => lines[at.find(i => lines[i - 1] === `|split|${side}`)].replace(/<[^>]+>/g, ''));
 		};
 		let [p1, p2] = turn('move thunderwave', 'move grassyterrain');
-		assert.match(p1, /\+1 Your priority: Thunder Wave 0 \+ Prankster \+1Lagging Tail: you go last/);
-		assert.match(p2, /\|0 Your priority: Grassy Terrain 0Same number as your opponent: the faster/);
+		assert.match(p1, /\+1 Your priority: Thunder Wave 0, Prankster \+1Lagging Tail: you go last/);
+		assert.match(p2, /\|0 Your priority: Grassy Terrain 0On a tie with your opponent, the faster/);
 		[p1, p2] = turn('move fakeout', 'move grassyglide');
 		assert.match(p1, /\+3 Your priority: Fake Out \+3/);
-		assert.match(p2, /\+1 Your priority: Grassy Glide 0 \+ Grassy Terrain \+1/);
+		assert.match(p2, /\+1 Your priority: Grassy Glide 0, Grassy Terrain \+1/);
 		[, p2] = turn('move knockoff', 'move dragontail');
 		assert.match(p2, /-6 Your priority: Dragon Tail -6/);
 	});
@@ -236,8 +236,8 @@ describe('MATHCOUNTS Blitz', () => {
 			const set = (species, ability, moves) => `${species}|||${ability}|${moves}|Hardy|,,,,,|||||`;
 			stream._writeLines('>start {"formatid":"gen9customgame@@@MATHCOUNTS Blitz Mod","seed":"1,2,3,4"}');
 			stream._writeLines(`>player p1 {"name":"Slow","team":"${set('Snorlax', 'thickfat', `${move},rest`)}]${set('Blissey', '', 'rest')}"}`);
-			stream._writeLines(`>player p2 {"name":"Fast","team":"${set('Regieleki', 'transistor', 'electroweb')}"}`);
-			stream._writeLines('>p1 team 12\n>p2 team 1');
+			stream._writeLines(`>player p2 {"name":"Fast","team":"${set('Regieleki', 'transistor', 'electroweb,protect')}]${set('Zapdos', '', 'rest')}"}`);
+			stream._writeLines('>p1 team 12\n>p2 team 12');
 			return stream;
 		};
 		const play = (stream, lines) => {
@@ -246,43 +246,163 @@ describe('MATHCOUNTS Blitz', () => {
 			const log = stream.battle.log.slice(from);
 			return { log: log.join('\n'), first: log.find(line => line.startsWith('|move|'))?.split('|')[2] };
 		};
-		it('gives the faster of two right answers +1, for one turn', () => {
+		const plain = text => text.replace(/<[^>]+>/g, '');
+		it('gives every right answer its own number, for one turn', () => {
 			const stream = start();
-			let turn = play(stream, '>quizspeed p1 8200\n>p1 move 1\n>quizspeed p2 12100\n>p2 move 1');
+			let turn = play(stream, '>quizpriority p1 28 19400 Medium\n>p1 move 1\n>quizpriority p2 20 14800 Easy\n>p2 move 1');
 			assert.equal(turn.first, 'p1a: Snorlax');
-			assert.match(turn.log, /Slow answered faster \(8\.2s to 12\.1s\): \+1 priority this turn!/);
-			assert.match(turn.log.replace(/<[^>]+>/g, ''), /\+1 Your priority: Tackle 0 \+ Faster answer \+1Same number/);
+			assert.match(plain(turn.log), /\+28 Slow got a Medium question right in 19\.4s[^]*\+20 Fast got an Easy question right in 14\.8s/);
+			assert.match(plain(turn.log), /\+28 Your priority: Tackle 0, Right answer \+28On a tie/);
 			turn = play(stream, '>p1 move 1\n>p2 move 1');
 			assert.equal(turn.first, 'p2a: Regieleki');
+			assert.doesNotMatch(turn.log, /question right|Right answer/);
 			const replay = new BattleStream();
 			replay._writeLines(stream.battle.inputLog.join('\n'));
 			const lines = battle => battle.log.filter(line => !line.startsWith('|t:|'));
 			assert.deepEqual(lines(replay.battle), lines(stream.battle));
 		});
+		it('gives it even if the opponent missed', () => {
+			for (const miss of ['blank', 'wrong atk']) {
+				const turn = play(start(), `>quizpriority p1 1 44900 Easy\n>p1 move 1\n>quizresult p2 ${miss}\n>p2 move 1`);
+				assert.equal(turn.first, 'p1a: Snorlax');
+			}
+		});
 		it('says nothing before both moves are in', () => {
-			const { log } = play(start(), '>quizspeed p1 8200\n>p1 move 1');
+			const { log } = play(start(), '>quizpriority p1 28 19400 Medium\n>p1 move 1');
 			assert.equal(log, '');
 		});
-		it('gives nothing for a miss, a tie or a switch', () => {
-			for (const lines of [
-				'>quizspeed p1 8200\n>p1 move 1\n>quizresult p2 blank\n>p2 move 1',
-				'>quizspeed p1 8200\n>quizresult p1 wrong atk\n>p1 move 1\n>quizspeed p2 9000\n>p2 move 1',
-				'>quizspeed p1 8200\n>p1 move 1\n>quizspeed p2 8200\n>p2 move 1',
-				'>quizspeed p1 8200\n>quizspeed p1 0\n>p1 switch 2\n>quizspeed p2 9000\n>p2 move 1',
-				'>quizspeed p1 8200\n>p1 switch 2\n>quizspeed p2 9000\n>p2 move 1',
+		it('gives nothing for a miss or a switch, and leaves a tie to Speed', () => {
+			for (const [lines, said] of [
+				['>quizpriority p1 28 19400 Medium\n>quizresult p1 wrong atk\n>p1 move 1\n>p2 move 1', /^$/],
+				['>quizpriority p1 28 19400 Medium\n>quizpriority p1 0 1\n>p1 switch 2\n>p2 move 1', /^$/],
+				['>quizpriority p1 28 19400 Medium\n>p1 switch 2\n>p2 move 1', /^$/],
+				['>quizpriority p1 28 19400 Medium\n>p1 move 1\n>quizpriority p2 28 19400 Medium\n>p2 move 1', /Slow[^]*Fast|Fast[^]*Slow/],
 			]) {
 				const turn = play(start(), lines);
 				assert.equal(turn.first, 'p2a: Regieleki', lines);
-				assert.doesNotMatch(turn.log, /answered faster|Faster answer/);
+				assert.match(plain(turn.log).split('\n').filter(line => line.includes('question right')).join('\n'), said);
 			}
+		});
+		it('goes before Protect, and ignores Trick Room unless the numbers are the same', () => {
+			let turn = play(start(), '>quizpriority p1 180 900 Very hard\n>p1 move 1\n>p2 move 2');
+			assert.equal(turn.first, 'p1a: Snorlax');
+			assert.match(turn.log, /\|-damage\|p2a: Regieleki/);
+			for (const [p1, p2, first] of [[20, 180, 'p2a: Regieleki'], [28, 28, 'p1a: Snorlax']]) {
+				const stream = start();
+				stream.battle.field.addPseudoWeather('trickroom', stream.battle.p1.active[0]);
+				turn = play(stream, `>quizpriority p1 ${p1} 9000 Easy\n>p1 move 1\n>quizpriority p2 ${p2} 900 Easy\n>p2 move 1`);
+				assert.equal(turn.first, first);
+			}
+		});
+		it('lets Pursuit catch a switch, however big the number', () => {
+			const stream = start('pursuit');
+			const turn = play(stream, '>quizpriority p1 180 900 Very hard\n>p1 move 1\n>p2 switch 2');
+			const lines = turn.log.split('\n');
+			assert(lines.findIndex(line => line.startsWith('|move|p1a')) < lines.findIndex(line => line.startsWith('|switch|p2a')), turn.log);
 		});
 		it('does not let Psychic Terrain block the faster move', () => {
 			const stream = start();
 			stream.battle.field.setTerrain('psychicterrain', stream.battle.p1.active[0]);
-			const turn = play(stream, '>quizspeed p1 8200\n>p1 move 1\n>quizspeed p2 12100\n>p2 move 1');
+			const turn = play(stream, '>quizpriority p1 28 19400 Medium\n>p1 move 1\n>p2 move 1');
 			assert.equal(turn.first, 'p1a: Snorlax');
 			assert.match(turn.log, /\|-damage\|p2a: Regieleki/);
 		});
+	});
+	describe('Dazzling, Queenly Majesty and Armor Tail', () => {
+		const common = require('../common');
+		const FORMAT = 'gen9customgame@@@MATHCOUNTS Blitz Mod';
+		const attacker = extra => ({ species: 'Dragonite', ability: 'innerfocus', moves: ['extremespeed', 'protect', 'tackle'], ...extra });
+		const make = (holder, extra = {}, formatid = FORMAT) => common.createBattle({ formatid }, [
+			[attacker(extra)], [{ species: 'Blissey', moves: ['softboiled'], ...holder }, { species: 'Blissey', moves: ['softboiled'] }],
+		]);
+		const firstMove = (battle, a, b) => {
+			const from = battle.log.length;
+			battle.makeChoices(a, b);
+			return battle.log.slice(from).find(line => line.startsWith('|move|')).split('|')[2];
+		};
+		const own = battle => battle.log.findLast(line => line.includes('Your priority</b>: Extreme Speed')).replace(/<[^>]+>/g, '');
+
+		for (const ability of ['dazzling', 'queenlymajesty', 'armortail']) {
+			it(`${ability}: -5 for the opponent's moves instead of blocking them`, () => {
+				const battle = make({ ability });
+				battle.makeChoices();
+				const hidden = battle.p1.activeRequest.priorities.map(move => move.priority);
+				assert.deepEqual(hidden, [2, 4, 0]);
+				// Blissey is far slower than Dragonite
+				assert.equal(firstMove(battle, 'move extremespeed', 'move softboiled'), 'p2a: Blissey');
+				assert(battle.p2.active[0].hp < battle.p2.active[0].maxhp);
+				assert.match(own(battle), /-3 Your priority: Extreme Speed \+2, Opponent's .+ -5/);
+				assert.equal(battle.log.filter(line => line.includes('-ability|p2a: Blissey')).length, 1);
+				// now that it's been shown, it counts
+				assert.deepEqual(battle.p1.activeRequest.priorities.map(move => move.priority), [-3, -1, -5]);
+				battle.makeChoices('move extremespeed', 'move softboiled');
+				assert.equal(battle.log.filter(line => line.includes('-ability|p2a: Blissey')).length, 1);
+			});
+		}
+		it('is ignored by Mold Breaker, and gone once the holder leaves', () => {
+			let battle = make({ ability: 'dazzling' }, { ability: 'moldbreaker' });
+			battle.makeChoices();
+			assert.equal(firstMove(battle, 'move extremespeed', 'move softboiled'), 'p1a: Dragonite');
+			battle = make({ ability: 'dazzling' });
+			battle.makeChoices();
+			battle.makeChoices('move extremespeed', 'switch 2');
+			assert.match(own(battle), /\+2 Your priority: Extreme Speed \+2On a tie/);
+			assert(!battle.log.some(line => line.includes('Dazzling|') || line.endsWith('|Dazzling')));
+		});
+		it('counts at once when the holder comes in, from Gen 7 on', () => {
+			for (const gen of [7, 8, 9]) {
+				const battle = common.createBattle({ formatid: `gen${gen}customgame@@@MATHCOUNTS Blitz Mod` }, [
+					[attacker()], [{ species: 'Blissey', moves: ['softboiled'] }, { species: 'Bruxish', ability: 'dazzling', moves: ['splash'] }],
+				]);
+				battle.makeChoices();
+				battle.makeChoices('move extremespeed', 'switch 2');
+				assert(battle.log.includes('|-ability|p2a: Bruxish|Dazzling'), `gen ${gen}`);
+				assert(battle.p2.active[0].hp < battle.p2.active[0].maxhp);
+				assert.equal(firstMove(battle, 'move extremespeed', 'move splash'), 'p2a: Bruxish');
+			}
+		});
+		it('still blocks priority moves in other formats', () => {
+			const battle = make({ ability: 'dazzling' }, {}, 'gen9customgame');
+			battle.makeChoices();
+			battle.makeChoices('move extremespeed', 'move softboiled');
+			assert(battle.log.some(line => line.startsWith('|cant|p2a: Blissey|ability: Dazzling')));
+		});
+	});
+	it('works out the priority from the difficulty and the seconds left', () => {
+		const { answerPriority, prioritySteps } = require('../../dist/server/blitz-priority');
+		const { SKILL_TIERS: [easy, medium, hard, veryHard] } = require('../../dist/server/quiz-skills');
+		for (const [tier, seconds, priority] of [
+			[veryHard, 0.9, 180], [veryHard, 0, 180], [medium, 20, 28], [hard, 25, 27], [veryHard, 30, 20], [easy, 15, 20],
+			[easy, 44.9, 1], [easy, 45.2, 1], [veryHard, 90, 1],
+		]) assert.equal(answerPriority(tier, seconds * 1000), priority, `${tier.name} in ${seconds}s`);
+		// the number on the card is always the one an answer at that moment gives
+		for (const used of [0, 12345, 44000, 60000]) {
+			for (let ms = 0; ms < 45000; ms += 700) {
+				const shown = prioritySteps(hard, used).find(([until]) => ms / 1000 < until)[1];
+				assert.equal(shown, answerPriority(hard, used + ms), `${used} + ${ms}`);
+			}
+		}
+	});
+	it('shows the priority of the picked move next to the answer box, and only to them', () => {
+		const svg = html => Buffer.from(/svg\+xml;base64,([\w+/=]+)/.exec(html)[1], 'base64').toString();
+		assert.equal(battle.p1.priorities.length, JSON.parse(battle.p1.request.request).active[0].moves.length);
+		assert(!battle.p1.request.request.includes('priorities'));
+		battle.choose(users[0], 'move 1');
+		const quiz = battle.p1.quiz;
+		battle.p1.priorities[0] = { move: 'Fake Out', id: 'fakeout', priority: 3 };
+		battle.p1.priorities[1] = { move: 'Tackle', id: 'tackle', priority: 0 };
+		const best = 45 * (1 + ['Easy', 'Medium', 'Hard', 'Very hard'].indexOf(quiz.tier.name));
+		quiz.startAt = undefined;
+		quiz.badge = battle.badgeFor(battle.p1, quiz);
+		const card = battle.quizCard(battle.p1, quiz);
+		assert.match(card, new RegExp(`45s &middot; ${quiz.tier.name} for you`));
+		assert.match(svg(card), new RegExp(`>\\+${best + 3}<.*>priority<.*>Fake Out<`));
+		assert(card.indexOf('Answer in') < card.indexOf('<img src="data:image/svg'));
+		// another move, with 25 seconds gone: the card stays as it is, and the clock says it
+		assert.equal(battle.changedMove(battle.p1, quiz), '');
+		quiz.choice = 'move 2';
+		quiz.startAt = Date.now() - 24900;
+		assert.match(battle.changedMove(battle.p1, quiz), new RegExp(`Tackle</b> would get <b>\\+${Math.round(best / 45 * 441 / 45)} priority`));
 	});
 	it('keeps the card short: Submit under the box, Skip next to Report and no rules', () => {
 		const q = QuizGate.blitzBank()[0];
@@ -298,7 +418,7 @@ describe('MATHCOUNTS Blitz', () => {
 			sent.push(data);
 			return write(data);
 		};
-		const speeds = () => sent.filter(line => line.startsWith('>quizspeed')).map(line => Number(line.split(' ')[2]));
+		const speeds = () => sent.filter(line => line.startsWith('>quizpriority')).map(line => Number(line.split(' ')[3]));
 		battle.choose(users[0], 'move 1');
 		battle.p1.quiz.startAt -= 20000;
 		battle.answer(users[0], '3/4');
@@ -316,7 +436,7 @@ describe('MATHCOUNTS Blitz', () => {
 		battle.p2.quiz.startAt -= 9000;
 		battle.answer(users[1], '3/4');
 		await sleep(100);
-		assert.match(room.log.log.join('\n'), /Blitzer 2 answered faster \(9\.\ds to 25\.\ds\)/);
+		assert.match(room.log.log.join('\n').replace(/<[^>]+>/g, ''), /Blitzer 2 got an? .+ question right in 9\.\ds[^]*Blitzer 1 got an? .+ question right in 25\.\ds/);
 	});
 	it('lets a player who answered right change their move until the other one is done', async () => {
 		battle.choose(users[0], 'move 1');

@@ -308,7 +308,11 @@ const BLITZ_RULES = [
 	`You have ${QuizGate.BLITZ_SECONDS} seconds for every problem, and about 30 to pick a move.`,
 	`Right = your move goes through. Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random ` +
 	`move, no boost. Switching takes an easier problem, as usual.`,
-	`Both right = whoever answered faster gets <b>+1 priority</b> that turn. Your time starts when your problem shows up.`,
+	`A right answer gives your move <b>priority</b> that turn, even if your opponent missed: how hard the problem is for you ` +
+	`(Easy 1, Medium 2, Hard 3, Very hard 4) &times; seconds left &times; seconds left &divide; ${QuizGate.BLITZ_SECONDS}. Medium in ` +
+	`20 seconds = +28, and Very hard in under a second = +180. The highest number goes first, even before Protect.`,
+	`The box next to the answer shows your move's priority if you're right now. Only you see it.`,
+	`Dazzling, Queenly Majesty and Armor Tail don't block priority moves here. Your opponent's moves get -5 priority instead.`,
 	`Psychic Terrain and Psychic Surge are banned.`,
 	`Any finished form counts: <code>3/4</code> or <code>0.75</code>, <code>1 1/4</code>, <code>2sqrt3</code>, ` +
 	`<code>3pi</code>. Units are optional.`,

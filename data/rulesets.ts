@@ -3266,10 +3266,10 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 		name: 'MATHCOUNTS Blitz Mod',
 		desc: "MATHCOUNTS Blitz: every move takes a Sprint or Countdown problem, typed within 45 seconds",
 		// the problems and the clock are in server/room-battle.ts
-		ruleset: ['Psychic Terrain Clause'],
+		ruleset: ['Psychic Terrain Clause', 'Blitz Priority Mod'],
 		onBegin() {
 			(this as any).quizHold = {};
-			(this as any).quizSpeed = {};
+			(this as any).quizAnswers = {};
 		},
 		onBeforeTurn() {
 			this.startBlitzTurn();
@@ -3283,6 +3283,21 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 		banlist: ['Psychic Terrain', 'Psychic Surge'],
 		onBegin() {
 			this.add('rule', 'Psychic Terrain Clause: Psychic Terrain and Psychic Surge are banned');
+		},
+	},
+	blitzprioritymod: {
+		effectType: 'Rule',
+		name: 'Blitz Priority Mod',
+		desc: "Dazzling, Queenly Majesty and Armor Tail don't block priority moves. The opponent's moves get -5 priority instead",
+		// the abilities themselves do nothing with this rule (data/abilities.ts)
+		onBegin() {
+			this.add('rule', `Blitz Priority Mod: Dazzling, Queenly Majesty and Armor Tail give the opponent's moves -5 priority`);
+		},
+		onModifyPriority(priority, pokemon, target, move) {
+			return priority + this.guardPriority(pokemon, move);
+		},
+		onSwitchIn() {
+			this.guardSwitchedIn();
 		},
 	},
 	skillsmod: {

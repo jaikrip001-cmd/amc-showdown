@@ -25,6 +25,7 @@ import { State } from './state';
 import { BattleQueue, type Action } from './battle-queue';
 import { BattleActions } from './battle-actions';
 import { countHit, showHit } from './battle-counters';
+import { findGuard, GUARD_PRIORITY, guardSwitchedIn } from './blitz-priority';
 import { addHitPreviews } from './hit-preview';
 import { addRaidLine } from './raid-log';
 import { startBlitzTurn } from './quiz-results';
@@ -2381,6 +2382,13 @@ export class Battle {
 	startBlitzTurn() {
 		startBlitzTurn(this);
 	}
+	/** Blitz: what an opponent's Dazzling, Queenly Majesty or Armor Tail adds to this move's priority */
+	guardPriority(pokemon: Pokemon, move: Move) {
+		return findGuard(this, pokemon, move) ? GUARD_PRIORITY : 0;
+	}
+	guardSwitchedIn() {
+		guardSwitchedIn(this);
+	}
 	/** the multiplier counter, for data/rulesets.ts too (see sim/battle-counters.ts) */
 	countHit(source: Pokemon, target: Pokemon, move: ActiveMove, quiz: { name: string, mult: number }[]) {
 		countHit(this, source, target, move, quiz);
@@ -2752,7 +2760,7 @@ export class Battle {
 			const target = this.getTarget(action.pokemon, action.move, action.targetLoc);
 			priority = this.singleEvent('ModifyPriority', move, null, action.pokemon, target, null, priority);
 			priority = this.runEvent('ModifyPriority', action.pokemon, target, move, priority);
-			action.priority = priority + action.fractionalPriority;
+			action.priority = priority + action.fractionalPriority + (action.quizPriority || 0);
 			// In Gen 6, Quick Guard blocks moves with artificially enhanced priority.
 			if (this.gen > 5) action.move.priority = priority;
 		}

@@ -30,6 +30,8 @@ export interface MoveAction {
 	priority: number;
 	/** fractional priority of the action (higher first) */
 	fractionalPriority: number;
+	/** what a quiz answer adds to it (Blitz, and Team Raid's Speed Priority). It decides the order and nothing else */
+	quizPriority?: number;
 	/** speed of pokemon using move (higher first if priority tie) */
 	speed: number;
 	/** the pokemon doing the move */

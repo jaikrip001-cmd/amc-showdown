@@ -16,7 +16,7 @@ import { Battle, extractChannelMessages } from './battle';
 import { type BattleSnapshot, finishRestore, takeSnapshot } from './battle-snapshot';
 import { raidBossChoice } from './raid-boss-ai';
 import { raidTeammateChoice } from './raid-teammate-ai';
-import { quizBoost, quizResult, quizSpeed } from './quiz-results';
+import { quizBoost, quizPriority, quizResult } from './quiz-results';
 import type { ChoiceRequest } from './side';
 import type { Pokemon } from './pokemon';
 import type { Species } from './dex-species';
@@ -204,9 +204,9 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 			quizResult(this.battle!, message);
 			this.battle!.inputLog.push(`>quizresult ${message}`);
 			break;
-		case 'quizspeed':
-			quizSpeed(this.battle!, message);
-			this.battle!.inputLog.push(`>quizspeed ${message}`);
+		case 'quizpriority':
+			quizPriority(this.battle!, message);
+			this.battle!.inputLog.push(`>quizpriority ${message}`);
 			break;
 		case 'quizskill':
 			this.quizskill(message);

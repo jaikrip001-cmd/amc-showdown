@@ -1,6 +1,8 @@
 /** What a quiz answer does in the battle: `>quizresult` (see sim/battle-stream.ts). */
 import type { Battle } from './battle';
-import { showPriorities } from './battle-counters';
+import { Utils } from '../lib/utils';
+import { priorityChip, showPriorities } from './battle-counters';
+import { showGuards } from './blitz-priority';
 import type { Side } from './side';
 
 /**
@@ -18,7 +20,7 @@ export function quizResult(battle: Battle, message: string, now = false) {
 	if (!side) return;
 	if (hold && !now) {
 		hold[side.id] = message;
-		if (outcome !== 'right') delete (battle as any).quizSpeed[side.id];
+		if (outcome !== 'right') delete (battle as any).quizAnswers[side.id];
 		return;
 	}
 	if (outcome === 'blank') {
@@ -86,38 +88,42 @@ export function quizBoost(
 export const BLITZ_EVENTS = {
 	onBegin(this: Battle) {
 		(this as any).quizHold = {};
-		(this as any).quizSpeed = {};
+		(this as any).quizAnswers = {};
 	},
 	onBeforeTurn(this: Battle) {
 		startBlitzTurn(this);
 	},
 };
 /**
- * Blitz: `>quizspeed p1 8200`, a right answer for a move that took 8.2 seconds.
- * 0 is one for switching, which doesn't race.
+ * Blitz: `>quizpriority p1 28 19400 Medium`, a right answer that gives +28, for a Medium question answered in 19.4 seconds.
+ * 0 is one for switching, which has no move to give it to.
  * Like the result, it stays secret until the turn starts.
  */
-export function quizSpeed(battle: Battle, message: string) {
-	const speeds: { [sideid: string]: number } | undefined = (battle as any).quizSpeed;
-	const [sideid, time] = message.trim().split(/\s+/);
-	if (!speeds || !battle.sides.some(side => side.id === sideid)) return;
-	const ms = Number(time);
-	if (ms > 0) speeds[sideid] = ms;
-	else delete speeds[sideid];
+export function quizPriority(battle: Battle, message: string) {
+	const answers: { [sideid: string]: Answer } | undefined = (battle as any).quizAnswers;
+	const [sideid, priority, ms, ...tier] = message.trim().split(/\s+/);
+	if (!answers || !battle.sides.some(side => side.id === sideid)) return;
+	if (Number(priority) > 0) answers[sideid] = { priority: Number(priority), ms: Number(ms), tier: tier.join(' ') };
+	else delete answers[sideid];
 }
-/** These sides' moves get +1 priority this turn. Returns the sides that have a move to use it on. */
-function addPriority(battle: Battle, sides: Side[]) {
+interface Answer { priority: number; ms: number; tier: string }
+
+/** Add these sides' priority to their moves this turn. Returns the sides that have a move to use it on. */
+function addPriority(battle: Battle, priorities: { [sideid: string]: number }) {
 	const helped = new Set<Side>();
 	for (const action of battle.queue.list) {
-		if (action.choice !== 'move' || !sides.includes(action.pokemon.side)) continue;
-		// fractionalPriority is kept when the queue is sorted again mid-turn. It only decides the order, so Psychic Terrain
-		// and abilities like Armor Tail don't block a move for being answered fast.
-		action.fractionalPriority += 1;
-		action.priority += 1;
-		helped.add(action.pokemon.side);
+		if (action.choice !== 'move') continue;
+		const priority = priorities[action.pokemon.side.id];
+		if (priority) {
+			// it's kept when the queue is sorted again mid-turn, and isn't the move's own priority, so Psychic Terrain, Quick
+			// Guard and the like don't block a move for being answered fast
+			action.quizPriority = priority;
+			helped.add(action.pokemon.side);
+		}
+		battle.getActionSpeed(action);
 	}
 	battle.queue.sort();
-	return sides.filter(side => helped.has(side));
+	return battle.sides.filter(side => helped.has(side));
 }
 /**
  * Team Raid with Speed Priority: everyone who answered fast enough (`first=` in `>raidmult`) moves with +1 priority.
@@ -127,26 +133,24 @@ export function raceRaid(battle: Battle) {
 	const first: string[] = (battle as any).raidFirst || [];
 	(battle as any).raidFirst = [];
 	if (!first.length) return;
-	const names = addPriority(battle, battle.sides.filter(side => first.includes(side.id))).map(side => side.name);
+	const names = addPriority(battle, Object.fromEntries(first.map(id => [id, 1]))).map(side => side.name);
 	if (!names.length) return;
 	const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
 	battle.add('-message', `Fast answer${names.length > 1 ? 's' : ''}! ${list} get${names.length > 1 ? '' : 's'} +1 priority this turn.`);
 }
-/** When everyone answered right and uses a move, the fastest one's moves get +1 priority this turn. */
-function raceForPriority(battle: Battle) {
-	const speeds: { [sideid: string]: number } = (battle as any).quizSpeed || {};
-	(battle as any).quizSpeed = {};
-	(battle as any).quizFastest = '';
-	const moves = battle.queue.list.flatMap(action => action.choice === 'move' ? [action] : []);
-	const racers = battle.sides.filter(side => speeds[side.id] && moves.some(action => action.pokemon.side === side));
-	if (racers.length < 2 || racers.length < battle.sides.length) return;
-	racers.sort((a, b) => speeds[a.id] - speeds[b.id]);
-	const [first, second] = racers;
-	if (speeds[first.id] === speeds[second.id]) return;
-	(battle as any).quizFastest = first.id;
-	addPriority(battle, [first]);
-	const seconds = (side: Side) => `${(speeds[side.id] / 1000).toFixed(1)}s`;
-	battle.add('-message', `${first.name} answered faster (${seconds(first)} to ${seconds(second)}): +1 priority this turn!`);
+/** Everyone who answered right gets their priority for the moves they picked, and the log says how much. */
+function addAnswers(battle: Battle) {
+	const answers: { [sideid: string]: Answer } = (battle as any).quizAnswers || {};
+	(battle as any).quizAnswers = {};
+	const priorities = Object.fromEntries(Object.entries(answers).map(([sideid, { priority }]) => [sideid, priority]));
+	const sides = addPriority(battle, priorities).sort((a, b) => priorities[b.id] - priorities[a.id]);
+	for (const side of sides) {
+		const { priority, ms, tier } = answers[side.id];
+		const bolts = '&#9889;'.repeat(Math.min(Math.floor(priority / 30), 6));
+		const question = `${tier === 'Easy' ? 'an' : 'a'} <b>${Utils.escapeHTML(tier)}</b> question`;
+		const text = `<b>${Utils.escapeHTML(side.name)}</b> got ${question} right in <b>${(ms / 1000).toFixed(1)}s</b>`;
+		battle.add('raw', `<div style="padding:2px 0">${priorityChip(priority)} ${text} ${bolts}</div>`);
+	}
 }
 /** both moves are locked in: say what the answers did */
 export function startBlitzTurn(battle: Battle) {
@@ -155,6 +159,10 @@ export function startBlitzTurn(battle: Battle) {
 	for (const side of battle.sides) {
 		if (held[side.id]) quizResult(battle, held[side.id], true);
 	}
-	raceForPriority(battle);
+	// BeforeTurn runs once for each active Pokemon
+	if ((battle as any).priorityTurn === battle.turn) return;
+	(battle as any).priorityTurn = battle.turn;
+	addAnswers(battle);
+	showGuards(battle);
 	showPriorities(battle);
 }

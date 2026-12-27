@@ -4,6 +4,7 @@
  * moves' own power are left out. Blitz has the priority number instead (showPriorities).
  */
 import { Utils } from '../lib/utils';
+import { findGuard, GUARD_PRIORITY } from './blitz-priority';
 import type { Battle } from './battle';
 import type { ActiveMove, HitFactor } from './dex-moves';
 import type { Pokemon } from './pokemon';
@@ -101,44 +102,51 @@ export function showBestHit(battle: Battle) {
 	battle.add('-message', `Biggest multiplier of the raid: ${multText(best.mult)}, from ${best.name}'s ${best.move}!`);
 }
 
+const signed = (n: number) => `${n > 0 ? '+' : ''}${n}`;
+/** the colors of a priority number, from this one up. An answer usually gives something in the 20s, and 180 at most. */
+export const PRIORITY_COLORS: [number, string][] = [
+	[100, '#c2185b'], [50, '#7b1fa2'], [25, '#b45309'], [1, '#2f6fd6'], [0, '#6b7280'], [-Infinity, '#8d4a00'],
+];
+export function priorityColor(priority: number) {
+	return PRIORITY_COLORS.find(([min]) => priority >= min)![1];
+}
+/** The number in the log, bigger the higher it is. */
+export function priorityChip(priority: number) {
+	const size = 14 + Math.min(Math.floor(Math.max(priority, 0) / 12), 14);
+	return `<span style="display:inline-block;padding:1px 8px;border-radius:10px;background:${priorityColor(priority)};` +
+		`color:#fff;font-weight:bold;font-size:${size}px">${signed(priority)}</span>`;
+}
 /**
  * Blitz: each player's priority number for the move they just locked in, and where it comes from. Only they see it, so
  * it gives nothing away about their moves, items and abilities.
  */
 export function showPriorities(battle: Battle) {
-	// BeforeTurn runs once for each active Pokemon
-	if ((battle as any).priorityTurn === battle.turn) return;
-	(battle as any).priorityTurn = battle.turn;
 	const slowFirst = 'trickroom' in battle.field.pseudoWeather;
 	for (const action of battle.queue.list) {
 		if (action.choice !== 'move') continue;
-		const { pokemon, move } = action;
-		// the faster right answer (see raceForPriority in sim/quiz-results.ts)
-		const bonus = (battle as any).quizFastest === pokemon.side.id ? 1 : 0;
-		const fractionalPriority = action.fractionalPriority - bonus;
+		const { pokemon, move, fractionalPriority } = action;
+		const bonus = action.quizPriority || 0;
+		const guard = findGuard(battle, pokemon, move);
 		const own = battle.dex.moves.get(move.id).priority;
 		// fractional priority (Quick Claw, Lagging Tail, ...) only counts among moves with the same number
 		const total = Math.round(action.priority - fractionalPriority);
-		const boost = total - bonus - own;
-		const signed = (n: number) => `${n > 0 ? '+' : ''}${n}`;
+		const boost = total - bonus - own - (guard ? GUARD_PRIORITY : 0);
 		const parts = [`${move.name} <b>${signed(own)}</b>`];
 		if (boost) {
 			const source = move.id === 'grassyglide' ? 'Grassy Terrain' : pokemon.getAbility().name;
 			parts.push(`${source} <b>${signed(boost)}</b>`);
 		}
-		if (bonus) parts.push(`Faster answer <b>+1</b>`);
-		let tie = `Same number as your opponent: the ${slowFirst ? 'slower' : 'faster'} Pok&eacute;mon goes first`;
+		if (bonus) parts.push(`Right answer <b>${signed(bonus)}</b>`);
+		if (guard) parts.push(`Opponent's ${guard.getAbility().name} <b>${signed(GUARD_PRIORITY)}</b>`);
+		let tie = `On a tie with your opponent, the ${slowFirst ? 'slower' : 'faster'} Pok&eacute;mon goes first`;
 		if (slowFirst) tie += ` (Trick Room)`;
 		if (Math.abs(fractionalPriority) > 0.01) {
 			const item = pokemon.getItem();
 			const source = (item as any).onFractionalPriority ? item.name : pokemon.getAbility().name;
 			tie = `${source}: you go ${fractionalPriority > 0 ? 'first' : 'last'} if your opponent has the same number`;
 		}
-		const color = total > 0 ? '#2f6fd6' : total < 0 ? '#b45309' : '#6b7280';
-		const chip = `display:inline-block;padding:1px 8px;border-radius:10px;background:${color};color:#fff;` +
-			`font-weight:bold;font-size:14px`;
-		const html = `<div style="padding:2px 0"><span style="${chip}">${signed(total)}</span> ` +
-			small(`<b>Your priority</b>: ${parts.join(' + ')}<br />${tie}.`) + `</div>`;
+		const html = `<div style="padding:2px 0">${priorityChip(total)} ` +
+			small(`<b>Your priority</b>: ${parts.join(', ')}<br />${tie}.`) + `</div>`;
 		battle.addSplit(pokemon.side.id, ['raw', html]);
 	}
 }

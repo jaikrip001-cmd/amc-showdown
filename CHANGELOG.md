@@ -11,6 +11,14 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.3: Up to +180 priority in Blitz
+- In Blitz, a right answer gives your move priority, from how hard the problem is for you and how fast you were: difficulty (Easy 1 to Very
+  hard 4) × seconds left × seconds left ÷ 45. A Medium one in 20 seconds is **+28**. A Very hard one in under a second is **+180**, the most there is.
+- Everyone who's right gets their own number, even if the opponent missed. It replaces the +1 for the faster of two right answers.
+- The box next to the answer shows the priority your move gets if you're right now, counting down. Only you see it, on the card and in Fullscreen.
+- In Blitz, Dazzling, Queenly Majesty and Armor Tail don't block priority moves anymore. The opponent's moves get **-5 priority** instead.
+- More in [Blitz](docs/modes.md#blitz).
+
 ### 2.14.2: No Psychic Terrain in Blitz
 - The move Psychic Terrain and the ability Psychic Surge are banned in Blitz, in every format you can play it in. Bring one on your own team
   and the message says what to take off.

@@ -378,7 +378,7 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 		team: 'random',
 		...BLITZ_EVENTS,
 		ruleset: [
-			'[Gen 9] Random Battle', 'Psychic Terrain Clause',
+			'[Gen 9] Random Battle', 'Psychic Terrain Clause', 'Blitz Priority Mod',
 			// about 30 seconds to pick a move; server/room-battle.ts then adds the question's own 45
 			'Timer Starting = 120', 'Timer Add Per Turn = 30',
 			'Timer Max Per Turn = 35', 'Timer Max First Turn = 60', 'Timeout Auto Choose',
@@ -390,7 +390,7 @@ export const Formats: import('../sim/dex-formats').FormatList = [
 		mod: 'gen9',
 		...BLITZ_EVENTS,
 		ruleset: [
-			'[Gen 9] OU', 'Psychic Terrain Clause',
+			'[Gen 9] OU', 'Psychic Terrain Clause', 'Blitz Priority Mod',
 			// the same clock as Blitz with random teams, and 30 seconds more for Team Preview
 			'Timer Starting = 120', 'Timer Add Per Turn = 30',
 			'Timer Max Per Turn = 35', 'Timer Max First Turn = 90', 'Timeout Auto Choose',

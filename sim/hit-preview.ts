@@ -6,6 +6,7 @@
 import { toID } from './dex';
 import { State } from './state';
 import { readHit } from './battle-counters';
+import { addPriorityPreviews } from './blitz-priority';
 import type { Battle } from './battle';
 import type { MoveRequest, Side } from './side';
 import type { Pokemon } from './pokemon';
@@ -21,7 +22,7 @@ export interface HitPreviews {
 }
 
 /** Has the battle log named this item or ability of theirs? Private lines are skipped. */
-function wasShown(battle: Battle, pokemon: Pokemon, name: string) {
+export function wasShown(battle: Battle, pokemon: Pokemon, name: string) {
 	if ((battle as any).counterSeen?.includes(`${pokemon.fullname}|${name}`)) return true;
 	const ident = `${pokemon.side.id}a: ${pokemon.name}`;
 	const idents = [ident, `${pokemon}`];
@@ -106,7 +107,7 @@ function previewSides(battle: Battle, sides: Side[], target: Pokemon | null | un
 	}
 }
 
-/** Adds `hitPreviews` to the players' move requests. The server takes it out again before they get them. */
+/** Adds `hitPreviews` (in Blitz, `priorities`) to the players' move requests. The server takes it out again before they get them. */
 export function addHitPreviews(battle: Battle) {
 	try {
 		if ((battle as any).raidDamageMod !== undefined) {
@@ -114,6 +115,8 @@ export function addHitPreviews(battle: Battle) {
 		} else if ((battle as any).skillsDamage && battle.gameType === 'singles') {
 			// a copy for each player, as each one knows different things
 			for (const side of battle.sides) previewSides(battle, [side], side.foe.active[0]);
+		} else if ((battle as any).quizHold) {
+			addPriorityPreviews(battle);
 		}
 	} catch (err) {
 		// just for fun, so never worth stopping a battle for

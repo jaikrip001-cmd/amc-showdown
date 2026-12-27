@@ -20,6 +20,7 @@
  */
 
 import type { HitPreviews } from './hit-preview';
+import type { PriorityPreview } from './blitz-priority';
 import { Utils } from '../lib/utils';
 import type { RequestState } from './battle';
 import { Pokemon, type EffectState } from './pokemon';
@@ -156,6 +157,8 @@ export interface MoveRequest {
 	ally?: SideRequestData;
 	/** Team Raid and Skills: see hit-preview */
 	hitPreviews?: HitPreviews;
+	/** Blitz: see blitz-priority */
+	priorities?: PriorityPreview[];
 	noCancel?: boolean;
 	update?: boolean;
 }
