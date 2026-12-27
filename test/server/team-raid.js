@@ -306,6 +306,35 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('Imposter', () => {
+		const ditto = { species: 'Ditto', ability: 'imposter', moves: ['transform'] };
+		function raid(slot, leadFirst = false) {
+			const teams = ['Garbodor', 'Hydrapple', 'Magikarp'].map(species => [{ species, moves: ['splash'] }]);
+			teams[slot] = leadFirst ? [...teams[slot], ditto] : [ditto];
+			return common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
+				...teams, [{ species: 'Delphox', moves: ['sleeptalk'] }],
+			]);
+		}
+
+		for (const slot of [0, 1, 2]) {
+			it(`copies the boss, not a teammate, as p${slot + 1}`, () => {
+				const battle = raid(slot);
+				const mon = battle.sides[slot].active[0];
+				assert.equal(mon.species.name, 'Delphox');
+				assert.deepEqual(mon.moves, ['sleeptalk']);
+				assert(mon.maxhp < battle.p4.active[0].maxhp / 2, 'keeps its own HP');
+			});
+
+			it(`copies the boss when p${slot + 1} switches it in later`, () => {
+				const battle = raid(slot, true);
+				const choices = ['move splash', 'move splash', 'move splash', 'move sleeptalk'];
+				choices[slot] = 'switch 2';
+				battle.makeChoices(...choices);
+				assert.equal(battle.sides[slot].active[0].species.name, 'Delphox');
+			});
+		}
+	});
+
 	describe('party-wide moves', () => {
 		function raid(moves) {
 			return common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [

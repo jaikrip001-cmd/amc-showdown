@@ -60,6 +60,9 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 	onBegin() {
 		const boss = this.sides[3]!;
 		for (const side of this.sides.slice(0, 3)) {
+			// what's "across" from each party member is the boss: in a free-for-all, p1 and p2 face each other,
+			// so Imposter copied a teammate
+			side.foe = boss;
 			// the party brings 3 each: random teams are cut to 3, chosen teams pick their 3 at Team Preview
 			if (!this.ruleTable.pickedTeamSize && side.pokemon.length > RAID_PARTY_TEAM_SIZE) {
 				side.pokemon = side.pokemon.slice(0, RAID_PARTY_TEAM_SIZE);

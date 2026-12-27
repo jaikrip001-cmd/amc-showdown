@@ -11,6 +11,9 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.5: Ditto copies the raid boss
+- In Team Raid, Ditto's Imposter always transforms into the boss's Pokémon. For two of the three players it used to copy a teammate's.
+
 ### 2.14.4: Better battles in the README
 - New recordings for 1v1, Skills, Blitz and Team Raid, with knockouts, a Tera, Team Meteor and the new Blitz priority numbers.
 
