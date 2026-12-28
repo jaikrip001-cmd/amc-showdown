@@ -20,19 +20,31 @@ See [Team Raid](../modes.md#team-raid) for the rules, and [Crackers](crackers.md
 ## What Jim Bot says
 At most 2 lines a turn, about what just happened. Every raid starts with "BEEP BOOP. Jim Bot online. Loading: (team name)."
 
-| When | For example |
-|---|---|
-| Its damage is doubled | "Beep Boop Bop. Damage doubled!" |
-| It lowers the boss's defenses | "Beep Boop Bop. Boss armor shredded!" |
-| It helps a teammate | "Assist mode engaged. You are welcome, human." |
-| It heals | "Self-repair complete." |
-| It gets a question wrong | "Does not compute. Bzzt." |
-| All 3 get Team Meteor right | "3 out of 3! METEOR PROTOCOL: MAXIMUM. BEEP!" |
-| Its Pokémon faints | "Iron Moth has stopped responding." |
-| You win | "BEEP BOOP BOP! Victory achieved. High five.exe!" |
-| You lose | "System failure... Reboot and try again?" |
+Every line there is. In the chat, (Pokémon) is the name of its Pokémon and (number) is its new damage, like "3x".
 
-All the lines are in [`server/raid-bot-chat.ts`](../../server/raid-bot-chat.ts).
+| When | Lines |
+|---|---|
+| Its damage is doubled | Beep Boop Bop. Damage doubled!<br>BEEP. Power output: 200%.<br>Overclock complete. Damage doubled! |
+| Its damage goes up by any other amount | Beep Boop Bop. Damage is now (number)!<br>BZZT. Attack systems upgraded to (number).<br>Overclocking (Pokémon). Damage: (number). |
+| Its defenses go up | Shields up. Beep.<br>Armor plating installed.<br>Firewall enabled. |
+| Its Speed goes up | Processor speed increased. Zoom boop.<br>Turbo mode: ON.<br>Lag removed. |
+| It lowers the boss's defenses | Beep Boop Bop. Boss armor shredded!<br>Uninstalling the boss's defenses...<br>Weak point detected. Fire at will. |
+| It lowers the boss's other stats | Boss attack power reduced. Boop.<br>Boss.exe is running slowly.<br>Downgrading the boss's weapons. |
+| It helps the team | Assist mode engaged. You are welcome, human.<br>Sharing power with the team. Bzzt.<br>Teamwork.exe is running. |
+| It heals | Self-repair complete.<br>Recharging... beep.<br>Installing a health update. |
+| It Terastallizes | Crystal upgrade installed. SHINY. BEEP.<br>Terastal drive online!<br>New hardware detected: sparkles. |
+| It Mega Evolves | MEGA UPGRADE COMPLETE. BEEP BOOP BEEP.<br>Mega mode: activated. |
+| It takes at least 20% of the boss's HP in one hit | CRITICAL AMOUNTS OF DAMAGE. BOOP.<br>Target dented.<br>Calculations correct: that hurt. |
+| Its Pokémon drops to 25% HP or less | Warning: (Pokémon) battery low.<br>Error 404: health not found.<br>(Pokémon) needs a mechanic. Bzzt. |
+| Its Pokémon faints | (Pokémon) has stopped responding.<br>(Pokémon) is shutting down... beep... boop...<br>(Pokémon) is offline. Sad boop. |
+| It sends in the next Pokémon | Deploying (Pokémon). Beep Boop.<br>(Pokémon) is online.<br>Now loading (Pokémon)... 100%. |
+| A teammate's Pokémon faints | Teammate unit down. Sad beep.<br>We will avenge them. Boop. |
+| It gets a question wrong | Does not compute. Bzzt.<br>ERROR: math module needs an update.<br>Syntax error. Pressing a random button. |
+| All 3 get Team Meteor right | 3 out of 3! METEOR PROTOCOL: MAXIMUM. BEEP!<br>All units correct. Launching the meteor! |
+| The boss is down to half its HP | Boss health at 50%. Continue the program.<br>Progress bar: halfway. Beep. |
+| The boss is down to 20% HP | Boss battery critical. Finish it! BOOP!<br>Victory loading... 90%. |
+| You win | BEEP BOOP BOP! Victory achieved. High five.exe!<br>Raid complete. Good work, humans. |
+| You lose | System failure... Reboot and try again?<br>Sad beep. We will get it next time. |
 
 ## Teams
 Jim Bot brings one of these 11 teams at random to every raid, whatever the format. The first Pokémon leads. Rotom's

@@ -10,11 +10,12 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.14.9** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
+**Current version: 2.14.10** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
 
 ## Contents
 - [Battles](#battles)
 - [Play it](#play-it)
+- [Meet the bots](#meet-the-bots)
 - [How a turn works](#how-a-turn-works)
 - [Features](#features)
 - [Quick start](#quick-start)
@@ -25,7 +26,7 @@ Everything else has its own page:
 
 | Page | What's in it |
 |---|---|
-| [Playing](docs/playing.md) | [Your setup card](docs/playing.md#your-setup-card), [Timer](docs/playing.md#timer), [Restarts](docs/playing.md#restarts), [Feedback](docs/playing.md#feedback) |
+| [Playing](docs/playing.md) | [Your setup card](docs/playing.md#your-setup-card), [Timer](docs/playing.md#timer), [Restarts](docs/playing.md#restarts), [Feedback](docs/playing.md#feedback), [Commands](docs/playing.md#commands) |
 | [Game modes](docs/modes.md) | [Skills](docs/modes.md#skills), [Blitz](docs/modes.md#blitz), [Dunce Cap](docs/modes.md#dunce-cap), [Team Raid](docs/modes.md#team-raid) |
 | [Stats, ratings and ranks](docs/stats.md) | [My stats](docs/stats.md#my-stats), [Ratings](docs/stats.md#ratings), [Ranks](docs/stats.md#ranks) |
 | [Problem data and code](docs/hosting.md) | [About the problem data](docs/hosting.md#about-the-problem-data), [How the PDF cropper works](docs/hosting.md#how-the-pdf-cropper-works), [What the mod changes](docs/hosting.md#what-the-mod-changes) |
@@ -60,6 +61,23 @@ The server is hosted at **amc-showdown.tech**. Open
 [`https://play.pokemonshowdown.com/~~amc-showdown.tech:443`](https://play.pokemonshowdown.com/~~amc-showdown.tech:443),
 pick a name, and your setup card opens in the lobby. Press its green button to play other people, or the purple one to play the bot,
 Mr. Commuting, right away (see [Your setup card](docs/playing.md#your-setup-card)). Nothing to install: the normal Showdown client works.
+
+## Meet the bots
+
+Nobody online? These three always are, and they talk during the battle. Every line is on their pages.
+
+- **[Mr. Commuting](docs/bots/mr-commuting.md#what-he-says)** plays 1v1 against you. He's just trying to get home.
+  > I had dreams once. Now I have a 7:42 train.
+  >
+  > The name's Commuting. Tired O. Commuting. The O stands for "Of". My parents knew.
+- **[Jim Bot](docs/bots/jim-bot.md#what-jim-bot-says)** joins your Team Raid with robot Pokémon.
+  > Beep Boop Bop. Boss armor shredded!
+  >
+  > Syntax error. Pressing a random button.
+- **[Crackers](docs/bots/crackers.md#what-crackers-says)** joins too, and brings food.
+  > The boss is half baked!
+  >
+  > I counted that on my gingerbread fingers...
 
 ## How a turn works
 

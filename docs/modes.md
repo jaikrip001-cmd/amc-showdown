@@ -81,19 +81,31 @@ a server can't add to, so Dunce Cap won't show up when you search the item box. 
 teambuilder, open the team's **Import/Export**, put `@ Dunce Cap` (or `@ Dunce Hat`) after the Pokémon's name, for
 example `Garchomp @ Dunce Cap`, and save. The item box then shows Dunce Cap with no picture, and the server accepts it.
 
+You can also throw it: Fling has 30 power with it. Mr. Commuting has a Contrary holder of his own, [Peter Principal](bots/mr-commuting.md).
+
 ## Team Raid
 
 > **Beta** since 1.3.0. Team Raid works end to end, but expect balance changes and the odd rough crop.
 
 Three players team up against one raid boss run by the server. Two formats, both under **Find a battle**:
 **[Gen 9] AMC Team Raid** (your own team: Doubles Ubers rules with at most 2 restricted legendaries; bring
-up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Team Raid**.
+up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Team Raid** (3 random Pokémon each, at most 1 of
+them a restricted legendary).
 
 - **The boss**: a random level 100 set: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Pokémon (double HP)
   or Eternamax Eternatus. It has 5x HP (plus 10% for each restricted legendary the
   party brings in) and +1 in every stat, picks its moves with a real damage estimate (it goes for
   KOs, uses Protect when it's low, sets up and heals when it makes sense).
   Status conditions and percentage moves (Super Fang, Ruination, Endeavor, Pain Split, Leech Seed, Curse, Salt Cure, ...) don't work on it.
+  Neither do confusion, Yawn, Attract, Taunt, Encore, Torment, Disable, Perish Song and Destiny Bond. Sandstorm and Hail do hurt it.
+
+  | Boss | Chance | What it is |
+  |---|---|---|
+  | Legendary | 35% | Any legendary or mythical Pokémon from Random Battle |
+  | Tera | 25% | A Pokémon with base stats of 480 or more in total. It Terastallizes on its first move |
+  | Mega | 20% | A Mega Evolution, or Primal Groudon or Kyogre |
+  | Dynamax | 12% | Same Pokémon as Tera, with double HP instead |
+  | Eternamax Eternatus | 8% | Just Eternatus, but very big |
 - **Your moves**: attacks always go to the boss, support moves (Helping Hand, Heal Pulse, Coaching, ...) only work on
   teammates, and side moves (Reflect, Tailwind, Life Dew, Heal Bell, ...) cover the whole party and never the boss.
 - **Each turn is one FAMAT Team question**: every player answers their own part (A, B or C, rotating each round) by

@@ -35,10 +35,11 @@ you've answered in a battle or a Team Raid, right or wrong. Only you can see you
 each one comes with a ± for how sure it is, and a `?` while it's still settling in.
 
 - **Math rating**: goes up for right answers and down for misses, by how hard the question was for you. Skips, timeouts and answers
-  too fast to have read the question count as misses, except that skipping or running out of time on a switch question doesn't.
-  A right answer that beats the question's expected time adds a small bonus. The end of a battle shows how far yours moved.
+  too fast to have read the question (under 3 to 8 seconds, by how long it is) count as misses, except that skipping or running out of
+  time on a switch question doesn't.
+  A right answer that beats the question's expected time adds a small bonus, up to 6 points. The end of a battle shows how far yours moved.
 - **Battle rating**: from ranked wins and losses only. Being good at Pokémon won't get you harder questions.
-- **Your questions are picked near your math rating**, so you should get about 3 in 5 right, and more of the ones for switching.
+- **Your questions are picked near your math rating**, so you should get about 3 in 5 right, and about 9 in 10 of the ones for switching.
 - **Every question has its own rating** too. If a strong player misses it, it goes up. If a weaker player gets it, it goes down.
   Speed never changes it, and guesses, too-fast answers, repeats and answers from players with fewer than 30 don't count.
 - Team Raid and Study mode don't change any rating, and guests don't get one, since guest names are reused.

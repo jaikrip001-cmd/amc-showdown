@@ -11,6 +11,13 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.10: Everything the bots say
+- The README has a **Meet the bots** part, and the pages for [Mr. Commuting](docs/bots/mr-commuting.md#what-he-says),
+  [Jim Bot](docs/bots/jim-bot.md#what-jim-bot-says) and [Crackers](docs/bots/crackers.md#what-crackers-says) have every line they say.
+- Also new in the docs: every [command](docs/playing.md#commands), the chance of each [raid boss](docs/modes.md#team-raid), who Mr. Commuting's
+  [signature Pokémon plays with](docs/bots/mr-commuting.md#who-his-signature-pokémon-plays-with), and how fast he is in Blitz.
+- Nothing in the game changed.
+
 ### 2.14.9: Solar Beam after a restart
 - In double battles, a battle couldn't come back after a server restart if someone had used the second turn of a move like Solar Beam, Meteor
   Beam or Outrage. Now it can. 1v1 battles and Team Raid were fine.

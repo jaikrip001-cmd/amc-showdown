@@ -6,6 +6,7 @@
 - [Timer](#timer)
 - [Restarts](#restarts)
 - [Feedback](#feedback)
+- [Commands](#commands)
 
 ## Your setup card
 
@@ -104,3 +105,42 @@ users can't send, and each player can send 8 items per 10 minutes.
 
 Everything is also saved on the server, one JSON line per item, in `logs/feedback.jsonl`, so it survives restarts.
 On the Pi: `tail -n 20 ~/amc-showdown/logs/feedback.jsonl`.
+
+## Commands
+
+The card and its buttons do almost all of this too. **Commands** at the bottom of the `/amchome` card has the ones for the mode you're in.
+
+| Command | What it does |
+|---|---|
+| `/amchome`, `/amc` | Your setup card |
+| `/tutorial` | The 3 steps for new players. In a battle, the tip |
+| `/answer C`, `/answer 3/4` | Answers the problem |
+| `/skip` | Skips it: a random move, and no boost for your opponent |
+| `/quizlevel 8`, `10`, `12`, `mix`, `famat`, `target` or `aime` | Where your problems come from |
+| `/famatdivision alg 2`, `/famattest feb reg` | Which FAMAT problems you get. `all` and `any` go back to everything |
+| `/quiztime 1.5x`, `/quiztime 90`, `/quiztime normal` | [Your own time](#your-own-time) |
+| `/quizwarning 20`, `/quizwarning off` | [Time warning](#time-warning) |
+| `/quizbot hard` | A Random Battle against [Mr. Commuting](bots/mr-commuting.md) on Easy, Normal or Hard |
+| `/quizbot hard, gen8randombattle` | The same in another format with random teams |
+| `/quizreview` | Every problem of this battle so far, even in the middle of it |
+| `/mystats`, `/missed`, `/study`, `/study aime` | [My stats](stats.md#my-stats), only the ones you missed, or Study mode |
+| `/rating`, `/rating name` | Your [ratings](stats.md#ratings), or someone else's |
+| `/leaderboard`, `/leaderboard battle` | Everyone by math rating or battle rating |
+| `/feedback` | Sends a bug or an idea |
+| `/amcversion` | Which update the server is running |
+
+For [Team Raid](modes.md#team-raid):
+
+| Command | What it does |
+|---|---|
+| `/raid new` | Opens a raid lobby. `/raid cancel` closes it |
+| `/raid with name, name` | Opens one and invites both |
+| `/raid solo` | A raid with Jim Bot and Crackers |
+| `/raid addbot Crackers`, `/raid removebot` | Adds or takes out one bot |
+| `/raid invite name`, `/raid join host`, `/raid leave` | Invites someone, joins a lobby, or leaves yours |
+| `/raid active` | Who's online, and if they're free |
+| `/raid card` | Shows your raid's card again |
+| `/raid teams chosen`, `/raid teams random` | Your own teams or random ones. `/raid team` changes yours |
+| `/raid mode speed`, `/raid mode standard` | The game mode |
+| `/raid division`, `/raid test`, `/raid year` | Which test you get. `/raid divisions`, `/raid tests` and `/raid years` list them |
+| `/raid again` | The same party again, after a raid |

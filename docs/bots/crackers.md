@@ -19,19 +19,31 @@ See [Team Raid](../modes.md#team-raid) for the rules, and [Jim Bot](jim-bot.md) 
 ## What Crackers says
 At most 2 lines a turn, about what just happened. Every raid starts with "Crackers is here, and lunch is served! On the menu: (team name)."
 
-| When | For example |
-|---|---|
-| Its damage is doubled | "Double batch! Twice the damage!" |
-| It lowers the boss's defenses | "The boss is getting crumbly!" |
-| It helps a teammate | "Snacks for the whole team!" |
-| It heals | "Mmm, snack break." |
-| It gets a question wrong | "Oops, I burned that one." |
-| All 3 get Team Meteor right | "Three for three! That's the recipe!" |
-| Its Pokémon faints | "Alcremie is toast." |
-| You win | "Boss is served! Great cooking, everyone!" |
-| You lose | "The cake fell... Let's bake another one." |
+Every line there is. In the chat, (Pokémon) is the name of its Pokémon and (number) is its new damage, like "3x".
 
-All the lines are in [`server/raid-bot-chat.ts`](../../server/raid-bot-chat.ts).
+| When | Lines |
+|---|---|
+| Its damage is doubled | Double batch! Twice the damage!<br>Rising like dough. Damage doubled!<br>Extra frosting, double damage! |
+| Its damage goes up by any other amount | Turning up the heat! Damage is now (number)!<br>More spice for (Pokémon): (number) damage!<br>Fresh from the oven at (number) damage! |
+| Its defenses go up | Extra crust. Nice and tough!<br>Tougher than week-old bread now.<br>Wrapped up like a burrito. |
+| Its Speed goes up | Fast food, coming through!<br>Sugar rush!<br>Express delivery! |
+| It lowers the boss's defenses | The boss is getting crumbly!<br>Tenderizing the boss...<br>That boss is softer than butter now. |
+| It lowers the boss's other stats | Watering down the boss's soup.<br>The boss just lost its flavor.<br>Less spice for the boss. |
+| It helps the team | Snacks for the whole team!<br>Order up! This one's for you.<br>A little sprinkle of help. |
+| It heals | Mmm, snack break.<br>Second helpings!<br>A warm cup of tea fixes everything. |
+| It Terastallizes | Ooh, sugar crystals!<br>Glazed and glittering!<br>Rock candy time! |
+| It Mega Evolves | Super-sized!<br>One mega meal, coming up! |
+| It takes at least 20% of the boss's HP in one hit | That's what I call a full plate!<br>Served hot!<br>Eat that! |
+| Its Pokémon drops to 25% HP or less | (Pokémon) is just crumbs now...<br>(Pokémon) is nearly toast!<br>Someone took a big bite out of (Pokémon). |
+| Its Pokémon faints | (Pokémon) is toast.<br>(Pokémon) is all eaten up.<br>That's how (Pokémon) crumbles. |
+| It sends in the next Pokémon | Next course: (Pokémon)!<br>Now serving (Pokémon)!<br>Fresh out of the oven: (Pokémon)! |
+| A teammate's Pokémon faints | Oh crumbs. I'll save you a cookie.<br>Hang in there, dessert is coming! |
+| It gets a question wrong | Oops, I burned that one.<br>Oh crumbs, wrong recipe.<br>I counted that on my gingerbread fingers... |
+| All 3 get Team Meteor right | Three for three! That's the recipe!<br>Meteor's ready. Careful, it's hot! |
+| The boss is down to half its HP | The boss is half baked!<br>Half the pie is gone. Keep eating! |
+| The boss is down to 20% HP | Just a few crumbs of boss left!<br>Save room for dessert, we're almost done! |
+| You win | Boss is served! Great cooking, everyone!<br>Victory tastes sweet. Cookies for everyone! |
+| You lose | The cake fell... Let's bake another one.<br>Oh crumbs. Seconds? |
 
 ## Teams
 Crackers brings one of these 14 teams at random to every raid, whatever the format. The first Pokémon leads. The full sets are in
