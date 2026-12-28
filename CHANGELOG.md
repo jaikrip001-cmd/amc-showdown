@@ -11,6 +11,9 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.16: Choosing a name
+- On the [UX changes](docs/ux-changes.md#21416-choosing-a-name) page.
+
 ### 2.14.15: Mr. Commuting goes by your rating
 - **Auto** is a new difficulty, and the one you start with: he goes by your math rating. He's at Easy up to 1500, Normal at 1900 and Hard from
   2200, and in between he's in between. Below 1400 his team's levels drop too.

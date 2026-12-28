@@ -36,6 +36,8 @@ interface HomeState {
 	inviteOpen?: boolean;
 	/** the searches the card was last drawn with (see searchingFor) */
 	searching?: string;
+	/** the example name on a guest's card, so it stays the same when the card is drawn again */
+	nameIdea?: string;
 }
 
 const UHTML_ID = 'amchome';
@@ -166,6 +168,31 @@ const MODE_INTROS: Record<Mode, string> = {
 	blitz: `<b>Blitz</b>: ${QuizGate.BLITZ_SECONDS} seconds for each problem, and fast answers move first.`,
 	raid: `<b>Team Raid</b>: 3 players against one big boss.`,
 };
+const NAME_IDEAS = [
+	['Quiet', 'Lucky', 'Sleepy', 'Brave', 'Clever', 'Speedy', 'Cosmic', 'Mighty', 'Sneaky', 'Jolly'],
+	['Fox', 'Otter', 'Panda', 'Falcon', 'Tiger', 'Koala', 'Comet', 'Prime', 'Vector', 'Cactus'],
+];
+/** A name that's most likely free, like "QuietFox4821". A random one for each guest, or they'd all try the same one. */
+function nameIdea(userid: string) {
+	const state = getState(userid);
+	if (!state.nameIdea) {
+		const words = NAME_IDEAS.map(list => list[Math.floor(Math.random() * list.length)]);
+		state.nameIdea = `${words.join('')}${1000 + Math.floor(Math.random() * 9000)}`;
+	}
+	return state.nameIdea;
+}
+/**
+ * How to get a name, at the top of a guest's card. Names come from Showdown's login server, whose popup only says "Your
+ * username is no longer available", and this server can't change it: the browser gets it straight from there.
+ */
+function nameTip(userid: string) {
+	// Showdown's own button name, which opens its "Choose name" popup
+	return `<div style="margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(128,128,128,0.35)">` +
+		`<b style="font-size:12pt">&#128075; Choose a name to play</b>` +
+		`<div style="margin-top:4px">Names are shared with all of Pok&eacute;mon Showdown, so many are taken. If yours is, or it asks for a ` +
+		`password you don't have, try two words and some numbers, like <b>${nameIdea(userid)}</b>.</div>` +
+		`<div style="margin-top:6px"><button class="button" name="login"><b>Choose name</b></button></div></div>`;
+}
 /** The 3 steps, at the top of a new player's card until their first battle. */
 function welcomeSteps(userid: string) {
 	const { mode } = getState(userid);
@@ -674,7 +701,9 @@ export function renderHome(userid: string, note = '') {
 	}
 	const footer = section(`<div style="text-align:right;opacity:0.7">${links.join(' &nbsp;&middot;&nbsp; ')}</div>`);
 	const isNew = state.view === 'main' && Onboarding.getStage(userid) === 'welcome';
-	return `<div class="infobox"${isNew ? ` style="border:3px solid ${WELCOME_COLOR}"` : ''}>${isNew ? welcomeSteps(userid) : ''}` +
+	const isGuest = state.view === 'main' && Users.get(userid)?.named === false;
+	const top = isGuest ? nameTip(userid) : isNew ? welcomeSteps(userid) : '';
+	return `<div class="infobox"${top ? ` style="border:3px solid ${WELCOME_COLOR}"` : ''}>${top}` +
 		`${header}${body}${warning(note)}${footer}</div>`;
 }
 

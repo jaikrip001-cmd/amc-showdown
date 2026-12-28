@@ -5,6 +5,10 @@
 How the game looks and works to use: the setup card, problem cards, buttons, menus and the Fullscreen tab. Newest first. Every other
 update is in the [update list](../CHANGELOG.md).
 
+### 2.14.16: Choosing a name
+- Until you've picked a name, the setup card starts with how to get one: names are shared with all of Pokémon Showdown, so many are taken,
+  and two words with some numbers usually work. It has an example and a **Choose name** button.
+
 ### 2.14.11: Tutorial catch-up
 - The 3 steps on a new player's card fit the mode they've picked: what the mode is, where its problems or teams are picked, and
   the newer **Time** and **Invite from active** menus.

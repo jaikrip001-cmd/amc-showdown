@@ -70,6 +70,19 @@ describe('Onboarding for new players', () => {
 		assert(welcomed(cards().at(-1)));
 	});
 
+	it('tells a guest how to get a name, until they have one', async () => {
+		const tip = card => /all of Pok&eacute;mon Showdown.*like <b>([A-Z][a-z]+[A-Z][a-z]+\d{4})<\/b>.*name="login"/.exec(card);
+		const idea = tip(cards().at(-1))?.[1];
+		assert(idea, cards().at(-1));
+		assert(toID(idea).length <= 18);
+		await run('/amchome mode blitz');
+		assert.equal(tip(cards().at(-1))?.[1], idea, 'the same example when the card is drawn again');
+		rename(user, newName());
+		assert(!tip(cards().at(-1)));
+		await run('/tutorial skip');
+		assert(!tip(cards().at(-1)));
+	});
+
 	it('shows it once per name', async () => {
 		const name = newName();
 		rename(user, name);
