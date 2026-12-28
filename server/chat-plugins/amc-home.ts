@@ -331,7 +331,7 @@ const BATTLE_RULES = [
 const BOT_RULES = [
 	`No one around? <b>Battle ${QuizBot.BOT_NAME}</b>: he answers problems from your setting before each move, ` +
 	`with the same rules (his misses give you a boost). Easy gets about half right, Hard most of them. ` +
-	`<b>Auto</b> goes by your math rating: he gets better as you do. He goes easy on you in your first few battles. ` +
+	`<b>Auto</b> goes by your ratings: math for his answers, battle for his moves and team (math for both until you play ranked). He goes easy on you in your first few battles. ` +
 	`<b>More formats</b> opens the usual challenge window: any format, with your own team.`,
 	`Every battle opens with a card to change the level, FAMAT division and test before your first move.`,
 	`After the battle you get a review: AoPS solution links for AMC and AIME, worked solutions for FAMAT and MATHCOUNTS.`,
@@ -1152,7 +1152,7 @@ export const commands: Chat.ChatCommands = {
 	quizbothelp: [
 		`/quizbot [auto|easy|normal|hard], [format] - Start a quiz battle against ${QuizBot.BOT_NAME}, a server-run bot ` +
 		`that answers problems from your level or FAMAT setting before each move. Default: your last difficulty ` +
-		`(Auto at first, which goes by your math rating) in [Gen 9] Random Battle. Any singles or doubles format works.`,
+		`(Auto at first, which goes by your ratings) in [Gen 9] Random Battle. Any singles or doubles format works.`,
 		`/challenge ${QuizBot.BOT_NAME}, [format] - Play the bot in any format with your own team (the client's ` +
 		`challenge window picks it). The bot brings a legal team of its own and uses your /quizbot difficulty.`,
 	],

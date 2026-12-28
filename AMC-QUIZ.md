@@ -72,11 +72,12 @@ minus damage taken from it, always brings the signature (bring-6-pick-4/3 format
   each step has its own change to his chance of a right answer and to his team's levels. The first is easy on any difficulty; after it, Hard
   skips the rest. Battles are counted from the player's saved answers, so it needs no log of its own.
   `test/scripts/quiz-bot/warm-up-sim.js` measures how often a beginner wins each one.
-- **Auto** (`autoPlan` in `server/quiz-bot.ts`) turns the player's math rating into a strength from 0 (Easy) to 2 (Hard), which sets his chance
-  of a right answer, how loosely he picks moves and how long he thinks. It also decides the levels of his team and whether he brings his aces.
-  It's worked out when the battle starts. It uses the math rating because bot battles move that one and never the battle rating, and it
-  ignores ratings set by an admin. Answers with more than the normal time don't move the math rating, so he doesn't change for someone who
-  always has more. `warm-up-sim.js 100 1200,1500,1900` measures how often a player wins at those ratings.
+- **Auto** (`autoPlan` in `server/quiz-bot.ts`) turns the player's two ratings into two strengths from 0 (Easy) to 2 (Hard), when the battle
+  starts. The math rating sets his chance of a right answer and how long he thinks. The battle rating sets how loosely he picks moves, the levels of
+  his team and whether he brings his aces. Bot battles never move the battle rating, so the math rating stands in for it: with `n` ranked battles
+  it's `math + (battle - math) * n / 10`, and the battle rating alone from 10 (`RANKED_TO_COUNT`). Ratings set by an admin don't count. Answers with
+  more than the normal time don't move the math rating, so that side doesn't change for someone who always has more.
+  `warm-up-sim.js 100 1500,1500/1900` measures how often a player wins at those ratings (math/battle).
 - At the end the battle says how many problems it got right.
 - Chat: he comments on answers, faints, big hits and so on, at most 2 lines a turn, and on his life after 3 quiet turns. The
   lines and how often he says them are in `server/quiz-bot-chat.ts`. His signature Pokémon's first entrance and its power

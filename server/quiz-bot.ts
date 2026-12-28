@@ -32,7 +32,7 @@ export const BOT_ID = 'mrcommuting';
 export const BOT_AVATAR = 'larry';
 export const DEFAULT_FORMAT = 'gen9randombattle';
 
-/** what the player picks; auto = by their math rating (see autoPlan) */
+/** what the player picks; auto = by their ratings (see autoPlan) */
 export type Difficulty = 'auto' | 'easy' | 'normal' | 'hard';
 export const DIFFICULTIES: Difficulty[] = ['auto', 'easy', 'normal', 'hard'];
 /** How well he plays: 0 = Easy, 1 = Normal, 2 = Hard, and anything between. */
@@ -98,7 +98,10 @@ export function warmUpFor(userid: string, difficulty: Difficulty) {
 
 /** How he plays one battle. */
 export interface Plan {
+	/** at math: how often he's right, and how long he takes */
 	strength: Strength;
+	/** at battling: how well he picks moves */
+	skill: Strength;
 	/** what his team's levels are multiplied by; only without aces */
 	levels: number;
 	/** he brings his signature Pokemon, and sometimes Peter Principal */
@@ -108,23 +111,42 @@ export interface Plan {
 function between(value: number, from: number, to: number) {
 	return Math.min(Math.max((value - from) / (to - from), 0), 1);
 }
+/** ranked battles before a player's battle rating counts in full on Auto */
+export const RANKED_TO_COUNT = 10;
 /**
- * Auto: his plan against a player with this math rating. He's at Easy up to 1500, with lower levels below 1400 (10%
- * lower at 1100), Normal at 1900 and Hard from 2200. Aces come in more and more of his battles from 1600, and in all from
- * 1900. A new player's rating starts at 1500, where he's like the last warm-up battle.
+ * Auto: his plan against a player with these ratings. A new player's ratings start at 1500, where he's like the last
+ * warm-up battle.
+ * - Math rating: how often he's right and how long he takes. Easy up to 1500, Normal at 1900, Hard from 2200.
+ * - Battle rating: how well he picks moves, on the same scale, and his team. His levels are lower below 1400 (10% lower
+ *   at 1100), and aces come in more and more of his battles from 1600, and in all from 1900. The team matters far more
+ *   than the moves.
  */
-export function autoPlan(rating: number, rng: () => number = Math.random): Plan {
-	const aces = rng() < between(rating, 1600, 1900);
+export function autoPlan(math: number, battle = math, rng: () => number = Math.random): Plan {
+	const strengthAt = (rating: number) => between(rating, 1500, 1900) + between(rating, 1900, 2200);
+	const aces = rng() < between(battle, 1600, 1900);
 	return {
-		strength: between(rating, 1500, 1900) + between(rating, 1900, 2200), aces,
-		levels: aces ? 1 : 0.9 + 0.1 * between(rating, 1100, 1400),
+		strength: strengthAt(math), skill: strengthAt(battle), aces,
+		levels: aces ? 1 : 0.9 + 0.1 * between(battle, 1100, 1400),
 	};
 }
-/** His plan for a battle with this player. Like the odds in Skills, a rating set by an admin doesn't change it. */
+/**
+ * The two ratings Auto goes by. Battles against him don't move the battle rating, so the math rating stands in for it
+ * until they've played ranked, and counts for less with each ranked battle. Ratings set by an admin don't count, like
+ * for the odds in Skills.
+ */
+export function autoRatings(userid: string) {
+	const player = QuizRatings.ratings().player(userid);
+	const math = QuizRatings.realRating(player, 'math').rating;
+	const battle = QuizRatings.realRating(player, 'battle').rating;
+	return { math, battle: math + (battle - math) * between(player.battles, 0, RANKED_TO_COUNT) };
+}
+/** His plan for a battle with this player. */
 export function planFor(userid: string, difficulty: Difficulty, warmUp = 0): Plan {
-	if (warmUp) return { strength: STRENGTH.easy, levels: WARM_UP[warmUp - 1].levels, aces: false };
-	if (difficulty !== 'auto') return { strength: STRENGTH[difficulty], levels: 1, aces: true };
-	return autoPlan(QuizRatings.realRating(QuizRatings.ratings().player(userid), 'math').rating);
+	const easy = STRENGTH.easy;
+	if (warmUp) return { strength: easy, skill: easy, levels: WARM_UP[warmUp - 1].levels, aces: false };
+	if (difficulty !== 'auto') return { strength: STRENGTH[difficulty], skill: STRENGTH[difficulty], levels: 1, aces: true };
+	const { math, battle } = autoRatings(userid);
+	return autoPlan(math, battle);
 }
 /** "Normal", or "between Easy and Normal" */
 export function strengthName(strength: Strength) {
@@ -502,11 +524,12 @@ export function makePlainTeam(formatid: string, levels = 1): BotTeam | null {
 
 export class QuizBotController {
 	readonly battle: RoomBattle;
-	/** what the player picked; `strength` is how he plays */
+	/** what the player picked; `strength` and `skill` are how he plays (see Plan) */
 	readonly difficulty: Difficulty;
 	/** which warm-up battle this is for the player, from 1 (0 = none) */
 	readonly warmUp: number;
 	readonly strength: Strength;
+	readonly skill: Strength;
 	/** the human player, whose level and FAMAT setting the bot's problems come from */
 	readonly opponentId: ID;
 	readonly asked = new Set<string>();
@@ -518,11 +541,12 @@ export class QuizBotController {
 	readonly chat: QuizBotChat;
 	constructor(battle: RoomBattle, difficulty: Difficulty, opponentId: ID, signature: Signature | null = null,
 		slot: SideID = 'p2', restored = false, warmUp = 0,
-		strength = planFor(opponentId, difficulty, warmUp).strength) {
+		{ strength, skill = strength }: { strength: Strength, skill?: Strength } = planFor(opponentId, difficulty, warmUp)) {
 		this.battle = battle;
 		this.difficulty = difficulty;
 		this.warmUp = warmUp;
 		this.strength = strength;
+		this.skill = skill;
 		this.opponentId = opponentId;
 		this.signature = signature;
 		this.chat = new QuizBotChat(slot, signature, () => battle.endType === 'forfeit');
@@ -540,7 +564,7 @@ export class QuizBotController {
 		return {
 			difficulty: this.difficulty, opponentId: this.opponentId, slot: this.chat.slot as SideID, asked: [...this.asked],
 			right: this.right, answered: this.answered, signature: this.signature?.species || null,
-			warmUp: this.warmUp, strength: this.strength,
+			warmUp: this.warmUp, strength: this.strength, skill: this.skill,
 		};
 	}
 	static load(battle: RoomBattle, saved: ReturnType<QuizBotController['save']> & { firstBattle?: boolean }) {
@@ -548,7 +572,7 @@ export class QuizBotController {
 		// battles saved by 2.14.12 only have firstBattle
 		const warmUp = saved.warmUp ?? (saved.firstBattle ? 1 : 0);
 		const bot = new QuizBotController(battle, saved.difficulty, saved.opponentId, signature, saved.slot, true, warmUp,
-			saved.strength);
+			saved.strength === undefined ? undefined : saved);
 		for (const id of saved.asked) bot.asked.add(id);
 		bot.right = saved.right;
 		bot.answered = saved.answered;
@@ -613,7 +637,7 @@ export class QuizBotController {
 		if (request.rqid !== rqid || request.isWait !== false) return;
 		request.isWait = true;
 		request.choice = choice || 'quizbot';
-		const ai = `>quizbot ${player.slot} ${noiseFor(this.strength)}${this.signatureArg()}`;
+		const ai = `>quizbot ${player.slot} ${noiseFor(this.skill)}${this.signatureArg()}`;
 		void this.battle.stream.write(choice ? `>${player.slot} ${choice}` : ai);
 	}
 
@@ -627,8 +651,9 @@ export class QuizBotController {
 		this.stop();
 		if (!this.answered) return;
 		const auto = this.difficulty === 'auto';
-		const name = auto ? `Auto, ${strengthName(this.strength)}` : difficultyName(this.difficulty);
-		const plays = auto ? `goes by your math rating` : `plays on ${name}`;
+		const split = this.skill === this.strength ? '' : ` at math and ${strengthName(this.skill)} at battling`;
+		const name = auto ? `Auto, ${strengthName(this.strength)}${split}` : difficultyName(this.difficulty);
+		const plays = auto ? `goes by your ratings` : `plays on ${name}`;
 		const left = this.difficulty === 'hard' ? 0 : WARM_UP.length - this.warmUp;
 		const next = `He went easy on you${this.warmUp === 1 ? ' for your first battle' : ''}. ` + (left ?
 			`He gets a little harder in ${left === 1 ? 'the next one' : `each of the next ${left}`}, then he ${plays}. ` +
@@ -677,7 +702,7 @@ export async function startBotBattle(
 	const room = Rooms.createBattle({
 		format: formatid,
 		players: [{ user, team, rating: 0, hidden: ready?.settings.hidden, inviteOnly: ready?.settings.inviteOnly }],
-		quizBot: { difficulty, team: botTeam.team, signature: botTeam.signature, warmUp, strength: plan.strength },
+		quizBot: { difficulty, team: botTeam.team, signature: botTeam.signature, warmUp, plan },
 		challengeType: 'challenge',
 		rated: 0,
 	} as any);

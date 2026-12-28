@@ -230,7 +230,7 @@ describe(`Mr. Commuting's Auto difficulty`, () => {
 	it('is what players start with, and Easy, Normal and Hard stay as they were', () => {
 		assert.equal(QuizBot.getDifficulty('nobodyyet'), 'auto');
 		const plans = ['easy', 'normal', 'hard'].map(difficulty => QuizBot.planFor('nobodyyet', difficulty));
-		assert.deepEqual(plans, [0, 1, 2].map(strength => ({ strength, levels: 1, aces: true })));
+		assert.deepEqual(plans, [0, 1, 2].map(strength => ({ strength, skill: strength, levels: 1, aces: true })));
 		assert.deepEqual([0, 1, 2].map(s => QuizBot.correctChance(s, null).toFixed(2)), ['0.45', '0.65', '0.85']);
 		assert.deepEqual([0, 1, 2].map(QuizBot.noiseFor), ['0.900', '0.450', '0.150']);
 	});
@@ -238,22 +238,40 @@ describe(`Mr. Commuting's Auto difficulty`, () => {
 	it('gets harder with the rating, and never easier', () => {
 		let last = { strength: 0, levels: 0.9 };
 		for (let rating = 800; rating <= 2600; rating += 50) {
-			const plan = QuizBot.autoPlan(rating, () => 0.999999);
+			const plan = QuizBot.autoPlan(rating, rating, () => 0.999999);
 			assert(plan.strength >= last.strength && plan.strength <= 2 && plan.levels >= last.levels && plan.levels <= 1);
 			last = plan;
 		}
-		assert.deepEqual(QuizBot.autoPlan(1500), { strength: 0, levels: 1, aces: false });
-		assert.deepEqual(QuizBot.autoPlan(1900), { strength: 1, levels: 1, aces: true });
+		assert.deepEqual(QuizBot.autoPlan(1500), { strength: 0, skill: 0, levels: 1, aces: false });
+		assert.deepEqual(QuizBot.autoPlan(1900), { strength: 1, skill: 1, levels: 1, aces: true });
 		assert.equal(QuizBot.autoPlan(2200).strength, 2);
-		assert.deepEqual([0.4, 0.6].map(roll => QuizBot.autoPlan(1750, () => roll).aces), [true, false]);
+		assert.deepEqual([0.4, 0.6].map(roll => QuizBot.autoPlan(1500, 1750, () => roll).aces), [true, false]);
 	});
 
 	it('uses the rating from their answers, not one an admin set, and the warm-up comes first', () => {
 		rate('autoplayer', 2300);
 		assert.equal(QuizBot.planFor('autoplayer', 'auto').strength, 2);
-		assert.deepEqual(QuizBot.planFor('autoplayer', 'auto', 1), { strength: 0, levels: 0.88, aces: false });
+		assert.deepEqual(QuizBot.planFor('autoplayer', 'auto', 1), { strength: 0, skill: 0, levels: 0.88, aces: false });
 		rate('autoplayer', 2300, 1200);
 		assert.equal(QuizBot.planFor('autoplayer', 'auto').strength, 0);
+	});
+
+	it('goes by the battle rating for moves and team, more with each ranked battle', () => {
+		rate('rankedplayer', 1500);
+		const player = QuizRatings.ratings().player('rankedplayer');
+		const play = (battles, rating, real) => {
+			const battle = newRating(rating);
+			QuizRatings.ratings().players.set('rankedplayer', { ...player, battles, battle, ...(real ? { real: { battle: newRating(real) } } : {}) });
+			return QuizBot.autoRatings('rankedplayer');
+		};
+		assert.deepEqual(play(0, 1900), { math: 1500, battle: 1500 }, 'never played ranked');
+		assert.deepEqual(play(5, 1900), { math: 1500, battle: 1700 });
+		assert.deepEqual(play(10, 1900), { math: 1500, battle: 1900 });
+		assert.deepEqual(QuizBot.planFor('rankedplayer', 'auto'), { strength: 0, skill: 1, levels: 1, aces: true });
+		assert.deepEqual(play(30, 1100), { math: 1500, battle: 1100 });
+		const plan = QuizBot.planFor('rankedplayer', 'auto');
+		assert.deepEqual([plan.strength, plan.skill, plan.levels, plan.aces], [0, 0, 0.9, false]);
+		assert.equal(play(30, 2500, 1300).battle, 1300, 'not one an admin set');
 	});
 
 	it('stays the same through a restart and says how he played', () => {
@@ -268,6 +286,14 @@ describe(`Mr. Commuting's Auto difficulty`, () => {
 		restored.answered = 2;
 		restored.end();
 		assert(lines[0].includes('<b>Mr. Commuting</b> (Auto, between Easy and Normal) got 0 of 2 problems right.'), lines[0]);
+
+		const split = new QuizBot.QuizBotController(battle, 'auto', 'restartplayer', null, 'p2', false, 0, { strength: 0, skill: 1 });
+		assert.equal(QuizBot.QuizBotController.load(battle, JSON.parse(JSON.stringify(split.save()))).skill, 1);
+		split.answered = 1;
+		split.end();
+		assert(lines[1].includes('(Auto, about Easy at math and about Normal at battling)'), lines[1]);
+		const { skill, ...old } = restored.save();
+		assert.equal(QuizBot.QuizBotController.load(battle, old).skill, 0.5, 'saved by 2.14.15');
 	});
 });
 

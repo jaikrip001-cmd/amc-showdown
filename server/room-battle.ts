@@ -601,7 +601,7 @@ export interface RoomBattleOptions {
 	/** Team Raid: Standard or Speed Priority; defaults to the first player's /raid mode */
 	raidMode?: TeamRaid.GameMode;
 	/** 1v1 quiz bot: the server plays the last slot as Mr. Commuting */
-	quizBot?: { difficulty: QuizBot.Difficulty, team?: string, signature?: QuizBot.Signature | null, warmUp?: number, strength?: number };
+	quizBot?: { difficulty: QuizBot.Difficulty, team?: string, signature?: QuizBot.Signature | null, warmUp?: number, plan?: QuizBot.Plan };
 	/** A battle saved before a restart (see battle-saves), with the simulator that has already played it again */
 	saved?: { state: SavedState, stream: Streams.ObjectReadWriteStream<string> };
 }
@@ -757,7 +757,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				bot.hasTeam = true;
 				this.quizBot = new QuizBot.QuizBotController(this, options.quizBot.difficulty,
 					options.players[0]?.user?.id || '' as ID, options.quizBot.signature, bot.slot, false,
-					options.quizBot.warmUp, options.quizBot.strength);
+					options.quizBot.warmUp, options.quizBot.plan);
 				continue;
 			}
 			const player = this.addPlayer(p?.user || null, p || null);

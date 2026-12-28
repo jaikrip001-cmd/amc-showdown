@@ -2,7 +2,7 @@
  * How often a player beats Mr. Commuting, in simulated Random Battles without a server.
  *
  *   node test/scripts/quiz-bot/warm-up-sim.js [battles for each number]                 warm-up battles, Easy and Normal
- *   node test/scripts/quiz-bot/warm-up-sim.js [battles for each number] 1200,1500,1900  Auto at these math ratings
+ *   node test/scripts/quiz-bot/warm-up-sim.js [battles for each number] 1500,1500/1900  Auto at these ratings (math/battle)
  *
  * Both sides follow the quiz rules: right = the move they pick, wrong = a random move and a +1 for the opponent.
  * A beginner gets 30%, 40% or 50% right. On Auto it's 40%, 60% or 75%: questions are picked so that about 60% are right.
@@ -71,15 +71,19 @@ const warmUps = [normal('normal'), normal('easy'), ...QuizBot.WARM_UP.map((step,
 	name: `warm-up ${i + 1}`, difficulty: 'easy', chance: QuizBot.correctChance(0, null) + step.chance,
 	team: () => QuizBot.makePlainTeam(FORMAT, step.levels),
 }))];
-const auto = rating => ({
-	name: `auto ${rating}`, difficulty: QuizBot.noiseFor(QuizBot.autoPlan(rating).strength),
-	chance: QuizBot.correctChance(QuizBot.autoPlan(rating).strength, null),
-	team: () => {
-		const { aces, levels } = QuizBot.autoPlan(rating);
-		return aces ? QuizBot.makeBotTeam(FORMAT) : QuizBot.makePlainTeam(FORMAT, levels);
-	},
-});
-const ratings = process.argv[3]?.split(',').map(Number);
+/** "1500", or "1500/1900" for math/battle */
+const auto = text => {
+	const [math, battle = math] = text.split('/').map(Number);
+	const { strength, skill } = QuizBot.autoPlan(math, battle);
+	return {
+		name: `auto ${text}`, difficulty: QuizBot.noiseFor(skill), chance: QuizBot.correctChance(strength, null),
+		team: () => {
+			const { aces, levels } = QuizBot.autoPlan(math, battle);
+			return aces ? QuizBot.makeBotTeam(FORMAT) : QuizBot.makePlainTeam(FORMAT, levels);
+		},
+	};
+};
+const ratings = process.argv[3]?.split(',');
 const rows = ratings?.map(auto) || warmUps;
 const shares = ratings ? [0.4, 0.6, 0.75] : [0.3, 0.4, 0.5];
 console.log('player:'.padEnd(14), '--knows Pokemon-- ----new to it----');

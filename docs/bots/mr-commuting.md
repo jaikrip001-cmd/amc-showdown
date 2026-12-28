@@ -26,15 +26,19 @@ Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pi
 A battle counts once you've had a problem in it, even if you leave. From the 5th on he plays as described below. The first one is easy on any
 difficulty; after that, picking **Hard** skips the rest of the warm-up.
 
-**Auto** is what you start with. He goes by your [math rating](../stats.md), which every answer against him moves:
+**Auto** is what you start with. He goes by [your two ratings](../stats.md):
 
-| Your math rating | How he plays | His aces (signature Pokémon and Peter Principal) |
-|---|---|---|
-| 1100 or less | Easy, and his team is 10% lower in level (less so up to 1400) | Never |
-| 1500 | Easy | Never |
-| 1700 | Between Easy and Normal | In 1 of 3 battles |
-| 1900 | Normal | Always |
-| 2200 or more | Hard | Always |
+| Your rating | Math rating: how often he's right, and how fast | Battle rating: his moves | Battle rating: his team |
+|---|---|---|---|
+| 1100 or less | Easy | Easy | No aces, and 10% lower in level (less so up to 1400) |
+| 1500 | Easy | Easy | No aces |
+| 1700 | Between Easy and Normal | Between Easy and Normal | Aces in 1 of 3 battles |
+| 1900 | Normal | Normal | Aces |
+| 2200 or more | Hard | Hard | Aces |
+
+His aces are his signature Pokémon and Peter Principal. Battles against him move your math rating but not your battle rating, which only ranked
+battles do. So until you've played ranked, he goes by your math rating for everything. After that your battle rating counts for more with each
+ranked battle, and in full from the 10th.
 
 On Easy, Normal and Hard he always plays the same, with his aces.
 
@@ -51,7 +55,7 @@ How he plays:
 - He thinks for 3 to 15 seconds. The AIME is harder for him than the AMC.
 - In [Blitz](../modes.md#blitz), his priority counts his answers as taking 9 to 25 seconds on Hard, 16 to 34 on Normal and 25 to 43 on Easy.
   He locks in sooner, so you don't wait for that.
-- **His signature Pokémon**: every battle after the warm-up (on Auto, from a rating of 1900), he brings one of three at random, in any format from Gen 4 on:
+- **His signature Pokémon**: every battle after the warm-up (on Auto, from a battle rating of 1900), he brings one of three at random, in any format from Gen 4 on:
   - **Tera Rabsca**, nicknamed **Daily Grind**: 120 base Sp. Atk and 150 base Speed, Psychic Surge, Twisted Spoon, Tera Psychic, Expanding Force /
     Bug Buzz / Protect / Earth Power. It Terastallizes on its first move; the rest of his team saves Tera for it.
   - **G-Max Orbeetle**, nicknamed **Heavy Burden**: 90 / 45 / 115 / 145 / 125 / 120, and the new ability **Orbital Command** (Gravity on switch-in,

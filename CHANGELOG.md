@@ -11,6 +11,13 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.17: Mr. Commuting goes by your battle rating too
+- On Auto, your **math rating** sets how often he's right and how fast he is, and your **battle rating** sets how well he picks moves, the
+  levels of his team and how often his aces come along. So being good at math doesn't get you a team you can't beat.
+- Only ranked battles move your battle rating, so until you play one he goes by your math rating for everything. After that your battle rating
+  counts for more with each ranked battle, and in full from the 10th.
+- The raid bots, and Easy, Normal and Hard, are the same as before.
+
 ### 2.14.16: Choosing a name
 - On the [UX changes](docs/ux-changes.md#21416-choosing-a-name) page.
 
