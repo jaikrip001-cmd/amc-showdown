@@ -1293,7 +1293,7 @@ export class RaidController {
 		const id = `raidq${round.num}`;
 		player.sendRoom(`|uhtml|${id}|${html}`);
 		player.sendRoom(`|uhtml|${id}t|${QuizGate.renderTimer(seconds, seconds)}`);
-		const tip = Onboarding.takeTip(player.id, { typed: true });
+		const tip = Onboarding.takeTip(player.id, { mode: 'raid', typed: true });
 		if (tip) player.sendRoom(`|uhtml|amctip|${tip}`);
 	}
 

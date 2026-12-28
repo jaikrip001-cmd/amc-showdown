@@ -5,6 +5,13 @@
 How the game looks and works to use: the setup card, problem cards, buttons, menus and the Fullscreen tab. Newest first. Every other
 update is in the [update list](../CHANGELOG.md).
 
+### 2.14.11: Tutorial catch-up
+- The 3 steps on a new player's card fit the mode they've picked: what the mode is, where its problems or teams are picked, and
+  the newer **Time** and **Invite from active** menus.
+- The tip with your first problem says what a wrong answer and **Skip** do, since the problem card doesn't anymore. It's different in
+  each mode: speed in **Blitz** and **Team Raid**, harder problems in **Skills**.
+- `/tutorial` in a battle shows the tip for that battle's mode.
+
 ### 2.12.54: Your multiplier in Skills, and tidier A to E cards
 - In **Skills**, the question card shows what your picked move hits for if you're right, next to the answers, like in Team Raid. It counts how
   hard the question is, but not crits, or items and abilities your opponent hasn't shown yet. Singles only.

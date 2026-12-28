@@ -1,6 +1,6 @@
 /**
- * Onboarding for new players: the 3-step welcome on the /amchome card, and one tip in their first battle that says what
- * the buttons on a problem do. The card itself is in chat-plugins/amc-home.
+ * Onboarding for new players: the 3-step welcome on the /amchome card, and one tip in their first battle that says what a
+ * right or wrong answer does in that mode and what the buttons on a problem do. The card itself is in chat-plugins/amc-home.
  *
  * It starts when someone picks a name this server hasn't seen: one with no line in logs/onboarding.jsonl and no saved
  * answers. Skip ends it, and /tutorial starts it again. Each step a player reaches is one line in that file, the last
@@ -75,13 +75,17 @@ export function startedBattle(userid: ID) {
 	if (getStage(userid) === 'welcome') setStage(userid, 'battle');
 }
 
+/** The rules a battle is played by, which decide what a right or wrong answer does. */
+export type TipMode = 'battle' | 'skills' | 'blitz' | 'raid';
+export function tipMode(battle: { raid: unknown, blitz: boolean, skills: boolean }): TipMode {
+	return battle.raid ? 'raid' : battle.blitz ? 'blitz' : battle.skills ? 'skills' : 'battle';
+}
 export interface TipOptions {
+	mode?: TipMode;
 	/** the answer is typed, not A to E */
 	typed?: boolean;
 	/** the problem is for switching, not for a move */
 	forSwitch?: boolean;
-	/** the card has the "Next problems from" menu */
-	levelMenu?: boolean;
 }
 /** For someone's first problem: the tip to send with it, or '' once they've had it. */
 export function takeTip(userid: ID, options: TipOptions): string {
@@ -89,10 +93,32 @@ export function takeTip(userid: ID, options: TipOptions): string {
 	setStage(userid, 'done');
 	return renderTip(options);
 }
-export function renderTip({ typed, forSwitch, levelMenu }: TipOptions = {}): string {
+/** What a miss does. The problem cards don't say it, except in Skills. */
+function missRows(mode: TipMode, forSwitch?: boolean): string[] {
+	if (forSwitch) return [`<b>Wrong</b> or <b>Skip</b>: you stay in and use a random move.`];
+	switch (mode) {
+	case 'raid':
+		return [`<b>Wrong</b>: a random move that does no damage to the boss.`, `<b>Skip</b>: a random move at half damage.`];
+	case 'skills':
+		return [`<b>Wrong</b>: a random move, usually weaker. On easier problems your opponent gets a bonus too.`,
+			`<b>Skip</b>: the same random move, and nothing for your opponent.`];
+	default:
+		return [`<b>Wrong</b>: a random move, and your opponent gets a stat boost.`, `<b>Skip</b>: a random move, no boost.`];
+	}
+}
+/** What else counts in this mode, besides being right. */
+const MODE_ROWS: Record<TipMode, string> = {
+	battle: ``,
+	skills: `<b>Harder is better</b>: the harder a problem is for you, the more damage a right answer does.`,
+	blitz: `<b>Be fast</b>: the number next to the answer box is your move's priority. The higher one goes first.`,
+	raid: `<b>Be fast</b>: the sooner you're right, the more damage your move does.`,
+};
+export function renderTip({ mode = 'battle', typed, forSwitch }: TipOptions = {}): string {
+	const levelMenu = mode === 'battle' || mode === 'skills';
 	const rows = [
 		typed ? `<b>Submit</b>: type your answer in the box first.` : `<b>A</b> to <b>E</b>: click your answer.`,
-		`<b>Skip</b>: gives up on this problem. You use a random move.`,
+		forSwitch ? `` : MODE_ROWS[mode],
+		...missRows(mode, forSwitch),
 		`<b>&#128421; Fullscreen</b>: makes the problem big. <b>Back to battle</b> brings you back here.`,
 		levelMenu ? `<b>&#9881;&#65039; Gear</b>: opens <b>Next problems from</b>, to make the next ones easier or harder.` : ``,
 		`<b>&#128681; Report</b>: tells us something is wrong with the problem.`,

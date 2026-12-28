@@ -93,6 +93,33 @@ describe('Onboarding for new players', () => {
 		assert(!welcomed(cards().at(-1)));
 	});
 
+	it('has steps that fit the mode', async () => {
+		rename(user, newName());
+		const steps = {
+			battle: ['your move goes through', 'blue <b>Problems</b> menu'], skills: ['harder problems', 'blue <b>Problems</b> menu'],
+			blitz: ['fast answers move first', 'Format &amp; team'], raid: ['3 players against', 'blue <b>Problems</b> menu'],
+		};
+		for (const mode in steps) {
+			await run(`/amchome mode ${mode}`);
+			for (const text of [...steps[mode], 'Invite from active']) {
+				assert(cards().at(-1).split('/tutorial skip')[0].includes(text), `${mode}: ${text}`);
+			}
+		}
+	});
+
+	it('has a tip that fits the mode', () => {
+		const tip = options => Onboarding.renderTip(options);
+		assert.match(tip({}), /Wrong<\/b>: a random move, and your opponent gets a stat boost/);
+		assert.match(tip({ mode: 'skills' }), /Harder is better.*Next problems from/);
+		assert.match(tip({ mode: 'blitz', typed: true }), /Be fast.*priority.*Skip/);
+		assert.match(tip({ mode: 'raid', typed: true }), /Be fast.*no damage to the boss.*half damage/);
+		for (const mode of ['blitz', 'raid']) assert(!tip({ mode }).includes('Gear'), `${mode} has no gear`);
+		for (const mode of ['battle', 'skills', 'blitz']) {
+			assert.match(tip({ mode, forSwitch: true }), /you switch!.*you stay in/);
+			assert(!tip({ mode, forSwitch: true }).includes('stat boost'));
+		}
+	});
+
 	it('comes back with /tutorial', async () => {
 		rename(user, newName());
 		await run('/tutorial skip');

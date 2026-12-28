@@ -11,6 +11,9 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.11: Tutorial catch-up
+- On the [UX changes](docs/ux-changes.md#21411-tutorial-catch-up) page.
+
 ### 2.14.10: Everything the bots say
 - The README has a **Meet the bots** part, and the pages for [Mr. Commuting](docs/bots/mr-commuting.md#what-he-says),
   [Jim Bot](docs/bots/jim-bot.md#what-jim-bot-says) and [Crackers](docs/bots/crackers.md#what-crackers-says) have every line they say.

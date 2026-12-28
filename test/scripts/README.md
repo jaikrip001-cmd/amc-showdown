@@ -49,6 +49,7 @@ The question data has to be in `data/famat`, `data/mathcounts` and `data/aime` f
 | `elo-ranked/ratings-speed` | | Times rating 100,000 answers |
 | `onboarding/make-sample-amc-data.py` | | Makes 25 made-up AMC problems in the folder you give it. Needs Python and Pillow |
 | `onboarding/walkthrough` | S | A new player's first visit, from the guest card to the tutorial. The name in it has to be new to the server |
+| `onboarding/modes` | S | Pictures of a new player's card and first-problem tip in all four modes. Needs AMC, MATHCOUNTS and FAMAT Team data |
 | `quiz-bot/dunce-cap`, `dunce-cap-formats` | | What Dunce Cap does, and which formats refuse it |
 | `quiz-bot/champions-sets`, `champions-team-size` | | Champions sets and team size rules |
 | `quiz-bot/bot-teams` | | A team for Mr. Commuting in 7 formats |

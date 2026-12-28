@@ -159,10 +159,26 @@ function step(userid: string, num: number) {
 	return `<span style="display:inline-block;width:20px;line-height:20px;border-radius:10px;background:${WELCOME_COLOR};` +
 		`color:#fff;text-align:center;font-weight:bold">${num}</span> `;
 }
+/** What each mode is, in a new player's first step: it changes with the mode they've picked. */
+const MODE_INTROS: Record<Mode, string> = {
+	battle: `<b>1v1 Battle</b>: get the problem right and your move goes through.`,
+	skills: `<b>Skills</b>: harder problems make your moves hit harder.`,
+	blitz: `<b>Blitz</b>: ${QuizGate.BLITZ_SECONDS} seconds for each problem, and fast answers move first.`,
+	raid: `<b>Team Raid</b>: 3 players against one big boss.`,
+};
 /** The 3 steps, at the top of a new player's card until their first battle. */
 function welcomeSteps(userid: string) {
-	const steps = [`Pick a mode.`, `Pick your problems.`,
-		`Press the <b>green</b> button to play people, or the <b>purple &#129302;</b> one to play bots right away.`];
+	const { mode } = getState(userid);
+	const lobby = mode === 'raid' ? TeamRaid.findLobby(userid as ID) : null;
+	const inLobby = !!lobby && lobby.host !== userid;
+	const steps = [
+		`Pick a mode. ${MODE_INTROS[mode]}`,
+		inLobby ? `The host picks the problems.` : mode === 'blitz' ? `Pick a random team or your own in <b>Format &amp; team</b>.` :
+		`Pick your problems in the blue <b>Problems</b> menu. Want longer for each one? Change <b>Time</b>.`,
+		lobby ? `The raid starts when all 3 players are in. <b>Show raid card</b> has the details.` :
+		`Press the <b>green</b> button to play people, or the <b>purple &#129302;</b> one to play bots right away. ` +
+		`Friend online? Use <b>Invite from active</b>.`,
+	];
 	return `<div style="margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(128,128,128,0.35)">` +
 		`<b style="font-size:12pt">&#128075; Welcome, ${esc(Users.get(userid)?.name || userid)}! Start your first battle:</b>` +
 		steps.map((text, i) => `<div style="margin-top:4px">${step(userid, i + 1)}${text}</div>`).join('') +
@@ -974,14 +990,14 @@ export const commands: Chat.ChatCommands = {
 			const typed = player.quiz ? player.quiz.question.typed : !!raid || blitz ||
 				['target', 'aime'].includes(QuizGate.getLevel(user.id));
 			const forSwitch = player.quiz?.forSwitch;
-			return this.sendReply(`|uhtml|amctip|${Onboarding.renderTip({ typed, forSwitch, levelMenu: !raid && !blitz })}`);
+			return this.sendReply(`|uhtml|amctip|${Onboarding.renderTip({ mode: Onboarding.tipMode(room.battle), typed, forSwitch })}`);
 		}
 		Onboarding.setStage(user.id, 'welcome');
 		return this.parse('/amchome');
 	},
 	tutorialhelp: [
 		`/tutorial - Show the 3 steps for new players on your /amchome card again, and the tip in your next battle.`,
-		`In a battle, it shows what the buttons on a problem do.`,
+		`In a battle, it shows what a right or wrong answer does in that mode, and what the buttons on a problem do.`,
 	],
 	/** Search with one of your own teams. The buttons of both windows come back here (see /accept, /reject and /challenge). */
 	async findopponent(target, room, user, connection) {
