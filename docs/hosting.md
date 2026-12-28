@@ -89,6 +89,7 @@ and diagrams survive. The short version:
 | `tools/ratings.js` | New: lists every player's or question's rating as a CSV |
 | `tools/backup.py` | New: nightly backup to Google Drive |
 | `sim/raid-boss-ai.ts` | New: how the raid boss picks its moves |
+| `server/bot-names.ts`, `server/users.ts` | New: the bots' names, which players can't take |
 | `server/raid-bots.ts` | New: the teammate bots Jim Bot and Crackers, how often they're right and how long they think |
 | `server/raid-bot-teams.ts` | New: the teams they pick from |
 | `server/raid-bot-chat.ts` | New: what they say during the battle |

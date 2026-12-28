@@ -31,7 +31,7 @@ const MODES: Record<QuizMode, ModeInfo> = {
 		own: { gen9ou: QuizGate.BLITZ_CHOSEN_FORMAT_ID, gen9randombattle: QuizGate.BLITZ_FORMAT_ID },
 	},
 };
-const MODE_IDS = Object.keys(MODES) as QuizMode[];
+export const MODE_IDS = Object.keys(MODES) as QuizMode[];
 
 /** The format to play for this one in Skills or Blitz. One that has a mode already stays as it is. */
 export function modeFormat(formatid: string, mode: QuizMode): string {

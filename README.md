@@ -10,7 +10,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.14.13** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
+**Current version: 2.14.14** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
 
 ## Contents
 - [Battles](#battles)

@@ -46,6 +46,7 @@ const PERMALOCK_CACHE_TIME = 30 * 24 * 60 * 60 * 1000; // 30 days
 const DEFAULT_TRAINER_SPRITES = [1, 2, 101, 102, 169, 170, 265, 266];
 
 import { Utils, type ProcessManager } from '../lib';
+import * as BotNames from './bot-names';
 import {
 	Auth, GlobalAuth, PLAYER_SYMBOL, HOST_SYMBOL, type RoomPermission, type GlobalPermission,
 } from './user-groups';
@@ -762,6 +763,9 @@ export class User extends Chat.MessageContext {
 
 		if (!userid) {
 			this.send(`|nametaken||Your name contains a banned word.`);
+			return false;
+		} else if (BotNames.isReserved(userid)) {
+			this.send(`|nametaken|${name}|The name "${name}" belongs to this server's bots. Please choose another one.`);
 			return false;
 		} else {
 			if (userid === this.id && !newlyRegistered) {

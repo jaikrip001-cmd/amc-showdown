@@ -567,6 +567,7 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `server/team-raid.ts` (new), `server/chat-plugins/team-raid.ts` (new), the two Team Raid formats in
   `config/formats.ts`, `>raidmult` in `sim/battle-stream.ts`, and raid hooks in `server/room-battle.ts`
 - `server/raid-bots.ts`, `server/raid-bot-teams.ts`, `server/raid-bot-chat.ts`, `sim/raid-teammate-ai.ts` (new): the teammate bots, and `>raidteammate` in `sim/battle-stream.ts`
+- `server/bot-names.ts` (new): the names players can't take (the bots', the raid boss's and the challenge windows'), checked in `server/users.ts`
 - `tools/amc-importer/`: scripts that crop the PDFs into problem images and parse the answer keys
 - `tools/famat-importer/`: the same for FAMAT Individual and Team tests (text PDFs, and scans through Tesseract OCR)
 - `tools/backup.py` (new): nightly backup to Google Drive. See [Backups](#backups)

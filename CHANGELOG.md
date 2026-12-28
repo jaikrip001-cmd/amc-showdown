@@ -11,6 +11,9 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.14: The bots' names are taken
+- Players can't log in as Mr. Commuting, Jim Bot, Crackers or Raid Boss anymore. Someone who tries is asked to choose another name.
+
 ### 2.14.13: Mr. Commuting warms up
 - He has far fewer Ubers, for everyone. In random formats he gets a normal random team like yours plus his aces, instead of teammates picked
   to go with them. In other formats he brings at most 2 Ubers or AG Pokémon besides his signature Pokémon.
