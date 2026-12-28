@@ -11,6 +11,12 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.12: An easier first battle
+- Mr. Commuting goes easy on you in your first battle against him, on any difficulty: he gets fewer problems right, plays loosely, leaves his
+  signature Pokémon at home, and his team is about 10 levels lower. After that he's his usual self.
+- In simulated Random Battles, a beginner who gets 30 to 50% of their problems right wins 8 to 9 of 10 now, instead of about 1 of 10 on Normal.
+- The end of that battle says so, and which difficulty comes next.
+
 ### 2.14.11: Tutorial catch-up
 - On the [UX changes](docs/ux-changes.md#21411-tutorial-catch-up) page.
 

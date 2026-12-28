@@ -54,6 +54,7 @@ The question data has to be in `data/famat`, `data/mathcounts` and `data/aime` f
 | `quiz-bot/champions-sets`, `champions-team-size` | | Champions sets and team size rules |
 | `quiz-bot/bot-teams` | | A team for Mr. Commuting in 7 formats |
 | `quiz-bot/bot-battle` | | A whole battle against him: `<format> <Rabsca, Orbeetle or Heracross>` |
+| `quiz-bot/first-battle-sim` | | How often a beginner beats Mr. Commuting on Normal, on Easy and in their first battle. `200` battles for each number |
 | `quiz-bot/avatar` | S | Prints his avatar |
 | `raid-bots/raid-sim`, `raid-sim-chat`, `raid-sim-healing` | | Whole raids: wins, turns, moves, chat lines and healing. `bots 60`, and `v` after it prints a battle |
 | `raid-bots/teammate-moves`, `support-targets` | | What the teammate AI picks, and which targets support moves accept |

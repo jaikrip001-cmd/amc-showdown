@@ -96,6 +96,83 @@ describe(`Mr. Commuting's Serperior`, () => {
 	}
 });
 
+describe(`A player's first battle against Mr. Commuting`, () => {
+	const QuizAnswers = require('../../dist/server/quiz-answers');
+	const QuizHistory = require('../../dist/server/quiz-history');
+	const answer = (userid, more) => {
+		const saved = { time: 1, userid, qid: 'amc-1', picked: 'A', result: 'wrong', ms: 9000, mode: 'bot', ...more };
+		for (const listener of QuizAnswers.onSaved) listener(saved);
+	};
+	let user, room;
+	before(() => {
+		QuizHistory.historyOf('');
+	});
+	after(() => {
+		QuizHistory.reload();
+	});
+	afterEach(() => {
+		room?.destroy();
+		user?.disconnectAll();
+		user?.destroy();
+		room = user = null;
+	});
+
+	it('is over once they have answered a problem in one', () => {
+		assert(QuizBot.isFirstBattle('firsttimer'));
+		answer('firsttimer', { mode: '1v1' });
+		answer('firsttimer', { mode: 'blitz' });
+		answer('firsttimer', { result: 'unanswered' });
+		assert(QuizBot.isFirstBattle('firsttimer'), 'battles against people do not count, nor does leaving at once');
+		answer('firsttimer');
+		assert(!QuizBot.isFirstBattle('firsttimer'));
+		answer('firstblitz', { mode: 'blitz', vsBot: true });
+		assert(!QuizBot.isFirstBattle('firstblitz'));
+	});
+
+	it('has a weaker team in any format', () => {
+		const signatures = QuizBot.SIGNATURES.map(sig => sig.set.name);
+		for (const [format, top] of [
+			['gen9randombattle', 88], ['gen1randombattle', 88], ['gen9ou', 88], ['gen9vgc2025regi', 44],
+			['gen9amcrandomskills', 88], ['gen9randomdoublesbattle', 88],
+		]) {
+			for (let i = 0; i < 5; i++) {
+				const { team, signature } = QuizBot.makeFirstBattleTeam(format);
+				const sets = Teams.unpack(team);
+				assert.equal(signature, null);
+				assert.equal(sets.length, 6, format);
+				for (const set of sets) {
+					assert(set.level >= 1 && set.level <= top, `${format}: ${set.species} is level ${set.level}`);
+					assert(!signatures.includes(set.name) && set.item !== 'Dunce Cap');
+				}
+			}
+		}
+	});
+
+	it('is played on Easy, says so at the end, and the next one is normal', async () => {
+		user = makeUser('First Battler');
+		Users.users.set(user.id, user);
+		const start = async () => {
+			const before = new Set(Rooms.rooms.keys());
+			assert.equal(await QuizBot.startBotBattle(user, user.connections[0], 'hard'), null);
+			room = [...Rooms.rooms.values()].find(r => r.battle && !before.has(r.roomid));
+			return room.battle.quizBot;
+		};
+		let bot = await start();
+		assert.deepEqual([bot.firstBattle, bot.level, bot.difficulty, bot.signature], [true, 'easy', 'hard', null]);
+		const restored = QuizBot.QuizBotController.load(room.battle, JSON.parse(JSON.stringify(bot.save())));
+		assert(restored.firstBattle, 'also after a restart');
+		bot.answered = 3;
+		bot.end();
+		assert.match(room.log.log.join('\n'), /got 0 of 3 problems right\.<br \/>He went easy on you .* Next time he plays on Hard/);
+		room.destroy();
+
+		answer(user.id);
+		bot = await start();
+		assert.deepEqual([bot.firstBattle, bot.level], [false, 'hard']);
+		assert(bot.signature);
+	});
+});
+
 describe('Battle announcements in the lobby', () => {
 	const old = Config.reportbattles;
 	let lobby, user, room;

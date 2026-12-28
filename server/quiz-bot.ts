@@ -11,6 +11,7 @@
  *   level or division, and how late the problem is on its test (later problems are harder).
  * - Right: it uses the move the raid boss AI (sim/raid-boss-ai.ts) picks. Easy plays loosely, Hard sharply.
  * - Wrong: a random legal move, and the player's active Pokemon gets a random +1, just like a player's miss.
+ * In a player's first battle against him he goes easy on them, whatever the difficulty (see FIRST_BATTLE).
  * When one of its Pokemon faints it sends in the one that hits hardest, and it Terastallizes when that pays off.
  * What he says during the battle is in server/quiz-bot-chat.ts.
  */
@@ -19,6 +20,7 @@ import { Teams } from '../sim/teams';
 import { QuizBotChat } from './quiz-bot-chat';
 import * as BlitzPriority from './blitz-priority';
 import * as QuizGate from './quiz-gate';
+import * as QuizHistory from './quiz-history';
 import * as QuizSkills from './quiz-skills';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
 
@@ -51,6 +53,17 @@ const DIVISION_SHIFT: Record<string, number> = {
 	'Algebra I': 0.05, 'Geometry': 0.05, 'Theta': 0, 'Algebra II': 0,
 	'Precalculus': -0.05, 'Statistics': -0.05, 'Calculus': -0.1,
 };
+
+/**
+ * A player's first battle against him: he plays like Easy, is right less often, brings no signature Pokemon, and his
+ * team is at a lower level. A beginner who gets 30 to 50% of their problems right then wins about 9 in 10 Random
+ * Battles, and about 1 in 10 on Normal (test/scripts/quiz-bot/first-battle-sim.js).
+ */
+export const FIRST_BATTLE = { chance: -0.2, levels: 0.88 };
+/** Has this player never answered a problem in a battle against him? */
+export function isFirstBattle(userid: string) {
+	return !QuizHistory.historyOf(userid).answers.some(answer => answer.mode === 'bot' || answer.vsBot);
+}
 
 const prefs = new Map<string, Difficulty>();
 export function parseDifficulty(text: string): Difficulty | null {
@@ -374,9 +387,31 @@ export function makeBotTeam(
 	return null;
 }
 
+/** His team for a player's first battle: no signature, no Dunce Cap (it would reward his misses), and lower levels. */
+export function makeFirstBattleTeam(formatid: string): BotTeam | null {
+	const format = Dex.formats.get(formatid);
+	const made = makeBotTeam(formatid, 40, null);
+	if (!made) return null;
+	let team: PokemonSet[] | null;
+	try {
+		team = made.team ? Teams.unpack(made.team) : Teams.generate(format);
+	} catch {
+		return made;
+	}
+	if (!team?.length) return made;
+	const sets = team.map(set => ({
+		...set, item: set.item === 'Dunce Cap' ? 'Leftovers' : set.item,
+		level: Math.max(1, Math.round((set.level || format.ruleTable?.defaultLevel || 100) * FIRST_BATTLE.levels)),
+	}));
+	return { team: Teams.pack(sets), signature: null };
+}
+
 export class QuizBotController {
 	readonly battle: RoomBattle;
+	/** what the player picked; `level` is how he plays */
 	readonly difficulty: Difficulty;
+	/** the player's first battle against him, so he goes easy on them */
+	readonly firstBattle: boolean;
 	/** the human player, whose level and FAMAT setting the bot's problems come from */
 	readonly opponentId: ID;
 	readonly asked = new Set<string>();
@@ -387,9 +422,10 @@ export class QuizBotController {
 	/** what he says during the battle */
 	readonly chat: QuizBotChat;
 	constructor(battle: RoomBattle, difficulty: Difficulty, opponentId: ID, signature: Signature | null = null,
-		slot: SideID = 'p2', restored = false) {
+		slot: SideID = 'p2', restored = false, firstBattle = false) {
 		this.battle = battle;
 		this.difficulty = difficulty;
+		this.firstBattle = firstBattle;
 		this.opponentId = opponentId;
 		this.signature = signature;
 		this.chat = new QuizBotChat(slot, signature, () => battle.endType === 'forfeit');
@@ -402,16 +438,21 @@ export class QuizBotController {
 			void battle.stream.write(`>quizbotsig ${slot} ${JSON.stringify(info)}`);
 		}
 	}
+	/** the difficulty he plays at */
+	get level(): Difficulty {
+		return this.firstBattle ? 'easy' : this.difficulty;
+	}
 	/** For a restart (see battle-saves). If he's thinking, he starts over with another problem. */
 	save() {
 		return {
 			difficulty: this.difficulty, opponentId: this.opponentId, slot: this.chat.slot as SideID, asked: [...this.asked],
 			right: this.right, answered: this.answered, signature: this.signature?.species || null,
+			firstBattle: this.firstBattle,
 		};
 	}
 	static load(battle: RoomBattle, saved: ReturnType<QuizBotController['save']>) {
 		const signature = SIGNATURES.find(sig => sig.species === saved.signature) || null;
-		const bot = new QuizBotController(battle, saved.difficulty, saved.opponentId, signature, saved.slot, true);
+		const bot = new QuizBotController(battle, saved.difficulty, saved.opponentId, signature, saved.slot, true, !!saved.firstBattle);
 		for (const id of saved.asked) bot.asked.add(id);
 		bot.right = saved.right;
 		bot.answered = saved.answered;
@@ -441,8 +482,8 @@ export class QuizBotController {
 				QuizGate.pickBlitzQuestion(this.opponentId, this.asked) :
 				QuizGate.pickQuestion(this.opponentId, this.asked);
 		} catch {}
-		const chance = correctChance(this.difficulty, q);
-		const right = Math.random() < chance;
+		const chance = correctChance(this.level, q);
+		const right = Math.random() < chance + (this.firstBattle ? FIRST_BATTLE.chance : 0);
 		// Skills: he has no math rating, so how hard a question is for him is his own chance of getting it
 		const tier = this.battle.skills ? QuizSkills.tierFor(chance) : undefined;
 		// the bot's request stays open while it thinks, so the player can still Cancel their own move
@@ -457,7 +498,7 @@ export class QuizBotController {
 				if (this.battle.blitz && q) {
 					// how hard it is for the player he's up against, so that being good at math doesn't make him slower than you
 					const worth = QuizSkills.tierFor(QuizSkills.chanceFor(this.opponentId, q));
-					const ms = blitzMs(this.difficulty);
+					const ms = blitzMs(this.level);
 					void this.battle.stream.write(`>quizpriority ${player.slot} ${BlitzPriority.answerPriority(worth, ms)} ${ms} ${worth.name}`);
 				}
 				this.commit(player, request.rqid, null);
@@ -467,7 +508,7 @@ export class QuizBotController {
 			if (tier) this.battle.sendSkill(player, 'wrong', tier);
 			else void this.battle.stream.write(`>quizresult ${player.slot} wrong ${QuizGate.pickBoostStat()}`);
 			this.commit(player, request.rqid, random);
-		}, thinkMs(this.difficulty, q));
+		}, thinkMs(this.level, q));
 	}
 
 	/** Lock in a choice: a given one (the random move after a miss), or the AI's pick from inside the battle. */
@@ -476,7 +517,7 @@ export class QuizBotController {
 		if (request.rqid !== rqid || request.isWait !== false) return;
 		request.isWait = true;
 		request.choice = choice || 'quizbot';
-		const ai = `>quizbot ${player.slot} ${this.difficulty}${this.signatureArg()}`;
+		const ai = `>quizbot ${player.slot} ${this.level}${this.signatureArg()}`;
 		void this.battle.stream.write(choice ? `>${player.slot} ${choice}` : ai);
 	}
 
@@ -489,9 +530,12 @@ export class QuizBotController {
 	end() {
 		this.stop();
 		if (!this.answered) return;
+		const name = difficultyName(this.difficulty);
+		const next = `He went easy on you for your first battle. Next time he plays on ${name}` +
+			`${this.difficulty === 'easy' ? '' : `, or pick Easy on your card`}.`;
 		this.battle.room.add(`|html|<div class="infobox"><b>${BOT_NAME}</b> ` +
-			`(${difficultyName(this.difficulty)}) got ${this.right} of ${this.answered} problem` +
-			`${this.answered === 1 ? '' : 's'} right.</div>`).update();
+			`${this.firstBattle ? '' : `(${name}) `}got ${this.right} of ${this.answered} problem` +
+			`${this.answered === 1 ? '' : 's'} right.${this.firstBattle ? `<br />${next}` : ''}</div>`).update();
 	}
 }
 
@@ -522,7 +566,8 @@ export async function startBotBattle(
 	} else if (Rooms.global.lockdown) {
 		return `The server is restarting. Try again in a few minutes.`;
 	}
-	const botTeam = makeBotTeam(format.id);
+	const firstBattle = isFirstBattle(user.id);
+	const botTeam = firstBattle ? makeFirstBattleTeam(format.id) : makeBotTeam(format.id);
 	if (!botTeam) {
 		return `${BOT_NAME} couldn't build a legal team for ${format.name}. Try another format, like [Gen 9] OU.`;
 	}
@@ -530,7 +575,7 @@ export async function startBotBattle(
 	const room = Rooms.createBattle({
 		format: formatid,
 		players: [{ user, team, rating: 0, hidden: ready?.settings.hidden, inviteOnly: ready?.settings.inviteOnly }],
-		quizBot: { difficulty, team: botTeam.team, signature: botTeam.signature },
+		quizBot: { difficulty, team: botTeam.team, signature: botTeam.signature, firstBattle },
 		challengeType: 'challenge',
 		rated: 0,
 	} as any);

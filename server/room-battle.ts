@@ -601,7 +601,7 @@ export interface RoomBattleOptions {
 	/** Team Raid: Standard or Speed Priority; defaults to the first player's /raid mode */
 	raidMode?: TeamRaid.GameMode;
 	/** 1v1 quiz bot: the server plays the last slot as Mr. Commuting */
-	quizBot?: { difficulty: QuizBot.Difficulty, team?: string, signature?: QuizBot.Signature | null };
+	quizBot?: { difficulty: QuizBot.Difficulty, team?: string, signature?: QuizBot.Signature | null, firstBattle?: boolean };
 	/** A battle saved before a restart (see battle-saves), with the simulator that has already played it again */
 	saved?: { state: SavedState, stream: Streams.ObjectReadWriteStream<string> };
 }
@@ -756,7 +756,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				bot.knownActive = true;
 				bot.hasTeam = true;
 				this.quizBot = new QuizBot.QuizBotController(this, options.quizBot.difficulty,
-					options.players[0]?.user?.id || '' as ID, options.quizBot.signature, bot.slot);
+					options.players[0]?.user?.id || '' as ID, options.quizBot.signature, bot.slot, false,
+					options.quizBot.firstBattle);
 				continue;
 			}
 			const player = this.addPlayer(p?.user || null, p || null);
@@ -1077,7 +1078,8 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		QuizAnswers.saveAnswer({
 			userid: quiz.userid, qid: quiz.question.id, picked, result, ms: Date.now() - quiz.startAt,
 			readMs: QuizAnswers.readMs(QuizGate.imageBytes(quiz.question)), mode: this.blitz ? 'blitz' : this.quizBot ? 'bot' : '1v1',
-			...(quiz.forSwitch ? { forSwitch: true } : {}), ...(quiz.moreTime ? { moreTime: true } : {}), battle: QuizAnswers.battleId(this.roomid),
+			...(quiz.forSwitch ? { forSwitch: true } : {}), ...(quiz.moreTime ? { moreTime: true } : {}),
+			...(this.blitz && this.quizBot ? { vsBot: true } : {}), battle: QuizAnswers.battleId(this.roomid),
 		});
 	}
 	clearQuiz(player: RoomBattlePlayer) {

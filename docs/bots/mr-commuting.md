@@ -14,6 +14,10 @@ Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pi
   formats need no team; for the others he brings a legal team of his own. Typing `/challenge Mr. Commuting` (or
   `/challenge Mr. Commuting, gen9ou`) or clicking his name and **Challenge** does the same.
 
+**Your first battle** against him is easier, whatever the difficulty: he gets only about 1 in 4 problems right, picks moves loosely, brings no
+signature Pokémon, and his team is 12% lower in level (about 10 levels). It counts once you've had a problem in it, even if you leave. After it he
+plays as described below.
+
 How he plays:
 - He looks like Larry, the tired salaryman from Scarlet and Violet. His full name is Tired O. Commuting.
 - He talks during the battle, mostly about his commute, at most 2 lines a turn, plus lines of their own for his signature Pokémon. [Every line is below](#what-he-says).
@@ -27,7 +31,7 @@ How he plays:
 - He thinks for 3 to 15 seconds. The AIME is harder for him than the AMC.
 - In [Blitz](../modes.md#blitz), his priority counts his answers as taking 9 to 25 seconds on Hard, 16 to 34 on Normal and 25 to 43 on Easy.
   He locks in sooner, so you don't wait for that.
-- **His signature Pokémon**: every battle he brings one of three at random, in any format from Gen 4 on (the rest
+- **His signature Pokémon**: every battle after your first, he brings one of three at random, in any format from Gen 4 on (the rest
   of his team is built around it from its partner list, then random):
   - **Tera Rabsca**, nicknamed **Daily Grind**: 120 base Sp. Atk and 150 base Speed, Psychic Surge, Twisted Spoon, Tera Psychic, Expanding Force /
     Bug Buzz / Protect / Earth Power. It Terastallizes on its first move; the rest of his team saves Tera for it.

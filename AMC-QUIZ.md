@@ -67,6 +67,9 @@ minus damage taken from it, always brings the signature (bring-6-pick-4/3 format
 - Easy shakes its move scores up a lot, Hard barely. It Terastallizes for a clearly better hit (or on its last
   Pokémon), and when one of its Pokémon faints it sends in the one whose best attack does the most to yours. In
   doubles it picks a move and target for each active Pokémon (one Tera per side; ally moves go to its partner).
+- A player's first battle against him is easier (`FIRST_BATTLE` in `server/quiz-bot.ts`): he plays like Easy with another -20% on his
+  chance of a right answer, has no signature Pokémon, and his team's levels are multiplied by 0.88. It's their first until they have a saved
+  answer from a battle with him, so it needs no log of its own. `test/scripts/quiz-bot/first-battle-sim.js` measures how often a beginner wins.
 - At the end the battle says how many problems it got right.
 - Chat: he comments on answers, faints, big hits and so on, at most 2 lines a turn, and on his life after 3 quiet turns. The
   lines and how often he says them are in `server/quiz-bot-chat.ts`. His signature Pokémon's first entrance and its power
@@ -388,6 +391,7 @@ out from them.
 | `ms`, `readMs` | How long the question was up, and the shortest time it takes to read it |
 | `mode` | `1v1`, `bot`, `blitz`, `raid`, `meteor` (Team Meteor) or `study` (Study mode, which no rating counts) |
 | `forSwitch` | `true` for an easy question for switching out (missing otherwise) |
+| `vsBot` | `true` for Blitz against Mr. Commuting (missing otherwise, and before Update 2.14.12) |
 | `battle` | The battle it was asked in (missing before Update 2.6.0) |
 
 Two checks decide which answers say something about a question. They are worked out from the saved lines, never saved
