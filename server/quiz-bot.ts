@@ -1,7 +1,7 @@
 /**
  * 1v1 quiz bot: practice AMC or FAMAT quiz battles alone.
  *
- * `/quizbot [easy|normal|hard]` starts a Gen 9 Random Battle against "Mr. Commuting", a server-run player.
+ * `/quizbot [auto|easy|normal|hard]` starts a Gen 9 Random Battle against "Mr. Commuting", a server-run player.
  * Any two-player format works: `/quizbot hard, gen9vgc2025regi`, or challenge "Mr. Commuting" from the client in
  * any format with your own team. For bring-your-own-team formats the bot builds a legal team from random-battle
  * sets (see makeBotTeam). The player gets the usual problem before every move. The bot plays by the
@@ -21,6 +21,7 @@ import { QuizBotChat } from './quiz-bot-chat';
 import * as BlitzPriority from './blitz-priority';
 import * as QuizGate from './quiz-gate';
 import * as QuizHistory from './quiz-history';
+import * as QuizRatings from './quiz-ratings';
 import * as QuizSkills from './quiz-skills';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
 
@@ -31,17 +32,32 @@ export const BOT_ID = 'mrcommuting';
 export const BOT_AVATAR = 'larry';
 export const DEFAULT_FORMAT = 'gen9randombattle';
 
-export type Difficulty = 'easy' | 'normal' | 'hard';
-export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
+/** what the player picks; auto = by their math rating (see autoPlan) */
+export type Difficulty = 'auto' | 'easy' | 'normal' | 'hard';
+export const DIFFICULTIES: Difficulty[] = ['auto', 'easy', 'normal', 'hard'];
+/** How well he plays: 0 = Easy, 1 = Normal, 2 = Hard, and anything between. */
+export type Strength = number;
+const STRENGTH = { easy: 0, normal: 1, hard: 2 };
+/** The value at this strength, from the ones for Easy, Normal and Hard. */
+function at(strength: Strength, values: [number, number, number]) {
+	const s = Math.min(Math.max(strength, 0), 2);
+	const i = Math.min(Math.floor(s), 1);
+	return values[i] + (values[i + 1] - values[i]) * (s - i);
+}
 /** chance of a right answer on an average problem */
-const BASE_CHANCE: Record<Difficulty, number> = { easy: 0.45, normal: 0.65, hard: 0.85 };
-/** share of the problem's time limit the bot spends thinking */
-const THINK_SHARE: Record<Difficulty, [number, number]> = { easy: [0.2, 0.4], normal: [0.12, 0.3], hard: [0.08, 0.2] };
+const BASE_CHANCE: [number, number, number] = [0.45, 0.65, 0.85];
+/** how loosely he picks moves (`noise` in sim/raid-boss-ai.ts) */
+const NOISE: [number, number, number] = [0.9, 0.45, 0.15];
+export function noiseFor(strength: Strength) {
+	return at(strength, NOISE).toFixed(3);
+}
+/** share of the problem's time limit the bot spends thinking: the shortest and the longest */
+const THINK_SHARE: [number, number, number][] = [[0.2, 0.12, 0.08], [0.4, 0.3, 0.2]];
 /**
  * Blitz: the share of the 45 seconds his answer counts as having taken, for his priority. It's what a person might
  * need. He locks in sooner than that, so that nobody waits for him.
  */
-const BLITZ_SHARE: Record<Difficulty, [number, number]> = { easy: [0.55, 0.95], normal: [0.35, 0.75], hard: [0.2, 0.55] };
+const BLITZ_SHARE: [number, number, number][] = [[0.55, 0.35, 0.2], [0.95, 0.75, 0.55]];
 const THINK_MIN_MS = 3000;
 const THINK_MAX_MS = 15000;
 
@@ -80,16 +96,55 @@ export function warmUpFor(userid: string, difficulty: Difficulty) {
 	return played >= WARM_UP.length || (played && difficulty === 'hard') ? 0 : played + 1;
 }
 
+/** How he plays one battle. */
+export interface Plan {
+	strength: Strength;
+	/** what his team's levels are multiplied by; only without aces */
+	levels: number;
+	/** he brings his signature Pokemon, and sometimes Peter Principal */
+	aces: boolean;
+}
+/** Where `value` is between two numbers, from 0 (at `from` or below) to 1 (at `to` or above). */
+function between(value: number, from: number, to: number) {
+	return Math.min(Math.max((value - from) / (to - from), 0), 1);
+}
+/**
+ * Auto: his plan against a player with this math rating. He's at Easy up to 1500, with lower levels below 1400 (10%
+ * lower at 1100), Normal at 1900 and Hard from 2200. Aces come in more and more of his battles from 1600, and in all from
+ * 1900. A new player's rating starts at 1500, where he's like the last warm-up battle.
+ */
+export function autoPlan(rating: number, rng: () => number = Math.random): Plan {
+	const aces = rng() < between(rating, 1600, 1900);
+	return {
+		strength: between(rating, 1500, 1900) + between(rating, 1900, 2200), aces,
+		levels: aces ? 1 : 0.9 + 0.1 * between(rating, 1100, 1400),
+	};
+}
+/** His plan for a battle with this player. Like the odds in Skills, a rating set by an admin doesn't change it. */
+export function planFor(userid: string, difficulty: Difficulty, warmUp = 0): Plan {
+	if (warmUp) return { strength: STRENGTH.easy, levels: WARM_UP[warmUp - 1].levels, aces: false };
+	if (difficulty !== 'auto') return { strength: STRENGTH[difficulty], levels: 1, aces: true };
+	return autoPlan(QuizRatings.realRating(QuizRatings.ratings().player(userid), 'math').rating);
+}
+/** "Normal", or "between Easy and Normal" */
+export function strengthName(strength: Strength) {
+	const names = ['Easy', 'Normal', 'Hard'];
+	const near = Math.round(strength);
+	if (Math.abs(strength - near) <= 0.2) return `about ${names[near]}`;
+	return `between ${names[Math.floor(strength)]} and ${names[Math.ceil(strength)]}`;
+}
+
 const prefs = new Map<string, Difficulty>();
 export function parseDifficulty(text: string): Difficulty | null {
 	const id = toID(text);
+	if (['auto', 'a', 'rating'].includes(id)) return 'auto';
 	if (['easy', 'e', '1'].includes(id)) return 'easy';
 	if (['normal', 'medium', 'n', 'm', '2'].includes(id)) return 'normal';
 	if (['hard', 'h', '3'].includes(id)) return 'hard';
 	return null;
 }
 export function getDifficulty(userid: string): Difficulty {
-	return prefs.get(userid) || 'normal';
+	return prefs.get(userid) || 'auto';
 }
 export function setDifficulty(userid: string, difficulty: Difficulty) {
 	prefs.set(userid, difficulty);
@@ -98,9 +153,9 @@ export function difficultyName(difficulty: Difficulty) {
 	return difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
 }
 
-/** How likely the bot is to get this problem right (no problem data: just the difficulty). */
-export function correctChance(difficulty: Difficulty, q: QuizGate.QuizQuestion | null): number {
-	let chance = BASE_CHANCE[difficulty];
+/** How likely the bot is to get this problem right (no problem data: just how strong he is). */
+export function correctChance(strength: Strength, q: QuizGate.QuizQuestion | null): number {
+	let chance = at(strength, BASE_CHANCE);
 	if (q) {
 		const famat = q.contest === 'famat';
 		const total = q.of || (famat ? 30 : 25);
@@ -112,15 +167,15 @@ export function correctChance(difficulty: Difficulty, q: QuizGate.QuizQuestion |
 	return Math.min(Math.max(chance, 0.05), 0.97);
 }
 
-export function thinkMs(difficulty: Difficulty, q: QuizGate.QuizQuestion | null, rng: () => number = Math.random) {
+export function thinkMs(strength: Strength, q: QuizGate.QuizQuestion | null, rng: () => number = Math.random) {
 	const seconds = q ? QuizGate.secondsFor(q) : QuizGate.QUIZ_SECONDS;
-	const [lo, hi] = THINK_SHARE[difficulty];
+	const [lo, hi] = THINK_SHARE.map(share => at(strength, share));
 	const ms = seconds * 1000 * (lo + (hi - lo) * rng());
 	return Math.round(Math.min(Math.max(ms, THINK_MIN_MS), THINK_MAX_MS));
 }
 
-export function blitzMs(difficulty: Difficulty, rng: () => number = Math.random) {
-	const [lo, hi] = BLITZ_SHARE[difficulty];
+export function blitzMs(strength: Strength, rng: () => number = Math.random) {
+	const [lo, hi] = BLITZ_SHARE.map(share => at(strength, share));
 	return Math.round(QuizGate.BLITZ_SECONDS * 1000 * (lo + (hi - lo) * rng()));
 }
 
@@ -339,7 +394,8 @@ export interface BotTeam {
 /**
  * The bot's team. In random formats it's the format's own random team with his aces put in: a random signature, and
  * sometimes Serperior. Other formats get a signature, then partners and fillers (at most MAX_UBERS Ubers and AG Pokemon)
- * from random-battle sets of the same mod or gen, at the format's level, each checked with the format's validator and then as a team; the signature itself skips the checks.
+ * from random-battle sets of the same mod or gen, at the format's level, each checked with the format's validator and
+ * then as a team; the signature itself skips the checks.
  * null if no legal team was found.
  */
 export function makeBotTeam(
@@ -425,8 +481,8 @@ export function makeBotTeam(
 	return null;
 }
 
-/** His team for a warm-up battle: no signature, no Dunce Cap (it would reward his misses), and lower levels. */
-export function makeWarmUpTeam(formatid: string, warmUp: number): BotTeam | null {
+/** His team without aces: no signature, and no Dunce Cap (it would reward his misses). `levels` multiplies its levels. */
+export function makePlainTeam(formatid: string, levels = 1): BotTeam | null {
 	const format = Dex.formats.get(formatid);
 	const made = makeBotTeam(formatid, 40, null);
 	if (!made) return null;
@@ -439,17 +495,18 @@ export function makeWarmUpTeam(formatid: string, warmUp: number): BotTeam | null
 	if (!team?.length) return made;
 	const sets = team.map(set => ({
 		...set, item: set.item === 'Dunce Cap' ? 'Leftovers' : set.item,
-		level: Math.max(1, Math.round((set.level || format.ruleTable?.defaultLevel || 100) * WARM_UP[warmUp - 1].levels)),
+		level: Math.max(1, Math.round((set.level || format.ruleTable?.defaultLevel || 100) * levels)),
 	}));
 	return { team: Teams.pack(sets), signature: null };
 }
 
 export class QuizBotController {
 	readonly battle: RoomBattle;
-	/** what the player picked; `level` is how he plays */
+	/** what the player picked; `strength` is how he plays */
 	readonly difficulty: Difficulty;
 	/** which warm-up battle this is for the player, from 1 (0 = none) */
 	readonly warmUp: number;
+	readonly strength: Strength;
 	/** the human player, whose level and FAMAT setting the bot's problems come from */
 	readonly opponentId: ID;
 	readonly asked = new Set<string>();
@@ -460,10 +517,12 @@ export class QuizBotController {
 	/** what he says during the battle */
 	readonly chat: QuizBotChat;
 	constructor(battle: RoomBattle, difficulty: Difficulty, opponentId: ID, signature: Signature | null = null,
-		slot: SideID = 'p2', restored = false, warmUp = 0) {
+		slot: SideID = 'p2', restored = false, warmUp = 0,
+		strength = planFor(opponentId, difficulty, warmUp).strength) {
 		this.battle = battle;
 		this.difficulty = difficulty;
 		this.warmUp = warmUp;
+		this.strength = strength;
 		this.opponentId = opponentId;
 		this.signature = signature;
 		this.chat = new QuizBotChat(slot, signature, () => battle.endType === 'forfeit');
@@ -476,23 +535,20 @@ export class QuizBotController {
 			void battle.stream.write(`>quizbotsig ${slot} ${JSON.stringify(info)}`);
 		}
 	}
-	/** the difficulty he plays at */
-	get level(): Difficulty {
-		return this.warmUp ? 'easy' : this.difficulty;
-	}
 	/** For a restart (see battle-saves). If he's thinking, he starts over with another problem. */
 	save() {
 		return {
 			difficulty: this.difficulty, opponentId: this.opponentId, slot: this.chat.slot as SideID, asked: [...this.asked],
 			right: this.right, answered: this.answered, signature: this.signature?.species || null,
-			warmUp: this.warmUp,
+			warmUp: this.warmUp, strength: this.strength,
 		};
 	}
 	static load(battle: RoomBattle, saved: ReturnType<QuizBotController['save']> & { firstBattle?: boolean }) {
 		const signature = SIGNATURES.find(sig => sig.species === saved.signature) || null;
 		// battles saved by 2.14.12 only have firstBattle
 		const warmUp = saved.warmUp ?? (saved.firstBattle ? 1 : 0);
-		const bot = new QuizBotController(battle, saved.difficulty, saved.opponentId, signature, saved.slot, true, warmUp);
+		const bot = new QuizBotController(battle, saved.difficulty, saved.opponentId, signature, saved.slot, true, warmUp,
+			saved.strength);
 		for (const id of saved.asked) bot.asked.add(id);
 		bot.right = saved.right;
 		bot.answered = saved.answered;
@@ -522,7 +578,7 @@ export class QuizBotController {
 				QuizGate.pickBlitzQuestion(this.opponentId, this.asked) :
 				QuizGate.pickQuestion(this.opponentId, this.asked);
 		} catch {}
-		const chance = correctChance(this.level, q);
+		const chance = correctChance(this.strength, q);
 		const right = Math.random() < chance + (this.warmUp ? WARM_UP[this.warmUp - 1].chance : 0);
 		// Skills: he has no math rating, so how hard a question is for him is his own chance of getting it
 		const tier = this.battle.skills ? QuizSkills.tierFor(chance) : undefined;
@@ -538,7 +594,7 @@ export class QuizBotController {
 				if (this.battle.blitz && q) {
 					// how hard it is for the player he's up against, so that being good at math doesn't make him slower than you
 					const worth = QuizSkills.tierFor(QuizSkills.chanceFor(this.opponentId, q));
-					const ms = blitzMs(this.level);
+					const ms = blitzMs(this.strength);
 					void this.battle.stream.write(`>quizpriority ${player.slot} ${BlitzPriority.answerPriority(worth, ms)} ${ms} ${worth.name}`);
 				}
 				this.commit(player, request.rqid, null);
@@ -548,7 +604,7 @@ export class QuizBotController {
 			if (tier) this.battle.sendSkill(player, 'wrong', tier);
 			else void this.battle.stream.write(`>quizresult ${player.slot} wrong ${QuizGate.pickBoostStat()}`);
 			this.commit(player, request.rqid, random);
-		}, thinkMs(this.level, q));
+		}, thinkMs(this.strength, q));
 	}
 
 	/** Lock in a choice: a given one (the random move after a miss), or the AI's pick from inside the battle. */
@@ -557,7 +613,7 @@ export class QuizBotController {
 		if (request.rqid !== rqid || request.isWait !== false) return;
 		request.isWait = true;
 		request.choice = choice || 'quizbot';
-		const ai = `>quizbot ${player.slot} ${this.level}${this.signatureArg()}`;
+		const ai = `>quizbot ${player.slot} ${noiseFor(this.strength)}${this.signatureArg()}`;
 		void this.battle.stream.write(choice ? `>${player.slot} ${choice}` : ai);
 	}
 
@@ -570,12 +626,14 @@ export class QuizBotController {
 	end() {
 		this.stop();
 		if (!this.answered) return;
-		const name = difficultyName(this.difficulty);
+		const auto = this.difficulty === 'auto';
+		const name = auto ? `Auto, ${strengthName(this.strength)}` : difficultyName(this.difficulty);
+		const plays = auto ? `goes by your math rating` : `plays on ${name}`;
 		const left = this.difficulty === 'hard' ? 0 : WARM_UP.length - this.warmUp;
 		const next = `He went easy on you${this.warmUp === 1 ? ' for your first battle' : ''}. ` + (left ?
-			`He gets a little harder in ${left === 1 ? 'the next one' : `each of the next ${left}`}, then he plays on ${name}. ` +
+			`He gets a little harder in ${left === 1 ? 'the next one' : `each of the next ${left}`}, then he ${plays}. ` +
 			`Pick Hard on your card to skip that.` :
-			`Next time he plays on ${name}${this.difficulty === 'easy' ? '' : ', or pick Easy on your card'}.`);
+			`Next time he ${plays}${this.difficulty === 'easy' ? '' : ', or pick Easy on your card'}.`);
 		this.battle.room.add(`|html|<div class="infobox"><b>${BOT_NAME}</b> ` +
 			`${this.warmUp ? '' : `(${name}) `}got ${this.right} of ${this.answered} problem` +
 			`${this.answered === 1 ? '' : 's'} right.${this.warmUp ? `<br />${next}` : ''}</div>`).update();
@@ -610,7 +668,8 @@ export async function startBotBattle(
 		return `The server is restarting. Try again in a few minutes.`;
 	}
 	const warmUp = warmUpFor(user.id, difficulty);
-	const botTeam = warmUp ? makeWarmUpTeam(format.id, warmUp) : makeBotTeam(format.id);
+	const plan = planFor(user.id, difficulty, warmUp);
+	const botTeam = plan.aces ? makeBotTeam(format.id) : makePlainTeam(format.id, plan.levels);
 	if (!botTeam) {
 		return `${BOT_NAME} couldn't build a legal team for ${format.name}. Try another format, like [Gen 9] OU.`;
 	}
@@ -618,7 +677,7 @@ export async function startBotBattle(
 	const room = Rooms.createBattle({
 		format: formatid,
 		players: [{ user, team, rating: 0, hidden: ready?.settings.hidden, inviteOnly: ready?.settings.inviteOnly }],
-		quizBot: { difficulty, team: botTeam.team, signature: botTeam.signature, warmUp },
+		quizBot: { difficulty, team: botTeam.team, signature: botTeam.signature, warmUp, strength: plan.strength },
 		challengeType: 'challenge',
 		rated: 0,
 	} as any);

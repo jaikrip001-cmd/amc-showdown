@@ -240,12 +240,13 @@ export class BattleStream extends Streams.ObjectReadWriteStream<string> {
 			break;
 		}
 		case 'quizbot': {
-			// 1v1 quiz bot: `>quizbot p2 hard` picks the bot's move (or switch-in) with the raid boss AI
+			// 1v1 quiz bot: `>quizbot p2 0.45` picks the bot's move (or switch-in) with the raid boss AI. The number is how
+			// loosely he picks; easy, normal and hard work too
 			const sim = this.battle!;
 			const [sideid, difficulty, sig = ''] = message.trim().split(/\s+/) as [SideID, string, string?];
 			const side = sim.sides.find(s => s.id === sideid);
 			if (!side?.activeRequest || side.isChoiceDone()) break;
-			const noise = ({ easy: 0.9, normal: 0.45, hard: 0.15 } as Record<string, number>)[difficulty] ?? 0.45;
+			const noise = ({ easy: 0.9, normal: 0.45, hard: 0.15 } as Record<string, number>)[difficulty] ?? (parseFloat(difficulty) || 0.45);
 			// signature Pokemon, e.g. "rabsca:tera": it Terastallizes / Dynamaxes first
 			const [signature, power] = sig.split(':');
 			const choice = raidBossChoice(sim, side, Math.random, {

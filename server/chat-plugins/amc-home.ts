@@ -303,7 +303,8 @@ const BATTLE_RULES = [
 /** "?" next to Play the bot */
 const BOT_RULES = [
 	`No one around? <b>Battle ${QuizBot.BOT_NAME}</b>: he answers problems from your setting before each move, ` +
-	`with the same rules (his misses give you a boost). Easy gets about half right, Hard most of them. He goes easy on you in your first few battles. ` +
+	`with the same rules (his misses give you a boost). Easy gets about half right, Hard most of them. ` +
+	`<b>Auto</b> goes by your math rating: he gets better as you do. He goes easy on you in your first few battles. ` +
 	`<b>More formats</b> opens the usual challenge window: any format, with your own team.`,
 	`Every battle opens with a card to change the level, FAMAT division and test before your first move.`,
 	`After the battle you get a review: AoPS solution links for AMC and AIME, worked solutions for FAMAT and MATHCOUNTS.`,
@@ -605,7 +606,7 @@ function commandsView(mode: Mode) {
 		const rows = [
 			commandRow(`<code>/answer 3/4</code>, <code>/skip</code>`, 'answer or skip the problem (the box on the card does the same).'),
 			commandRow(button('/join view-amcquiz', 'Big problem view', small), 'opens the current problem in a wide tab.'),
-			commandRow(`<code>/quizbot [easy|normal|hard], ${QuizGate.BLITZ_FORMAT_ID}</code>`, `plays Blitz against ${QuizBot.BOT_NAME}.`),
+			commandRow(`<code>/quizbot [auto|easy|normal|hard], ${QuizGate.BLITZ_FORMAT_ID}</code>`, `plays Blitz against ${QuizBot.BOT_NAME}.`),
 			TIME_COMMANDS[1],
 			commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
 			commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
@@ -630,7 +631,7 @@ function commandsView(mode: Mode) {
 		commandRow(`<code>/rating [user]</code>`, 'math rating (picks your questions) and battle rating (ranked).'),
 		commandRow(`&#128681; Report`, 'on any problem card or review row: flag missing answer choices, a wrong answer key, a cut-off picture...'),
 		commandRow(button('/feedback', 'Send feedback', small), 'a bug, an idea, anything else, straight to the admins.'),
-		commandRow(`<code>/quizbot [easy|normal|hard]</code>`,
+		commandRow(`<code>/quizbot [auto|easy|normal|hard]</code>`,
 			`starts a Random Battle against ${QuizBot.BOT_NAME} (<code>/quizbot hard, gen8randombattle</code> for another format).`),
 	];
 	if (mode === 'skills') {
@@ -883,7 +884,7 @@ export const commands: Chat.ChatCommands = {
 			}
 			case 'bot': {
 				const difficulty = QuizBot.parseDifficulty(arg);
-				if (!difficulty) throw new Chat.ErrorMessage(`Usage: /amchome bot easy, normal or hard`);
+				if (!difficulty) throw new Chat.ErrorMessage(`Usage: /amchome bot auto, easy, normal or hard`);
 				QuizBot.setDifficulty(user.id, difficulty);
 				break;
 			}
@@ -1120,9 +1121,9 @@ export const commands: Chat.ChatCommands = {
 		if (error) throw new Chat.ErrorMessage(error);
 	},
 	quizbothelp: [
-		`/quizbot [easy|normal|hard], [format] - Start a quiz battle against ${QuizBot.BOT_NAME}, a server-run bot ` +
+		`/quizbot [auto|easy|normal|hard], [format] - Start a quiz battle against ${QuizBot.BOT_NAME}, a server-run bot ` +
 		`that answers problems from your level or FAMAT setting before each move. Default: your last difficulty ` +
-		`(Normal at first) in [Gen 9] Random Battle. Any singles or doubles format works.`,
+		`(Auto at first, which goes by your math rating) in [Gen 9] Random Battle. Any singles or doubles format works.`,
 		`/challenge ${QuizBot.BOT_NAME}, [format] - Play the bot in any format with your own team (the client's ` +
 		`challenge window picks it). The bot brings a legal team of its own and uses your /quizbot difficulty.`,
 	],

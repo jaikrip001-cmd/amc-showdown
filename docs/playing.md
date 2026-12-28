@@ -120,7 +120,7 @@ The card and its buttons do almost all of this too. **Commands** at the bottom o
 | `/famatdivision alg 2`, `/famattest feb reg` | Which FAMAT problems you get. `all` and `any` go back to everything |
 | `/quiztime 1.5x`, `/quiztime 90`, `/quiztime normal` | [Your own time](#your-own-time) |
 | `/quizwarning 20`, `/quizwarning off` | [Time warning](#time-warning) |
-| `/quizbot hard` | A Random Battle against [Mr. Commuting](bots/mr-commuting.md) on Easy, Normal or Hard |
+| `/quizbot hard` | A Random Battle against [Mr. Commuting](bots/mr-commuting.md) on Hard (or `auto`, `easy`, `normal`) |
 | `/quizbot hard, gen8randombattle` | The same in another format with random teams |
 | `/quizreview` | Every problem of this battle so far, even in the middle of it |
 | `/mystats`, `/missed`, `/study`, `/study aime` | [My stats](stats.md#my-stats), only the ones you missed, or Study mode |

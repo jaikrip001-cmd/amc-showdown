@@ -11,6 +11,13 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.15: Mr. Commuting goes by your rating
+- **Auto** is a new difficulty, and the one you start with: he goes by your math rating. He's at Easy up to 1500, Normal at 1900 and Hard from
+  2200, and in between he's in between. Below 1400 his team's levels drop too.
+- On Auto his aces stay home below 1600, show up more and more often after that, and are in every battle from 1900.
+- Every answer in a battle with him moves your math rating, so he keeps up with you even if you never play anyone else.
+- You can still pick Easy, Normal or Hard, and your first 4 battles are still the warm-up.
+
 ### 2.14.14: The bots' names are taken
 - Players can't log in as Mr. Commuting, Jim Bot, Crackers or Raid Boss anymore. Someone who tries is asked to choose another name.
 

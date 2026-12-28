@@ -10,7 +10,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.14.14** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
+**Current version: 2.14.15** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
 
 ## Contents
 - [Battles](#battles)
@@ -112,7 +112,7 @@ problems get more time (see [Timer](docs/playing.md#timer)). A countdown bar und
   (`/famatdivision`) and test (`/famattest`). Every battle opens with a card to pick these before your first move.
 - **FAMAT solutions**: in FAMAT mode the end-of-battle review shows the worked solution under every problem you missed,
   cropped from the FAMAT solution PDFs, and a **Solution** button for the rest.
-- **Play vs. Mr. Commuting**: no one online? `/quizbot easy|normal|hard` starts a Random Battle against a server-run
+- **Play vs. Mr. Commuting**: no one online? `/quizbot` starts a Random Battle against a server-run
   bot that plays by the same rules: it answers a problem from your own setting before each move, and its misses give
   you the boost. Any singles or doubles format works, with your own team too (see [Mr. Commuting](docs/bots/mr-commuting.md#mr-commuting)).
 - **MATHCOUNTS Target**: `/quizlevel target` uses MATHCOUNTS Target problems (2000 to 2025) in any battle. You type the answer.

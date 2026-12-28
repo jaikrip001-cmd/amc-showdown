@@ -2,8 +2,8 @@
 
 [Back to the README](../../README.md)
 
-Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pick Easy / Normal / Hard on the
-`/amchome` card (or `/quizbot easy|normal|hard`), then:
+Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pick Auto / Easy / Normal / Hard on the
+`/amchome` card (or `/quizbot auto|easy|normal|hard`), then:
 
 - **Random Battle**: the purple **Battle Mr. Commuting** button (or `/quizbot`) starts a [Gen 9] Random Battle at once. On the
   Skills and Blitz tabs the same button starts those modes.
@@ -26,6 +26,18 @@ Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pi
 A battle counts once you've had a problem in it, even if you leave. From the 5th on he plays as described below. The first one is easy on any
 difficulty; after that, picking **Hard** skips the rest of the warm-up.
 
+**Auto** is what you start with. He goes by your [math rating](../stats.md), which every answer against him moves:
+
+| Your math rating | How he plays | His aces (signature Pokémon and Peter Principal) |
+|---|---|---|
+| 1100 or less | Easy, and his team is 10% lower in level (less so up to 1400) | Never |
+| 1500 | Easy | Never |
+| 1700 | Between Easy and Normal | In 1 of 3 battles |
+| 1900 | Normal | Always |
+| 2200 or more | Hard | Always |
+
+On Easy, Normal and Hard he always plays the same, with his aces.
+
 How he plays:
 - He looks like Larry, the tired salaryman from Scarlet and Violet. His full name is Tired O. Commuting.
 - He talks during the battle, mostly about his commute, at most 2 lines a turn, plus lines of their own for his signature Pokémon. [Every line is below](#what-he-says).
@@ -39,7 +51,7 @@ How he plays:
 - He thinks for 3 to 15 seconds. The AIME is harder for him than the AMC.
 - In [Blitz](../modes.md#blitz), his priority counts his answers as taking 9 to 25 seconds on Hard, 16 to 34 on Normal and 25 to 43 on Easy.
   He locks in sooner, so you don't wait for that.
-- **His signature Pokémon**: every battle after the warm-up, he brings one of three at random, in any format from Gen 4 on:
+- **His signature Pokémon**: every battle after the warm-up (on Auto, from a rating of 1900), he brings one of three at random, in any format from Gen 4 on:
   - **Tera Rabsca**, nicknamed **Daily Grind**: 120 base Sp. Atk and 150 base Speed, Psychic Surge, Twisted Spoon, Tera Psychic, Expanding Force /
     Bug Buzz / Protect / Earth Power. It Terastallizes on its first move; the rest of his team saves Tera for it.
   - **G-Max Orbeetle**, nicknamed **Heavy Burden**: 90 / 45 / 115 / 145 / 125 / 120, and the new ability **Orbital Command** (Gravity on switch-in,

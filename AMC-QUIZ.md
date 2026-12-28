@@ -44,13 +44,13 @@ Every problem card has clickable buttons for these (A-E and Skip, plus a click-t
 The `/amchome` card's **More formats** button opens the client's challenge window for him (`/challenge Mr.
 Commuting` run client-side: `name="parseCommand"` for the old client, `data-cmd` for the new one); the server answers
 `userdetails` for him as online so that window opens.
-`/quizbot [easy|normal|hard]` (or `/mrcommuting`, `/amcbot`, or the purple button on the `/amchome` card) starts a [Gen 9]
+`/quizbot [auto|easy|normal|hard]` (or `/mrcommuting`, `/amcbot`, or the purple button on the `/amchome` card) starts a [Gen 9]
 Random Battle against Mr. Commuting, a server-run player. `/quizbot hard, gen9randomdoublesbattle` plays another
 random-team format. For any other two-player format, challenge him with your own team: `/challenge Mr. Commuting, gen9ou`
 (the client's challenge window picks the team; `/quizbot gen9ou` shows the same tip). He accepts at once and brings a
 legal team built from random-battle sets of the same mod or generation, at the format's level, each set and then the
 team checked with the format's validator. Free-For-All and Multi formats are not supported.
-The difficulty you pick is remembered (Normal at first) and also applies to challenges.
+The difficulty you pick is remembered until a restart (Auto at first) and also applies to challenges.
 His team always has one signature Pokémon, picked at random each battle (Gen 4+; `SIGNATURES` in `server/quiz-bot.ts`):
 Tera Rabsca, G-Max Orbeetle (ability Orbital Command, in `data/abilities.ts`) or Mega Heracross, with custom sets. It is
 added without the format's checks; in random formats the rest is the format's own random team (sometimes with his
@@ -72,6 +72,11 @@ minus damage taken from it, always brings the signature (bring-6-pick-4/3 format
   each step has its own change to his chance of a right answer and to his team's levels. The first is easy on any difficulty; after it, Hard
   skips the rest. Battles are counted from the player's saved answers, so it needs no log of its own.
   `test/scripts/quiz-bot/warm-up-sim.js` measures how often a beginner wins each one.
+- **Auto** (`autoPlan` in `server/quiz-bot.ts`) turns the player's math rating into a strength from 0 (Easy) to 2 (Hard), which sets his chance
+  of a right answer, how loosely he picks moves and how long he thinks. It also decides the levels of his team and whether he brings his aces.
+  It's worked out when the battle starts. It uses the math rating because bot battles move that one and never the battle rating, and it
+  ignores ratings set by an admin. Answers with more than the normal time don't move the math rating, so he doesn't change for someone who
+  always has more. `warm-up-sim.js 100 1200,1500,1900` measures how often a player wins at those ratings.
 - At the end the battle says how many problems it got right.
 - Chat: he comments on answers, faints, big hits and so on, at most 2 lines a turn, and on his life after 3 quiet turns. The
   lines and how often he says them are in `server/quiz-bot-chat.ts`. His signature Pokémon's first entrance and its power

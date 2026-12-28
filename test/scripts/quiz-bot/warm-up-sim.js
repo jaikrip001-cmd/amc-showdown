@@ -1,10 +1,12 @@
 /**
- * How often a beginner beats Mr. Commuting, in simulated Random Battles without a server.
+ * How often a player beats Mr. Commuting, in simulated Random Battles without a server.
  *
- *   node test/scripts/quiz-bot/warm-up-sim.js [battles per row]
+ *   node test/scripts/quiz-bot/warm-up-sim.js [battles for each number]                 warm-up battles, Easy and Normal
+ *   node test/scripts/quiz-bot/warm-up-sim.js [battles for each number] 1200,1500,1900  Auto at these math ratings
  *
  * Both sides follow the quiz rules: right = the move they pick, wrong = a random move and a +1 for the opponent.
- * The beginner gets 30%, 40% or 50% right. "knows Pokemon" picks moves like his Easy AI, "new to it" picks half of
+ * A beginner gets 30%, 40% or 50% right. On Auto it's 40%, 60% or 75%: questions are picked so that about 60% are right.
+ * "knows Pokemon" picks moves like his Easy AI, "new to it" picks half of
  * them at random. Nobody switches by choice.
  */
 'use strict';
@@ -27,7 +29,7 @@ function play(bot, right, novice) {
 	stream.push = () => {};
 	const write = line => stream._write(line);
 	write(`>start ${JSON.stringify({ formatid: FORMAT })}`);
-	write(`>player p1 ${JSON.stringify({ name: 'Beginner', team: Teams.pack(Teams.generate(FORMAT)) })}`);
+	write(`>player p1 ${JSON.stringify({ name: 'Player', team: Teams.pack(Teams.generate(FORMAT)) })}`);
 	const { team, signature } = bot.team();
 	write(`>player p2 ${JSON.stringify({ name: 'Mr. Commuting', team: team || Teams.pack(Teams.generate(FORMAT)) })}`);
 	if (signature) {
@@ -58,23 +60,34 @@ function play(bot, right, novice) {
 			}
 		}
 	}
-	const score = battle.winner === 'Beginner' ? 1 : battle.winner ? 0 : 0.5;
+	const score = battle.winner === 'Player' ? 1 : battle.winner ? 0 : 0.5;
 	battle.destroy();
 	return score;
 }
 const normal = difficulty => ({
-	name: difficulty, difficulty, chance: QuizBot.correctChance(difficulty, null), team: () => QuizBot.makeBotTeam(FORMAT),
+	name: difficulty, difficulty, chance: QuizBot.correctChance(difficulty === 'easy' ? 0 : 1, null), team: () => QuizBot.makeBotTeam(FORMAT),
 });
-const rows = [normal('normal'), normal('easy'), ...QuizBot.WARM_UP.map((step, i) => ({
-	name: `warm-up ${i + 1}`, difficulty: 'easy', chance: QuizBot.correctChance('easy', null) + step.chance,
-	team: () => QuizBot.makeWarmUpTeam(FORMAT, i + 1),
+const warmUps = [normal('normal'), normal('easy'), ...QuizBot.WARM_UP.map((step, i) => ({
+	name: `warm-up ${i + 1}`, difficulty: 'easy', chance: QuizBot.correctChance(0, null) + step.chance,
+	team: () => QuizBot.makePlainTeam(FORMAT, step.levels),
 }))];
-console.log('beginner:'.padEnd(14), '--knows Pokemon-- ----new to it----');
-console.log('gets right'.padEnd(14), '  30%   40%   50%   30%   40%   50%');
+const auto = rating => ({
+	name: `auto ${rating}`, difficulty: QuizBot.noiseFor(QuizBot.autoPlan(rating).strength),
+	chance: QuizBot.correctChance(QuizBot.autoPlan(rating).strength, null),
+	team: () => {
+		const { aces, levels } = QuizBot.autoPlan(rating);
+		return aces ? QuizBot.makeBotTeam(FORMAT) : QuizBot.makePlainTeam(FORMAT, levels);
+	},
+});
+const ratings = process.argv[3]?.split(',').map(Number);
+const rows = ratings?.map(auto) || warmUps;
+const shares = ratings ? [0.4, 0.6, 0.75] : [0.3, 0.4, 0.5];
+console.log('player:'.padEnd(14), '--knows Pokemon-- ----new to it----');
+console.log('gets right'.padEnd(14), [...shares, ...shares].map(share => `${share * 100}%`.padStart(5)).join(' '));
 for (const bot of rows) {
 	const cells = [];
 	for (const novice of [false, true]) {
-		for (const right of [0.3, 0.4, 0.5]) {
+		for (const right of shares) {
 			let won = 0;
 			for (let i = 0; i < BATTLES; i++) won += play(bot, right, novice);
 			cells.push(`${Math.round(100 * won / BATTLES)}%`.padStart(5));

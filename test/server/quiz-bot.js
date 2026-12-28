@@ -163,7 +163,7 @@ describe(`A player's first battles against Mr. Commuting`, () => {
 			['gen9amcrandomskills', 88], ['gen9randomdoublesbattle', 88],
 		]) {
 			for (let i = 0; i < 5; i++) {
-				const { team, signature } = QuizBot.makeWarmUpTeam(format, 1);
+				const { team, signature } = QuizBot.makePlainTeam(format, QuizBot.WARM_UP[0].levels);
 				const sets = Teams.unpack(team);
 				assert.equal(signature, null);
 				assert.equal(sets.length, 6, format);
@@ -190,7 +190,7 @@ describe(`A player's first battles against Mr. Commuting`, () => {
 			return room.log.log.join('\n');
 		};
 		let bot = await start('hard');
-		assert.deepEqual([bot.warmUp, bot.level, bot.difficulty, bot.signature], [1, 'easy', 'hard', null]);
+		assert.deepEqual([bot.warmUp, bot.strength, bot.difficulty, bot.signature], [1, 0, 'hard', null]);
 		const saved = JSON.parse(JSON.stringify(bot.save()));
 		assert.equal(QuizBot.QuizBotController.load(room.battle, saved).warmUp, 1, 'also after a restart');
 		assert.match(ending(bot), /got 0 of 3 problems right\.<br \/>He went easy on you for your first battle\. Next time he plays on Hard/);
@@ -198,7 +198,7 @@ describe(`A player's first battles against Mr. Commuting`, () => {
 
 		answer(user.id, { battle: 'battle-1' });
 		bot = await start('normal');
-		assert.deepEqual([bot.warmUp, bot.level], [2, 'easy']);
+		assert.deepEqual([bot.warmUp, bot.strength], [2, 0]);
 		assert.match(ending(bot), /He went easy on you\. He gets a little harder in each of the next 2, then he plays on Normal\./);
 		room.destroy();
 
@@ -210,8 +210,64 @@ describe(`A player's first battles against Mr. Commuting`, () => {
 
 		answer(user.id, { battle: 'battle-4' });
 		bot = await start('normal');
-		assert.deepEqual([bot.warmUp, bot.level], [0, 'normal']);
+		assert.deepEqual([bot.warmUp, bot.strength], [0, 1]);
 		assert(bot.signature);
+	});
+});
+
+describe(`Mr. Commuting's Auto difficulty`, () => {
+	const QuizRatings = require('../../dist/server/quiz-ratings');
+	const { newRating } = require('../../dist/server/glicko2');
+	const rate = (userid, rating, real) => {
+		const player = { ...QuizRatings.ratings().player(userid), math: newRating(rating) };
+		if (real) player.real = { math: newRating(real) };
+		QuizRatings.ratings().players.set(userid, player);
+	};
+	after(() => {
+		QuizRatings.reload();
+	});
+
+	it('is what players start with, and Easy, Normal and Hard stay as they were', () => {
+		assert.equal(QuizBot.getDifficulty('nobodyyet'), 'auto');
+		const plans = ['easy', 'normal', 'hard'].map(difficulty => QuizBot.planFor('nobodyyet', difficulty));
+		assert.deepEqual(plans, [0, 1, 2].map(strength => ({ strength, levels: 1, aces: true })));
+		assert.deepEqual([0, 1, 2].map(s => QuizBot.correctChance(s, null).toFixed(2)), ['0.45', '0.65', '0.85']);
+		assert.deepEqual([0, 1, 2].map(QuizBot.noiseFor), ['0.900', '0.450', '0.150']);
+	});
+
+	it('gets harder with the rating, and never easier', () => {
+		let last = { strength: 0, levels: 0.9 };
+		for (let rating = 800; rating <= 2600; rating += 50) {
+			const plan = QuizBot.autoPlan(rating, () => 0.999999);
+			assert(plan.strength >= last.strength && plan.strength <= 2 && plan.levels >= last.levels && plan.levels <= 1);
+			last = plan;
+		}
+		assert.deepEqual(QuizBot.autoPlan(1500), { strength: 0, levels: 1, aces: false });
+		assert.deepEqual(QuizBot.autoPlan(1900), { strength: 1, levels: 1, aces: true });
+		assert.equal(QuizBot.autoPlan(2200).strength, 2);
+		assert.deepEqual([0.4, 0.6].map(roll => QuizBot.autoPlan(1750, () => roll).aces), [true, false]);
+	});
+
+	it('uses the rating from their answers, not one an admin set, and the warm-up comes first', () => {
+		rate('autoplayer', 2300);
+		assert.equal(QuizBot.planFor('autoplayer', 'auto').strength, 2);
+		assert.deepEqual(QuizBot.planFor('autoplayer', 'auto', 1), { strength: 0, levels: 0.88, aces: false });
+		rate('autoplayer', 2300, 1200);
+		assert.equal(QuizBot.planFor('autoplayer', 'auto').strength, 0);
+	});
+
+	it('stays the same through a restart and says how he played', () => {
+		const lines = [];
+		const battle = { stream: { write() {} }, room: { add: line => { lines.push(line); return { update() {} }; } } };
+		rate('restartplayer', 1700);
+		const bot = new QuizBot.QuizBotController(battle, 'auto', 'restartplayer');
+		assert.equal(bot.strength, 0.5);
+		rate('restartplayer', 2300);
+		const restored = QuizBot.QuizBotController.load(battle, JSON.parse(JSON.stringify(bot.save())));
+		assert.equal(restored.strength, 0.5);
+		restored.answered = 2;
+		restored.end();
+		assert(lines[0].includes('<b>Mr. Commuting</b> (Auto, between Easy and Normal) got 0 of 2 problems right.'), lines[0]);
 	});
 });
 

@@ -74,8 +74,8 @@ describe('AIME', () => {
 	});
 	it('gets harder through the test, for the bot too', () => {
 		assert.deepEqual([1, 3, 6, 9, 12, 15].map(n => q(n).difficulty), [15, 25, 35, 45, 55, 65]);
-		assert(QuizBot.correctChance('normal', q(1)) < 0.65);
-		assert(QuizBot.correctChance('normal', q(1)) > QuizBot.correctChance('normal', q(5)));
+		assert(QuizBot.correctChance(1, q(1)) < 0.65);
+		assert(QuizBot.correctChance(1, q(1)) > QuizBot.correctChance(1, q(5)));
 	});
 	it('grades whole numbers, with leading zeros and second answers', () => {
 		const grade = (n, text) => QuizGate.gradeTyped(q(n), text).result;
