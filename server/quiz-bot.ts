@@ -11,7 +11,7 @@
  *   level or division, and how late the problem is on its test (later problems are harder).
  * - Right: it uses the move the raid boss AI (sim/raid-boss-ai.ts) picks. Easy plays loosely, Hard sharply.
  * - Wrong: a random legal move, and the player's active Pokemon gets a random +1, just like a player's miss.
- * In a player's first battle against him he goes easy on them, whatever the difficulty (see FIRST_BATTLE).
+ * He goes easy on a player in their first battle against him, and a little less in each of the next 3 (see WARM_UP).
  * When one of its Pokemon faints it sends in the one that hits hardest, and it Terastallizes when that pays off.
  * What he says during the battle is in server/quiz-bot-chat.ts.
  */
@@ -55,14 +55,29 @@ const DIVISION_SHIFT: Record<string, number> = {
 };
 
 /**
- * A player's first battle against him: he plays like Easy, is right less often, brings no signature Pokemon, and his
- * team is at a lower level. A beginner who gets 30 to 50% of their problems right then wins about 9 in 10 Random
- * Battles, and about 1 in 10 on Normal (test/scripts/quiz-bot/first-battle-sim.js).
+ * A player's first battles against him are a warm-up: he plays like Easy with no signature Pokemon, and each step says
+ * what is added to his chance of a right answer and what his team's levels are multiplied by. In Random Battles, a
+ * beginner who gets 30 to 50% of their problems right wins about 85%, 75%, 50% and 40% of them, and then about 10% on
+ * Normal (test/scripts/quiz-bot/warm-up-sim.js).
  */
-export const FIRST_BATTLE = { chance: -0.2, levels: 0.88 };
-/** Has this player never answered a problem in a battle against him? */
-export function isFirstBattle(userid: string) {
-	return !QuizHistory.historyOf(userid).answers.some(answer => answer.mode === 'bot' || answer.vsBot);
+export const WARM_UP = [
+	{ chance: -0.2, levels: 0.88 },
+	{ chance: -0.1, levels: 0.93 },
+	{ chance: 0, levels: 0.97 },
+	{ chance: 0, levels: 1 },
+];
+/** How many battles against him this player has had a problem in. */
+export function battlesPlayed(userid: string) {
+	const battles = new Set<string>();
+	for (const answer of QuizHistory.historyOf(userid).answers) {
+		if (answer.mode === 'bot' || answer.vsBot) battles.add(answer.battle || '');
+	}
+	return battles.size;
+}
+/** Which warm-up battle this player's next one is, from 1, or 0 for a normal one. After the first, Hard skips the rest. */
+export function warmUpFor(userid: string, difficulty: Difficulty) {
+	const played = battlesPlayed(userid);
+	return played >= WARM_UP.length || (played && difficulty === 'hard') ? 0 : played + 1;
 }
 
 const prefs = new Map<string, Difficulty>();
@@ -250,7 +265,26 @@ function signatureSet(sig: Signature, dex: ModdedDex, level?: number): PokemonSe
 const SERPERIOR_CHANCE = 1 / 3;
 export const SERPERIOR_NAME = 'Peter Principal';
 
-/** Shuffled random-battle sets for the signature's partners that exist in the format's gen. */
+/** the most Ubers and AG Pokemon on his team besides the signature, where the format doesn't make the team */
+export const MAX_UBERS = 2;
+/** Is this an Ubers or AG Pokemon in this format's gen (or one that Mega Evolves into one)? */
+export function isUber(set: PokemonSet, format: Format) {
+	const dex = Dex.forFormat(format);
+	const doubles = (format.gameType || 'singles') !== 'singles';
+	const natDex = /national ?dex|natdex/i.test(format.name);
+	const species = dex.species.get(set.species);
+	const mega = dex.items.get(set.item).megaStone?.[species.baseSpecies];
+	return [species, ...(mega ? [dex.species.get(mega)] : [])].some(({ tier, natDexTier, doublesTier, tags }) => {
+		if (doubles) return doublesTier === 'DUber' || tags.includes('Restricted Legendary');
+		// one that's not in the gen's own games has only a National Dex tier
+		return ['Uber', '(Uber)', 'AG'].includes(natDex || tier === 'Illegal' ? natDexTier : tier);
+	});
+}
+
+/**
+ * Shuffled random-battle sets for the signature's partners that exist in the format's gen, sometimes with Serperior in
+ * front. Random formats get only Serperior: the rest of that team is as random as the player's.
+ */
 function partnerSets(sig: Signature, format: Format): PokemonSet[] {
 	const dex = Dex.forFormat(format);
 	const doubles = (format.gameType || 'singles') !== 'singles';
@@ -263,7 +297,7 @@ function partnerSets(sig: Signature, format: Format): PokemonSet[] {
 	}
 	if (!generator) return [];
 	const sets: PokemonSet[] = [];
-	const ids = Utils.shuffle([...(doubles ? sig.partners.doubles : sig.partners.singles)]);
+	const ids = format.team ? [] : Utils.shuffle([...(doubles ? sig.partners.doubles : sig.partners.singles)]);
 	if (Math.random() < SERPERIOR_CHANCE) {
 		// a few sets to pick from where they're checked, since some formats ban Tera Blast, which half of them have
 		ids.unshift(...Array(format.team ? 1 : 5).fill('serperior'));
@@ -303,9 +337,9 @@ export interface BotTeam {
 }
 
 /**
- * The bot's team: a random signature, its partners, then random Pokemon. Random formats take the random ones from the
- * format's own team. Other formats get partners and fillers from random-battle sets of the same mod or gen, at the
- * format's level, each checked with the format's validator and then as a team; the signature itself skips the checks.
+ * The bot's team. In random formats it's the format's own random team with his aces put in: a random signature, and
+ * sometimes Serperior. Other formats get a signature, then partners and fillers (at most MAX_UBERS Ubers and AG Pokemon)
+ * from random-battle sets of the same mod or gen, at the format's level, each checked with the format's validator and then as a team; the signature itself skips the checks.
  * null if no legal team was found.
  */
 export function makeBotTeam(
@@ -322,9 +356,9 @@ export function makeBotTeam(
 			return { team: '', signature: null };
 		}
 		if (!sig || !generated.length) return { team: '', signature: null };
-		// this team skips the validator, so the partners have to be checked here
-		const partners = partnerSets(sig, format).filter(set => !hasTerrainClause(format) || !Teams.breaksTerrainClause(set));
-		const picked = [signatureSet(sig, dex, sig.randomLevel), ...partners].slice(0, generated.length)
+		// this team skips the validator, so Serperior has to be checked here
+		const aces = partnerSets(sig, format).filter(set => !hasTerrainClause(format) || !Teams.breaksTerrainClause(set));
+		const picked = [signatureSet(sig, dex, sig.randomLevel), ...aces].slice(0, generated.length)
 			.map(set => withDunceCap(set, dex));
 		const seen = new Set(picked.map(set => dex.species.get(set.species).baseSpecies));
 		for (const set of generated) {
@@ -346,6 +380,7 @@ export function makeBotTeam(
 	for (let attempt = 0; attempt < tries; attempt++) {
 		const team: PokemonSet[] = [];
 		const species = new Set<string>(sig ? [dex.species.get(sig.species).baseSpecies] : []);
+		let ubers = 0;
 		const items = new Set<string>(sig?.set.item ? [toID(sig.set.item)] : []);
 		// partners first (leaving a slot for the signature), on the first half of the attempts
 		const partners = sig && attempt < tries / 2 ? partnerSets(sig, format) : [];
@@ -367,7 +402,10 @@ export function makeBotTeam(
 				if (capped !== set && !validator.validateSet(Utils.deepClone(capped), {})) set = capped;
 				const base = dex.species.get(set.species).baseSpecies;
 				if (species.has(base) || (itemClause && set.item && items.has(toID(set.item)))) continue;
+				const uber = isUber(set, format);
+				if (uber && ubers >= MAX_UBERS) continue;
 				if (validator.validateSet(Utils.deepClone(set), {})) continue;
+				if (uber) ubers++;
 				species.add(base);
 				if (set.item) items.add(toID(set.item));
 				team.push(set);
@@ -387,8 +425,8 @@ export function makeBotTeam(
 	return null;
 }
 
-/** His team for a player's first battle: no signature, no Dunce Cap (it would reward his misses), and lower levels. */
-export function makeFirstBattleTeam(formatid: string): BotTeam | null {
+/** His team for a warm-up battle: no signature, no Dunce Cap (it would reward his misses), and lower levels. */
+export function makeWarmUpTeam(formatid: string, warmUp: number): BotTeam | null {
 	const format = Dex.formats.get(formatid);
 	const made = makeBotTeam(formatid, 40, null);
 	if (!made) return null;
@@ -401,7 +439,7 @@ export function makeFirstBattleTeam(formatid: string): BotTeam | null {
 	if (!team?.length) return made;
 	const sets = team.map(set => ({
 		...set, item: set.item === 'Dunce Cap' ? 'Leftovers' : set.item,
-		level: Math.max(1, Math.round((set.level || format.ruleTable?.defaultLevel || 100) * FIRST_BATTLE.levels)),
+		level: Math.max(1, Math.round((set.level || format.ruleTable?.defaultLevel || 100) * WARM_UP[warmUp - 1].levels)),
 	}));
 	return { team: Teams.pack(sets), signature: null };
 }
@@ -410,8 +448,8 @@ export class QuizBotController {
 	readonly battle: RoomBattle;
 	/** what the player picked; `level` is how he plays */
 	readonly difficulty: Difficulty;
-	/** the player's first battle against him, so he goes easy on them */
-	readonly firstBattle: boolean;
+	/** which warm-up battle this is for the player, from 1 (0 = none) */
+	readonly warmUp: number;
 	/** the human player, whose level and FAMAT setting the bot's problems come from */
 	readonly opponentId: ID;
 	readonly asked = new Set<string>();
@@ -422,10 +460,10 @@ export class QuizBotController {
 	/** what he says during the battle */
 	readonly chat: QuizBotChat;
 	constructor(battle: RoomBattle, difficulty: Difficulty, opponentId: ID, signature: Signature | null = null,
-		slot: SideID = 'p2', restored = false, firstBattle = false) {
+		slot: SideID = 'p2', restored = false, warmUp = 0) {
 		this.battle = battle;
 		this.difficulty = difficulty;
-		this.firstBattle = firstBattle;
+		this.warmUp = warmUp;
 		this.opponentId = opponentId;
 		this.signature = signature;
 		this.chat = new QuizBotChat(slot, signature, () => battle.endType === 'forfeit');
@@ -440,19 +478,21 @@ export class QuizBotController {
 	}
 	/** the difficulty he plays at */
 	get level(): Difficulty {
-		return this.firstBattle ? 'easy' : this.difficulty;
+		return this.warmUp ? 'easy' : this.difficulty;
 	}
 	/** For a restart (see battle-saves). If he's thinking, he starts over with another problem. */
 	save() {
 		return {
 			difficulty: this.difficulty, opponentId: this.opponentId, slot: this.chat.slot as SideID, asked: [...this.asked],
 			right: this.right, answered: this.answered, signature: this.signature?.species || null,
-			firstBattle: this.firstBattle,
+			warmUp: this.warmUp,
 		};
 	}
-	static load(battle: RoomBattle, saved: ReturnType<QuizBotController['save']>) {
+	static load(battle: RoomBattle, saved: ReturnType<QuizBotController['save']> & { firstBattle?: boolean }) {
 		const signature = SIGNATURES.find(sig => sig.species === saved.signature) || null;
-		const bot = new QuizBotController(battle, saved.difficulty, saved.opponentId, signature, saved.slot, true, !!saved.firstBattle);
+		// battles saved by 2.14.12 only have firstBattle
+		const warmUp = saved.warmUp ?? (saved.firstBattle ? 1 : 0);
+		const bot = new QuizBotController(battle, saved.difficulty, saved.opponentId, signature, saved.slot, true, warmUp);
 		for (const id of saved.asked) bot.asked.add(id);
 		bot.right = saved.right;
 		bot.answered = saved.answered;
@@ -483,7 +523,7 @@ export class QuizBotController {
 				QuizGate.pickQuestion(this.opponentId, this.asked);
 		} catch {}
 		const chance = correctChance(this.level, q);
-		const right = Math.random() < chance + (this.firstBattle ? FIRST_BATTLE.chance : 0);
+		const right = Math.random() < chance + (this.warmUp ? WARM_UP[this.warmUp - 1].chance : 0);
 		// Skills: he has no math rating, so how hard a question is for him is his own chance of getting it
 		const tier = this.battle.skills ? QuizSkills.tierFor(chance) : undefined;
 		// the bot's request stays open while it thinks, so the player can still Cancel their own move
@@ -531,11 +571,14 @@ export class QuizBotController {
 		this.stop();
 		if (!this.answered) return;
 		const name = difficultyName(this.difficulty);
-		const next = `He went easy on you for your first battle. Next time he plays on ${name}` +
-			`${this.difficulty === 'easy' ? '' : `, or pick Easy on your card`}.`;
+		const left = this.difficulty === 'hard' ? 0 : WARM_UP.length - this.warmUp;
+		const next = `He went easy on you${this.warmUp === 1 ? ' for your first battle' : ''}. ` + (left ?
+			`He gets a little harder in ${left === 1 ? 'the next one' : `each of the next ${left}`}, then he plays on ${name}. ` +
+			`Pick Hard on your card to skip that.` :
+			`Next time he plays on ${name}${this.difficulty === 'easy' ? '' : ', or pick Easy on your card'}.`);
 		this.battle.room.add(`|html|<div class="infobox"><b>${BOT_NAME}</b> ` +
-			`${this.firstBattle ? '' : `(${name}) `}got ${this.right} of ${this.answered} problem` +
-			`${this.answered === 1 ? '' : 's'} right.${this.firstBattle ? `<br />${next}` : ''}</div>`).update();
+			`${this.warmUp ? '' : `(${name}) `}got ${this.right} of ${this.answered} problem` +
+			`${this.answered === 1 ? '' : 's'} right.${this.warmUp ? `<br />${next}` : ''}</div>`).update();
 	}
 }
 
@@ -566,8 +609,8 @@ export async function startBotBattle(
 	} else if (Rooms.global.lockdown) {
 		return `The server is restarting. Try again in a few minutes.`;
 	}
-	const firstBattle = isFirstBattle(user.id);
-	const botTeam = firstBattle ? makeFirstBattleTeam(format.id) : makeBotTeam(format.id);
+	const warmUp = warmUpFor(user.id, difficulty);
+	const botTeam = warmUp ? makeWarmUpTeam(format.id, warmUp) : makeBotTeam(format.id);
 	if (!botTeam) {
 		return `${BOT_NAME} couldn't build a legal team for ${format.name}. Try another format, like [Gen 9] OU.`;
 	}
@@ -575,7 +618,7 @@ export async function startBotBattle(
 	const room = Rooms.createBattle({
 		format: formatid,
 		players: [{ user, team, rating: 0, hidden: ready?.settings.hidden, inviteOnly: ready?.settings.inviteOnly }],
-		quizBot: { difficulty, team: botTeam.team, signature: botTeam.signature, firstBattle },
+		quizBot: { difficulty, team: botTeam.team, signature: botTeam.signature, warmUp },
 		challengeType: 'challenge',
 		rated: 0,
 	} as any);

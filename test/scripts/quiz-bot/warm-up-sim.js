@@ -1,7 +1,7 @@
 /**
  * How often a beginner beats Mr. Commuting, in simulated Random Battles without a server.
  *
- *   node test/scripts/quiz-bot/first-battle-sim.js [battles per row]
+ *   node test/scripts/quiz-bot/warm-up-sim.js [battles per row]
  *
  * Both sides follow the quiz rules: right = the move they pick, wrong = a random move and a +1 for the opponent.
  * The beginner gets 30%, 40% or 50% right. "knows Pokemon" picks moves like his Easy AI, "new to it" picks half of
@@ -65,10 +65,10 @@ function play(bot, right, novice) {
 const normal = difficulty => ({
 	name: difficulty, difficulty, chance: QuizBot.correctChance(difficulty, null), team: () => QuizBot.makeBotTeam(FORMAT),
 });
-const rows = [normal('normal'), normal('easy'), {
-	name: 'first battle', difficulty: 'easy', chance: QuizBot.correctChance('easy', null) + QuizBot.FIRST_BATTLE.chance,
-	team: () => QuizBot.makeFirstBattleTeam(FORMAT),
-}];
+const rows = [normal('normal'), normal('easy'), ...QuizBot.WARM_UP.map((step, i) => ({
+	name: `warm-up ${i + 1}`, difficulty: 'easy', chance: QuizBot.correctChance('easy', null) + step.chance,
+	team: () => QuizBot.makeWarmUpTeam(FORMAT, i + 1),
+}))];
 console.log('beginner:'.padEnd(14), '--knows Pokemon-- ----new to it----');
 console.log('gets right'.padEnd(14), '  30%   40%   50%   30%   40%   50%');
 for (const bot of rows) {

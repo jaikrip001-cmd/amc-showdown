@@ -303,7 +303,7 @@ const BATTLE_RULES = [
 /** "?" next to Play the bot */
 const BOT_RULES = [
 	`No one around? <b>Battle ${QuizBot.BOT_NAME}</b>: he answers problems from your setting before each move, ` +
-	`with the same rules (his misses give you a boost). Easy gets about half right, Hard most of them. He goes easy on you in your first battle. ` +
+	`with the same rules (his misses give you a boost). Easy gets about half right, Hard most of them. He goes easy on you in your first few battles. ` +
 	`<b>More formats</b> opens the usual challenge window: any format, with your own team.`,
 	`Every battle opens with a card to change the level, FAMAT division and test before your first move.`,
 	`After the battle you get a review: AoPS solution links for AMC and AIME, worked solutions for FAMAT and MATHCOUNTS.`,

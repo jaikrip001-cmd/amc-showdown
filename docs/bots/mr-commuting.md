@@ -14,9 +14,17 @@ Practice alone, any time, against **Mr. Commuting**, a bot run by the server. Pi
   formats need no team; for the others he brings a legal team of his own. Typing `/challenge Mr. Commuting` (or
   `/challenge Mr. Commuting, gen9ou`) or clicking his name and **Challenge** does the same.
 
-**Your first battle** against him is easier, whatever the difficulty: he gets only about 1 in 4 problems right, picks moves loosely, brings no
-signature Pokémon, and his team is 12% lower in level (about 10 levels). It counts once you've had a problem in it, even if you leave. After it he
-plays as described below.
+**Your first 4 battles** against him are a warm-up. He picks moves loosely, brings no signature Pokémon, and gets a little harder each time:
+
+| Battle | Problems he gets right | His team's levels |
+|---|---|---|
+| 1st | about 25% | 12% lower |
+| 2nd | about 35% | 7% lower |
+| 3rd | about 45% | 3% lower |
+| 4th | about 45% | normal |
+
+A battle counts once you've had a problem in it, even if you leave. From the 5th on he plays as described below. The first one is easy on any
+difficulty; after that, picking **Hard** skips the rest of the warm-up.
 
 How he plays:
 - He looks like Larry, the tired salaryman from Scarlet and Violet. His full name is Tired O. Commuting.
@@ -31,8 +39,7 @@ How he plays:
 - He thinks for 3 to 15 seconds. The AIME is harder for him than the AMC.
 - In [Blitz](../modes.md#blitz), his priority counts his answers as taking 9 to 25 seconds on Hard, 16 to 34 on Normal and 25 to 43 on Easy.
   He locks in sooner, so you don't wait for that.
-- **His signature Pokémon**: every battle after your first, he brings one of three at random, in any format from Gen 4 on (the rest
-  of his team is built around it from its partner list, then random):
+- **His signature Pokémon**: every battle after the warm-up, he brings one of three at random, in any format from Gen 4 on:
   - **Tera Rabsca**, nicknamed **Daily Grind**: 120 base Sp. Atk and 150 base Speed, Psychic Surge, Twisted Spoon, Tera Psychic, Expanding Force /
     Bug Buzz / Protect / Earth Power. It Terastallizes on its first move; the rest of his team saves Tera for it.
   - **G-Max Orbeetle**, nicknamed **Heavy Burden**: 90 / 45 / 115 / 145 / 125 / 120, and the new ability **Orbital Command** (Gravity on switch-in,
@@ -40,8 +47,10 @@ How he plays:
     It Gigantamaxes on its first attack; its G-Max Gravitas hits at 150 power and lowers every foe's Sp. Def and evasion.
   - **Mega Heracross**, nicknamed **Rush Hour** (Ubers spread): 80 / 185 / 100 / 40 / 95 / 125 and Speed Boost once it Mega Evolves. Jolly,
     252 Atk / 4 Def / 252 Spe, Close Combat / Megahorn / First Impression / Stone Edge (Pin Missile in Gen 6).
-  - The signature skips the format's rules, and Tera, Gigantamax and Mega Evolution work for it in any gen. Each has
-    [its own list of partners](#who-his-signature-pokémon-plays-with).
+  - The signature skips the format's rules, and Tera, Gigantamax and Mega Evolution work for it in any gen.
+- **The rest of his team**: in Random Battles, Skills, Blitz and other random formats it's a normal random team, like yours. In formats
+  where you bring a team, it comes from [the signature's list of partners](#who-his-signature-pokémon-plays-with), then random Pokémon, with at
+  most 2 Ubers or AG Pokémon besides the signature.
 - On about 1 in 3 of his teams he has a Contrary Serperior, **Peter Principal**, holding [Dunce Cap](../modes.md#dunce-cap): his wrong answers raise its stats
   instead of yours.
 - **Bring 6, pick 4 (or 3)**: at team preview (VGC, Doubles, 1v1, BSS...) he always brings his signature and fills
@@ -96,7 +105,8 @@ His signature Pokémon have lines of their own, which he always says:
 | **Rush Hour** Mega Evolves | Mega Rush Hour. This is what I thought 45 would look like.<br>It only gets faster from here. If only the train did that.<br>See, Rush Hour? It's never too late to reinvent yourself. I'm still deciding. |
 
 ## Who his signature Pokémon plays with
-Most of his team comes from these lists, in random order. Pokémon the format doesn't allow are left out, and random ones fill the empty spots.
+In formats where you bring your own team, most of his comes from these lists, in random order. Pokémon the format doesn't allow are left out, and so
+are Ubers and AG Pokémon after the first 2. Random ones fill the empty spots. In random formats these lists aren't used.
 
 | Signature | Singles | Doubles |
 |---|---|---|

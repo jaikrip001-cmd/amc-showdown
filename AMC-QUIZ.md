@@ -53,8 +53,9 @@ team checked with the format's validator. Free-For-All and Multi formats are not
 The difficulty you pick is remembered (Normal at first) and also applies to challenges.
 His team always has one signature Pokémon, picked at random each battle (Gen 4+; `SIGNATURES` in `server/quiz-bot.ts`):
 Tera Rabsca, G-Max Orbeetle (ability Orbital Command, in `data/abilities.ts`) or Mega Heracross, with custom sets. It is
-added without the format's checks; the rest of the team starts from its partner list (random-battle sets, checked) and
-is filled with random ones. `>quizbotsig` tells the battle about it (logged for replays): custom base stats per forme
+added without the format's checks; in random formats the rest is the format's own random team (sometimes with his
+Serperior). In other formats it starts from the signature's partner list (random-battle sets, checked) and is filled with random ones, with at
+most 2 Ubers or AG Pokémon (`MAX_UBERS`). `>quizbotsig` tells the battle about it (logged for replays): custom base stats per forme
 through ModifySpecies (so Mega Evolution and Gigantamax keep them), Speed Boost after Mega Evolving, and its power
 (Terastallize or Dynamax) even in gens without it. At team preview he ranks his Pokémon by damage dealt to your team
 minus damage taken from it, always brings the signature (bring-6-pick-4/3 formats), and leads with the best.
@@ -67,9 +68,10 @@ minus damage taken from it, always brings the signature (bring-6-pick-4/3 format
 - Easy shakes its move scores up a lot, Hard barely. It Terastallizes for a clearly better hit (or on its last
   Pokémon), and when one of its Pokémon faints it sends in the one whose best attack does the most to yours. In
   doubles it picks a move and target for each active Pokémon (one Tera per side; ally moves go to its partner).
-- A player's first battle against him is easier (`FIRST_BATTLE` in `server/quiz-bot.ts`): he plays like Easy with another -20% on his
-  chance of a right answer, has no signature Pokémon, and his team's levels are multiplied by 0.88. It's their first until they have a saved
-  answer from a battle with him, so it needs no log of its own. `test/scripts/quiz-bot/first-battle-sim.js` measures how often a beginner wins.
+- A player's first 4 battles against him are a warm-up (`WARM_UP` in `server/quiz-bot.ts`): he plays like Easy with no signature Pokémon, and
+  each step has its own change to his chance of a right answer and to his team's levels. The first is easy on any difficulty; after it, Hard
+  skips the rest. Battles are counted from the player's saved answers, so it needs no log of its own.
+  `test/scripts/quiz-bot/warm-up-sim.js` measures how often a beginner wins each one.
 - At the end the battle says how many problems it got right.
 - Chat: he comments on answers, faints, big hits and so on, at most 2 lines a turn, and on his life after 3 quiet turns. The
   lines and how often he says them are in `server/quiz-bot-chat.ts`. His signature Pokémon's first entrance and its power

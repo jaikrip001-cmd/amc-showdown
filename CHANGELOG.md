@@ -11,6 +11,14 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.13: Mr. Commuting warms up
+- He has far fewer Ubers, for everyone. In random formats he gets a normal random team like yours plus his aces, instead of teammates picked
+  to go with them. In other formats he brings at most 2 Ubers or AG Pokémon besides his signature Pokémon.
+- He now goes easy on you in your first 4 battles against him, a little less each time, instead of only the first. In simulated Random Battles
+  a beginner wins about 85%, 75%, 50% and 40% of those 4. After them he plays on the difficulty you picked.
+- Want him at full strength? After your first battle, Hard skips the rest of the warm-up.
+- The end of each of those battles says what comes next.
+
 ### 2.14.12: An easier first battle
 - Mr. Commuting goes easy on you in your first battle against him, on any difficulty: he gets fewer problems right, plays loosely, leaves his
   signature Pokémon at home, and his team is about 10 levels lower. After that he's his usual self.

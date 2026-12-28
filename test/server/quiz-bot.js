@@ -60,6 +60,27 @@ describe(`Mr. Commuting's Serperior`, () => {
 		}
 	});
 
+	it('plays with a random team in random formats, and at most 2 Ubers in others', () => {
+		const random = generate.call(Teams, 'gen9randombattle').filter(set => !/Serperior|Rabsca|Orbeetle|Heracross/.test(set.species));
+		Teams.generate = () => random;
+		for (const signature of QuizBot.SIGNATURES) {
+			const names = Teams.unpack(QuizBot.makeBotTeam('gen9randombattle', 40, signature).team).map(set => set.name);
+			const aces = ['Peter Principal', signature.set.name];
+			assert(names.includes(signature.set.name));
+			assert(names.every(name => aces.includes(name) || random.some(set => set.name === name)), names.join());
+		}
+		Teams.generate = generate;
+		for (const format of ['gen9ubers', 'gen9anythinggoes', 'gen9nationaldexag', 'gen8ubers', 'gen9doublesubers']) {
+			for (let i = 0; i < 8; i++) {
+				const sets = Teams.unpack(QuizBot.makeBotTeam(format).team);
+				assert.equal(sets.length, 6, format);
+				const ubers = sets.filter(set => !/Rabsca|Orbeetle|Heracross/.test(set.species) &&
+					QuizBot.isUber(set, Dex.formats.get(format)));
+				assert(ubers.length <= QuizBot.MAX_UBERS, `${format}: ${ubers.map(set => set.species).join()}`);
+			}
+		}
+	});
+
 	it('goes by its nickname, like the signature Pokemon', () => {
 		const names = { Rabsca: 'Daily Grind', Orbeetle: 'Heavy Burden', Heracross: 'Rush Hour', Serperior: 'Peter Principal' };
 		for (const format of ['gen9randombattle', 'gen9ou']) {
@@ -96,7 +117,7 @@ describe(`Mr. Commuting's Serperior`, () => {
 	}
 });
 
-describe(`A player's first battle against Mr. Commuting`, () => {
+describe(`A player's first battles against Mr. Commuting`, () => {
 	const QuizAnswers = require('../../dist/server/quiz-answers');
 	const QuizHistory = require('../../dist/server/quiz-history');
 	const answer = (userid, more) => {
@@ -117,26 +138,32 @@ describe(`A player's first battle against Mr. Commuting`, () => {
 		room = user = null;
 	});
 
-	it('is over once they have answered a problem in one', () => {
-		assert(QuizBot.isFirstBattle('firsttimer'));
-		answer('firsttimer', { mode: '1v1' });
-		answer('firsttimer', { mode: 'blitz' });
-		answer('firsttimer', { result: 'unanswered' });
-		assert(QuizBot.isFirstBattle('firsttimer'), 'battles against people do not count, nor does leaving at once');
-		answer('firsttimer');
-		assert(!QuizBot.isFirstBattle('firsttimer'));
-		answer('firstblitz', { mode: 'blitz', vsBot: true });
-		assert(!QuizBot.isFirstBattle('firstblitz'));
+	it('is the first of 4 warm-ups, counted by battles with an answer in them', () => {
+		const next = (difficulty = 'normal') => QuizBot.warmUpFor('firsttimer', difficulty);
+		assert.equal(next('hard'), 1, 'the first one is easy on any difficulty');
+		answer('firsttimer', { mode: '1v1', battle: 'battle-a' });
+		answer('firsttimer', { mode: 'blitz', battle: 'battle-b' });
+		answer('firsttimer', { result: 'unanswered', battle: 'battle-c' });
+		assert.equal(next(), 1, 'battles against people do not count, nor does leaving at once');
+		answer('firsttimer', { battle: 'battle-d' });
+		answer('firsttimer', { battle: 'battle-d' });
+		assert.deepEqual([next('easy'), next(), next('hard')], [2, 2, 0], 'Hard skips the rest');
+		answer('firsttimer', { mode: 'blitz', vsBot: true, battle: 'battle-e' });
+		assert.equal(next(), 3);
+		answer('firsttimer', { battle: 'battle-f' });
+		assert.equal(next(), 4);
+		answer('firsttimer', { battle: 'battle-g' });
+		assert.equal(next(), 0);
 	});
 
-	it('has a weaker team in any format', () => {
+	it('have a weaker team in any format', () => {
 		const signatures = QuizBot.SIGNATURES.map(sig => sig.set.name);
 		for (const [format, top] of [
 			['gen9randombattle', 88], ['gen1randombattle', 88], ['gen9ou', 88], ['gen9vgc2025regi', 44],
 			['gen9amcrandomskills', 88], ['gen9randomdoublesbattle', 88],
 		]) {
 			for (let i = 0; i < 5; i++) {
-				const { team, signature } = QuizBot.makeFirstBattleTeam(format);
+				const { team, signature } = QuizBot.makeWarmUpTeam(format, 1);
 				const sets = Teams.unpack(team);
 				assert.equal(signature, null);
 				assert.equal(sets.length, 6, format);
@@ -148,27 +175,42 @@ describe(`A player's first battle against Mr. Commuting`, () => {
 		}
 	});
 
-	it('is played on Easy, says so at the end, and the next one is normal', async () => {
+	it('are played on Easy, and the end says what comes next', async () => {
 		user = makeUser('First Battler');
 		Users.users.set(user.id, user);
-		const start = async () => {
+		const start = async difficulty => {
 			const before = new Set(Rooms.rooms.keys());
-			assert.equal(await QuizBot.startBotBattle(user, user.connections[0], 'hard'), null);
+			assert.equal(await QuizBot.startBotBattle(user, user.connections[0], difficulty), null);
 			room = [...Rooms.rooms.values()].find(r => r.battle && !before.has(r.roomid));
 			return room.battle.quizBot;
 		};
-		let bot = await start();
-		assert.deepEqual([bot.firstBattle, bot.level, bot.difficulty, bot.signature], [true, 'easy', 'hard', null]);
-		const restored = QuizBot.QuizBotController.load(room.battle, JSON.parse(JSON.stringify(bot.save())));
-		assert(restored.firstBattle, 'also after a restart');
-		bot.answered = 3;
-		bot.end();
-		assert.match(room.log.log.join('\n'), /got 0 of 3 problems right\.<br \/>He went easy on you .* Next time he plays on Hard/);
+		const ending = bot => {
+			bot.answered = 3;
+			bot.end();
+			return room.log.log.join('\n');
+		};
+		let bot = await start('hard');
+		assert.deepEqual([bot.warmUp, bot.level, bot.difficulty, bot.signature], [1, 'easy', 'hard', null]);
+		const saved = JSON.parse(JSON.stringify(bot.save()));
+		assert.equal(QuizBot.QuizBotController.load(room.battle, saved).warmUp, 1, 'also after a restart');
+		assert.match(ending(bot), /got 0 of 3 problems right\.<br \/>He went easy on you for your first battle\. Next time he plays on Hard/);
 		room.destroy();
 
-		answer(user.id);
-		bot = await start();
-		assert.deepEqual([bot.firstBattle, bot.level], [false, 'hard']);
+		answer(user.id, { battle: 'battle-1' });
+		bot = await start('normal');
+		assert.deepEqual([bot.warmUp, bot.level], [2, 'easy']);
+		assert.match(ending(bot), /He went easy on you\. He gets a little harder in each of the next 2, then he plays on Normal\./);
+		room.destroy();
+
+		for (const battle of ['battle-2', 'battle-3']) answer(user.id, { battle });
+		bot = await start('normal');
+		assert.equal(bot.warmUp, 4);
+		assert.match(ending(bot), /He went easy on you\. Next time he plays on Normal, or pick Easy/);
+		room.destroy();
+
+		answer(user.id, { battle: 'battle-4' });
+		bot = await start('normal');
+		assert.deepEqual([bot.warmUp, bot.level], [0, 'normal']);
 		assert(bot.signature);
 	});
 });
