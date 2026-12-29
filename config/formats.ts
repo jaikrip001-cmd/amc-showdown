@@ -18,6 +18,7 @@ The column value will be ignored for repeat sections.
 */
 import { countHit, showBestHit, showHit } from '../sim/battle-counters';
 import { BLITZ_EVENTS, raceRaid } from '../sim/quiz-results';
+import { isDynamaxBoss } from '../sim/raid-boss-ai';
 
 /**
  * Team Raid (see server/team-raid.ts): p1-p3 are the raid party, p4 is the boss bot.
@@ -72,7 +73,7 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 		}
 		for (const pokemon of boss.pokemon) {
 			// a "Dynamax" boss (see server/team-raid.ts makeBoss) gets double HP on top of the raid multiplier
-			const dynamax = pokemon.name.startsWith('Dynamax ');
+			const dynamax = isDynamaxBoss(pokemon.set);
 			pokemon.baseMaxhp = Math.floor(pokemon.baseMaxhp * RAID_BOSS_HP_MULT * (dynamax ? 2 : 1));
 			pokemon.maxhp = pokemon.baseMaxhp;
 			pokemon.hp = pokemon.maxhp;
@@ -102,7 +103,7 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 	},
 	onSwitchIn(pokemon) {
 		if (pokemon.side === this.sides[3]) {
-			if (pokemon.name.startsWith('Dynamax ')) this.add('-message', `The boss is Dynamaxed and has double HP!`);
+			if (isDynamaxBoss(pokemon.set)) this.add('-message', `The boss is Dynamaxed and has double HP!`);
 			if (pokemon.species.isMega || pokemon.species.forme === 'Primal') this.add('-message', `It's ${pokemon.species.name}!`);
 			if (pokemon.species.id === 'eternatuseternamax') this.add('-message', `Eternamax Eternatus is here!`);
 			this.boost({ atk: 1, def: 1, spa: 1, spd: 1, spe: 1 }, pokemon, pokemon, null, true);

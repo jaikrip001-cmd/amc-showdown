@@ -12,6 +12,7 @@
  * - It answers Team Meteor too, with the same kind of chance.
  * server/team-raid.ts runs the rounds; this file is who the bots are and how good they are.
  */
+import { isTeraBoss } from '../sim/raid-boss-ai';
 import * as Glicko from './glicko2';
 import * as QuizRatings from './quiz-ratings';
 import { type BotTeamText, CRACKERS_TEAMS, JIM_BOT_TEAMS } from './raid-bot-teams';
@@ -83,11 +84,11 @@ const ROTOM_FORMS: [species: string, type: string, move: string][] = [
 	['Rotom-Wash', 'Water', 'Hydro Pump'], ['Rotom-Heat', 'Fire', 'Overheat'], ['Rotom-Mow', 'Grass', 'Leaf Storm'],
 	['Rotom-Frost', 'Ice', 'Blizzard'], ['Rotom-Fan', 'Flying', 'Air Slash'],
 ];
-/** The boss's types, from its packed team; a "Tera ..." boss is its Tera type from its first move on. */
+/** The boss's types, from its packed team; a Tera boss is its Tera type from its first move on. */
 function bossTypes(bossTeam: string): string[] {
 	const boss = Teams.unpack(bossTeam)?.[0];
 	if (!boss) return [];
-	if (boss.name?.startsWith('Tera ') && boss.teraType && boss.teraType !== 'Stellar') return [boss.teraType];
+	if (isTeraBoss(boss) && boss.teraType && boss.teraType !== 'Stellar') return [boss.teraType];
 	return Dex.species.get(boss.species || boss.name).types;
 }
 /** The option that hits these types hardest; the first one on a tie. */

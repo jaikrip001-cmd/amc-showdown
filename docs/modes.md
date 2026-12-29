@@ -92,7 +92,7 @@ Three players team up against one raid boss run by the server. Two formats, both
 up to 6 Pokémon and pick 3 before the raid starts) and **[Gen 9] AMC Random Team Raid** (3 random Pokémon each, at most 1 of
 them a restricted legendary).
 
-- **The boss**: a random level 100 set: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Pokémon (double HP)
+- **The boss**: Mewtwo, with a Pokémon named Raid Boss. The Pokémon is a random level 100 set: a legendary, a Terastallizing Pokémon, a Mega, a "Dynamax" Pokémon (double HP)
   or Eternamax Eternatus. It has 5x HP (plus 10% for each restricted legendary the
   party brings in) and +1 in every stat, picks its moves with a real damage estimate (it goes for
   KOs, uses Protect when it's low, sets up and heals when it makes sense).
@@ -136,9 +136,9 @@ them a restricted legendary).
   Before you answer, the number next to the answer box shows what your picked move would hit for if you're right.
 - **Recap**: when the raid ends you get every question, the answers, and the worked solution under each one you missed.
 
-#### What the Raid Boss says
-The boss talks like Mewtwo: calm, and sure that it has no need to scare anyone. It says at most 1 line a turn, waits 3 turns before it comments on
-the same thing again, and goes through all its lines about something before it repeats one. Its new form, half HP and 20% HP each get a line once a raid,
+#### What Mewtwo says
+The boss's trainer is Mewtwo: calm, and sure that it has no need to scare anyone. It says at most 1 line a turn, waits 3 turns before it comments on
+the same thing again, and goes through all its lines about something before it repeats one. Its Pokémon's new form, half HP and 20% HP each get a line once a raid,
 even if it already spoke that turn.
 
 | When | Lines |

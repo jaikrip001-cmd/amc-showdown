@@ -24,7 +24,7 @@ describe('Bot names', () => {
 	const login = name => user.rename(name, '', false, user.connections[0]);
 
 	for (const name of [
-		'Mr. Commuting', 'mrcommuting', 'MR COMMUTING', 'Jim Bot', 'jimbot', 'Crackers', 'Raid Boss',
+		'Mr. Commuting', 'mrcommuting', 'MR COMMUTING', 'Jim Bot', 'jimbot', 'Crackers', 'Mewtwo', 'MEWTWO', 'Raid Boss',
 		'Mr Commuting Blitz', 'mrcommutingskills', 'an opponent',
 	]) {
 		it(`should not let a player log in as "${name}"`, async () => {
@@ -45,7 +45,7 @@ describe('Bot names', () => {
 	});
 
 	it('should allow names that only look a little like one', async () => {
-		for (const name of ['Commuter', 'Jim', 'Crackers Fan']) {
+		for (const name of ['Commuter', 'Jim', 'Crackers Fan', 'Mewtwo Fan']) {
 			assert(!BotNames.isReserved(toID(name)));
 		}
 		await login('Crackers Fan');

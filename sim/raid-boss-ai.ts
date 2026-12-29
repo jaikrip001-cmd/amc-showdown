@@ -24,6 +24,20 @@ import { toID } from './dex-data';
 import type { Pokemon } from './pokemon';
 import type { Side } from './side';
 
+/** what every raid boss's Pokemon is called; its trainer is Mewtwo (see server/team-raid.ts) */
+export const BOSS_NICKNAME = 'Raid Boss';
+/**
+ * What kind of boss it is, from its set (see makeBoss in server/team-raid.ts): only a Tera boss has a Tera Type, and
+ * only a "Dynamax" one can Gigantamax. Up to Update 2.14.23 the nickname said it, like "Tera Kyogre", and raids that
+ * were saved for a restart still have those.
+ */
+export function isTeraBoss(set: PokemonSet) {
+	return set.name === BOSS_NICKNAME ? !!set.teraType : !!set.name?.startsWith('Tera ');
+}
+export function isDynamaxBoss(set: PokemonSet) {
+	return set.name === BOSS_NICKNAME ? !!set.gigantamax : !!set.name?.startsWith('Dynamax ');
+}
+
 type Scored = { choice: string, score: number };
 
 /** abilities that make a Pokemon immune to a move type */
@@ -193,8 +207,8 @@ function statusScore(battle: Battle, boss: Pokemon, moveid: string, foes: Pokemo
 
 /** Options for the 1v1 quiz bot (server/quiz-bot.ts); the raid boss uses the defaults. */
 export interface AIOptions {
-	/** 'name': only a "Tera ..." boss Terastallizes, on its first move. 'auto': Terastallize when it pays off. */
-	tera?: 'name' | 'auto';
+	/** 'boss': only a Tera boss Terastallizes, on its first move. 'auto': Terastallize when it pays off. */
+	tera?: 'boss' | 'auto';
 	/** how much each score is shaken up: 0.2 means x0.9 to x1.1 */
 	noise?: number;
 	/** on a forced switch, send in the Pokemon that hits the foe hardest (the boss has no bench) */
@@ -364,7 +378,7 @@ export function raidBossChoice(
 			continue;
 		}
 
-		const willTera: string | false = data.canTerastallize && !teraUsed && boss.name.startsWith('Tera ') ?
+		const willTera: string | false = data.canTerastallize && !teraUsed && isTeraBoss(boss.set) ?
 			data.canTerastallize : false;
 		const extra = willTera ? ' terastallize' : mega;
 		if (willTera) teraUsed = true;

@@ -93,6 +93,6 @@ and diagrams survive. The short version:
 | `server/raid-bots.ts` | New: the teammate bots Jim Bot and Crackers, how often they're right and how long they think |
 | `server/raid-bot-teams.ts` | New: the teams they pick from |
 | `server/raid-bot-chat.ts` | New: what they say during the battle |
-| `server/raid-boss-chat.ts` | New: what the raid boss says during the battle |
+| `server/raid-boss-chat.ts` | New: what Mewtwo, the raid boss's trainer, says during the battle |
 | `sim/raid-teammate-ai.ts` | New: how the teammate bots pick their moves |
 | `config/formats.ts` | The two Team Raid formats and their rules, the two MATHCOUNTS Blitz formats and the two Skills formats |

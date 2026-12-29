@@ -264,14 +264,50 @@ describe('Team Raid', () => {
 			assert.notEqual(raidBossChoice(battle, battle.p4, flat), 'move 1');
 		});
 
-		it('Terastallizes as a Tera boss', () => {
-			const battle = raid({ name: 'Tera Kyogre', species: 'Kyogre', teraType: 'Water', moves: ['surf', 'icebeam'] }, [
-				{ species: 'Rillaboom', moves: ['woodhammer'] },
-				{ species: 'Landorus-Therian', moves: ['earthquake'] },
-				{ species: 'Garchomp', moves: ['earthquake'] },
-			]);
-			assert.match(raidBossChoice(battle, battle.p4, flat), / terastallize$/);
+		it('Terastallizes as a Tera boss only', () => {
+			const choice = set => {
+				const battle = raid({ species: 'Kyogre', moves: ['surf', 'icebeam'], ...set }, [
+					{ species: 'Rillaboom', moves: ['woodhammer'] },
+					{ species: 'Landorus-Therian', moves: ['earthquake'] },
+					{ species: 'Garchomp', moves: ['earthquake'] },
+				]);
+				return raidBossChoice(battle, battle.p4, flat);
+			};
+			assert.match(choice({ name: 'Raid Boss', teraType: 'Water' }), / terastallize$/);
+			assert.doesNotMatch(choice({ name: 'Raid Boss' }), /terastallize/);
+			// saved before Update 2.14.24
+			assert.match(choice({ name: 'Tera Kyogre', teraType: 'Water' }), / terastallize$/);
+			assert.doesNotMatch(choice({ name: 'Kyogre', teraType: 'Water' }), /terastallize/);
 		});
+	});
+
+	describe('makeBoss', () => {
+		const { isTeraBoss, isDynamaxBoss } = require('../../dist/sim/raid-boss-ai');
+		for (const kind of ['legendary', 'tera', 'mega', 'dynamax', 'eternamax']) {
+			it(`calls a ${kind} boss Raid Boss, and it's still one`, () => {
+				for (let i = 0; i < 15; i++) {
+					const packed = TeamRaid.makeBoss(kind);
+					const [set] = Teams.unpack(packed);
+					assert.equal(set.name, 'Raid Boss');
+					const species = Dex.species.get(set.species);
+					assert(species.exists, packed);
+					assert.equal(isTeraBoss(set), kind === 'tera');
+					assert.equal(isDynamaxBoss(set), kind === 'dynamax');
+					assert.equal(species.isMega || species.forme === 'Primal', kind === 'mega');
+					assert.equal(species.forme === 'Eternamax', kind === 'eternamax');
+					const battle = common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
+						...[1, 2, 3].map(() => [{ species: 'Pawmot', moves: ['tackle'] }]), [set],
+					]);
+					const [mon] = battle.p4.pokemon;
+					const base = battle.spreadModify(species.baseStats, mon.set).hp;
+					// Terapagos changes its form, and its HP, as it comes in
+					if (species.id !== 'terapagos') assert.equal(mon.maxhp, Math.floor(base * 5 * (kind === 'dynamax' ? 2 : 1)));
+					const log = battle.log.join('\n');
+					assert(log.includes(`|switch|p4b: Raid Boss|${species.baseSpecies}`), log);
+					assert.equal(log.includes('The boss is Dynamaxed'), kind === 'dynamax');
+				}
+			});
+		}
 	});
 
 	describe('Speed Priority', () => {
@@ -858,15 +894,15 @@ describe('Team Raid', () => {
 	});
 
 	describe('what the boss says', () => {
-		const say = (lines, bossChat = new BossChat(TeamRaid.BOSS_NAME)) => {
+		const say = (lines, bossChat = new BossChat(() => TeamRaid.BOSS_NAME)) => {
 			const said = [];
 			for (const line of ['|turn|1', ...lines]) {
 				said.push(...bossChat.before(line));
 				bossChat.read(line);
 			}
 			return [...said, ...bossChat.flush()].map(line => {
-				assert(line.startsWith('|c| Raid Boss|'));
-				return Object.keys(LINES).find(moment => LINES[moment].includes(line.slice(14)));
+				assert(line.startsWith('|c| Mewtwo|'));
+				return Object.keys(LINES).find(moment => LINES[moment].includes(line.slice('|c| Mewtwo|'.length)));
 			});
 		};
 		const wrong = '|-message|Raider 1 got the answer wrong! A random move was used.';
@@ -881,7 +917,7 @@ describe('Team Raid', () => {
 				['power', '|-terastallize|p4b: Boss|Fire'], ['power', '|-mega|p4b: Boss|Mewtwo|Mewtwonite Y'], [null, '|-mega|p2a: Mewtwo|Mewtwo|Mewtwonite Y'],
 				['faint', '|faint|p2a: Pawmot'],
 				['bigHit', ...hp(80)], [null, ...hp(81)], [null, ...hp(70, '|[from] Sandstorm')], ['halfHP', ...hp(50)], ['lowHP', ...hp(20)],
-				['win', '|win|Raid Boss'], ['lose', '|win|Raider 1, Raider 2 & Raider 3'],
+				['win', '|win|Mewtwo'], ['lose', '|win|Raider 1, Raider 2 & Raider 3'],
 			]) assert.deepEqual(say(lines), moment ? [moment] : [], lines.join('\n'));
 			for (const texts of Object.values(LINES)) assert(texts.length >= 3 && texts.every(text => !text.includes('|')));
 		});
@@ -892,7 +928,7 @@ describe('Team Raid', () => {
 		});
 
 		it('goes through its lines before repeating one', () => {
-			const bossChat = new BossChat(TeamRaid.BOSS_NAME);
+			const bossChat = new BossChat(() => TeamRaid.BOSS_NAME);
 			const said = LINES.wrong.flatMap((_, i) => {
 				for (const line of [`|turn|${1 + i * 3}`, wrong]) bossChat.read(line);
 				return bossChat.flush();
@@ -913,12 +949,12 @@ describe('Team Raid', () => {
 		});
 
 		it('ends with only its last word', () => {
-			assert.deepEqual(say(['|faint|p2a: Pawmot', '|', '|win|Raid Boss']), ['win']);
+			assert.deepEqual(say(['|faint|p2a: Pawmot', '|', '|win|Mewtwo']), ['win']);
 			assert.deepEqual(say(['|split|p4', '|-damage|p4b: Boss|0 fnt', '|-damage|p4b: Boss|0 fnt', '|faint|p4b: Boss', '|win|Raider 1']), ['lose']);
 		});
 
 		it('never talks in the middle of a split message', () => {
-			const bossChat = new BossChat(TeamRaid.BOSS_NAME);
+			const bossChat = new BossChat(() => TeamRaid.BOSS_NAME);
 			for (const line of ['|turn|1', wrong, '|split|p4']) bossChat.read(line);
 			assert.deepEqual(bossChat.before('|move|p4b: Boss|Tackle'), []);
 		});
@@ -1096,7 +1132,7 @@ describe('Team Raid', () => {
 			assert.equal(round.open.size, 0);
 			assert(round.meteor, 'Team Meteor should start');
 			assert.equal(battle.turn, 1, 'the turn waits for Team Meteor');
-			assert(LINES.start.some(text => log().includes(`|c| Raid Boss|${text}`)));
+			assert(LINES.start.some(text => log().includes(`|c| Mewtwo|${text}`)));
 			battle.answer(u1, '2.2');
 			battle.answer(u2, '11/5');
 			battle.answer(u3, '3');
@@ -1104,7 +1140,7 @@ describe('Team Raid', () => {
 			assert(round.done);
 			assert.match(log(), /Team Meteor! 2 players got it right: the party deals 1\.5x damage/);
 			assert.match(log(), /Raider 2 got the answer wrong! A random move was used\./);
-			assert([...LINES.wrong, ...LINES.quick].some(text => log().includes(`|c| Raid Boss|${text}`)));
+			assert([...LINES.wrong, ...LINES.quick].some(text => log().includes(`|c| Mewtwo|${text}`)));
 			assert.doesNotMatch(log(), /Raid Boss's \S+ gets \+1/);
 			assert.match(log(), /Answer speed: Raider 1 2x, Raider 2 0x, Raider 3 0.5x damage to the boss this turn/);
 			assert.deepEqual([...round.speed], [['p1', 2], ['p2', 0], ['p3', 0.5]]);

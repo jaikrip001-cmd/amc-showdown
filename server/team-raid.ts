@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { BOSS_NICKNAME } from '../sim/raid-boss-ai';
 import * as BattleSaves from './battle-saves';
 import * as HitBadge from './hit-badge';
 import * as Onboarding from './onboarding';
@@ -64,7 +65,8 @@ export function speedMult(elapsedSeconds: number, total = PART_SECONDS) {
 }
 /** damage multiplier by how many players got Team Meteor right */
 export const METEOR_MULT = [1, 1.25, 1.5, 3];
-export const BOSS_NAME = 'Raid Boss';
+/** the boss's trainer. Its Pokemon is called Raid Boss (BOSS_NICKNAME in sim/raid-boss-ai). */
+export const BOSS_NAME = 'Mewtwo';
 /** the boss's trainer picture, a Mewtwo: a file in config/avatars, which the client loads from this server */
 export const BOSS_AVATAR = 'raidboss.png';
 /** the base format (players bring their own teams) and the random-teams format */
@@ -1097,7 +1099,7 @@ export class RaidController {
 		new BotChat(() => new Map(this.party().filter(p => p.raidBot).map(p => (
 			[p.slot, { id: p.raidBot!, name: RaidBots.RAID_BOTS[p.raidBot!].name }]
 		)))),
-		new BossChat(BOSS_NAME),
+		new BossChat(() => this.boss()?.name || BOSS_NAME),
 	];
 	/** The people in the party (not teammate bots, and not a seat whose player left). */
 	humans() {
@@ -2295,7 +2297,7 @@ function pick<T>(list: T[], rng: () => number): T {
 }
 /**
  * A random boss at level 100: a legendary, a Terastallizing Pokemon, a Mega, a "Dynamax" Pokemon
- * (nicknamed "Dynamax ...": the format doubles its HP; Gen 9 has no Max Moves) or Eternamax Eternatus.
+ * (the format doubles its HP; Gen 9 has no Max Moves) or Eternamax Eternatus.
  * Moves come from the Gen 9 Random Battle sets.
  */
 export function makeBoss(kind?: BossKind, rng: () => number = Math.random): string {
@@ -2328,13 +2330,14 @@ export function makeBoss(kind?: BossKind, rng: () => number = Math.random): stri
 	set.level = 100;
 	if (forme) {
 		set.species = forme.name;
-		set.name = forme.baseSpecies;
 		set.ability = forme.abilities[0];
 		if (set.item && Dex.items.get(set.item).megaStone) set.item = 'Leftovers';
 	}
-	if (kind === 'dynamax') set.name = `Dynamax ${base.baseSpecies}`;
-	// only a Tera boss Terastallizes (see sim/raid-boss-ai.ts)
-	set.name = kind === 'tera' ? `Tera ${set.name || base.baseSpecies}` : set.name || base.baseSpecies;
+	// the battle tells the kinds apart by these two (see isTeraBoss and isDynamaxBoss in sim/raid-boss-ai.ts)
+	set.gigantamax = kind === 'dynamax';
+	if (kind !== 'tera') delete set.teraType;
+	set.species ||= base.name;
+	set.name = BOSS_NICKNAME;
 	return Teams.pack([set]);
 }
 /** random party teams come from the Gen 9 Random Doubles sets, which cover the Doubles Ubers pool */

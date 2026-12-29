@@ -1,5 +1,5 @@
 /**
- * What the Raid Boss says in the battle chat, like Mewtwo: calm, and sure that it has no need to intimidate anyone.
+ * What Mewtwo, the raid boss's trainer, says in the battle chat: calm, and sure that it needn't intimidate anyone.
  * BossChat reads the public battle log as it comes in, like the teammate bots' BotChat (server/raid-bot-chat.ts).
  *
  * To add a line, put it in LINES. The boss doesn't try to be scary: it states what it sees, and isn't impressed. It
@@ -120,7 +120,8 @@ const HALF_HP = 50;
 const LOW_HP = 20;
 
 export class BossChat {
-	readonly name: string;
+	/** as shown in the chat; asked for each time, because a raid that's back from a restart keeps the name it had */
+	readonly name: () => string;
 	readonly slot = 'p4';
 	private turn = 0;
 	/** has it said something this turn? */
@@ -135,7 +136,7 @@ export class BossChat {
 	/** 2: the next line is the private half of a |split|, 1: the public half */
 	private split = 0;
 
-	constructor(name: string) {
+	constructor(name: () => string) {
 		this.name = name;
 	}
 
@@ -149,7 +150,7 @@ export class BossChat {
 	}
 	/** The lines that are waiting for the current action to end. */
 	flush(): string[] {
-		const lines = this.waiting.map(text => `|c| ${this.name}|${text}`);
+		const lines = this.waiting.map(text => `|c| ${this.name()}|${text}`);
 		this.waiting = [];
 		return lines;
 	}
@@ -214,7 +215,7 @@ export class BossChat {
 			if (isBoss) this.say('power');
 			break;
 		case 'win':
-			this.say(args[0] === this.name ? 'win' : 'lose');
+			this.say(args[0] === this.name() ? 'win' : 'lose');
 			break;
 		}
 	}

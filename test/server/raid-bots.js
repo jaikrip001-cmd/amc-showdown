@@ -176,7 +176,7 @@ describe('Team Raid teammate bots', () => {
 		});
 
 		it('says nothing without bots', () => {
-			assert.deepEqual(chat([boost('atk', 2), '|faint|p1a: Pawmot', '|win|Raid Boss'], new Map()), []);
+			assert.deepEqual(chat([boost('atk', 2), '|faint|p1a: Pawmot', '|win|Mewtwo'], new Map()), []);
 		});
 	});
 
@@ -406,7 +406,7 @@ describe('Team Raid teammate bots', () => {
 				assert.match(log(), /Raid again/);
 				const ending = [...LINES.jimbot.win, ...LINES.jimbot.lose];
 				assert(ending.some(text => log().includes(`|c| Jim Bot|${text}`)), 'has the last word');
-				assert([...BOSS_LINES.win, ...BOSS_LINES.lose].some(text => log().includes(`|c| Raid Boss|${text}`)), 'so does the boss');
+				assert([...BOSS_LINES.win, ...BOSS_LINES.lose].some(text => log().includes(`|c| Mewtwo|${text}`)), 'so does the boss');
 			}).timeout(8000);
 		}
 
