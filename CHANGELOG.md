@@ -11,6 +11,9 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.19: Jim Bot's new picture
+- Jim Bot's trainer picture is now the ChatGPT logo. Mr. Commuting's stays the same.
+
 ### 2.14.18: Mr. Commuting and Jim Bot get their own looks
 - Mr. Commuting has his own trainer picture instead of Larry's: bags under his eyes, a coffee, a briefcase, and the train he's always on.
 - Jim Bot is an actual robot now, instead of Colress.
