@@ -11,6 +11,11 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.18: Mr. Commuting and Jim Bot get their own looks
+- Mr. Commuting has his own trainer picture instead of Larry's: bags under his eyes, a coffee, a briefcase, and the train he's always on.
+- Jim Bot is an actual robot now, instead of Colress.
+- Both show in battles, and Mr. Commuting's shows on his user card too.
+
 ### 2.14.17: Mr. Commuting goes by your battle rating too
 - On Auto, your **math rating** sets how often he's right and how fast he is, and your **battle rating** sets how well he picks moves, the
   levels of his team and how often his aces come along. So being good at math doesn't get you a team you can't beat.

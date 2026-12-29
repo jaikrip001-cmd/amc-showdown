@@ -2,8 +2,8 @@
 
 [Back to the README](../../README.md)
 
-A teammate bot for Team Raid that takes an empty seat. Jim Bot brings robot Pokémon that shred the boss's stats, talks like a robot, and looks
-like Colress.
+A teammate bot for Team Raid that takes an empty seat. Jim Bot brings robot Pokémon that shred the boss's stats, talks like a robot, and is one:
+Jim Bot has its own trainer picture.
 See [Team Raid](../modes.md#team-raid) for the rules, and [Crackers](crackers.md) for the other one.
 
 ## How Jim Bot plays
