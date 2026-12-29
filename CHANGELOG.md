@@ -11,6 +11,9 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.22: The raid boss looks like Mewtwo
+- The Raid Boss has a trainer picture now: Mewtwo. The Pokémon it fights with is still random.
+
 ### 2.14.20: Mr. Commuting is Larry again
 - Mr. Commuting has his old look back. Jim Bot keeps the new picture.
 

@@ -972,6 +972,8 @@ describe('Team Raid', () => {
 			assert(battle.p4.isRaidBoss);
 			assert.equal(battle.p4.name, TeamRaid.BOSS_NAME);
 			await sleep(50);
+			assert(log().includes(`|player|p4|${TeamRaid.BOSS_NAME}|${TeamRaid.BOSS_AVATAR}|`));
+			assert(fs.existsSync(path.join(__dirname, '../../config/avatars', TeamRaid.BOSS_AVATAR)));
 			assert.equal(battle.p4.request.isWait, true, 'the boss should have chosen already');
 			for (const p of [battle.p1, battle.p2, battle.p3]) assert.equal(p.request.isWait, false);
 			assert.equal(battle.joinGame(makeUser('Intruder'), 'p4'), false);

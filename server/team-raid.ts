@@ -64,6 +64,8 @@ export function speedMult(elapsedSeconds: number, total = PART_SECONDS) {
 /** damage multiplier by how many players got Team Meteor right */
 export const METEOR_MULT = [1, 1.25, 1.5, 3];
 export const BOSS_NAME = 'Raid Boss';
+/** the boss's trainer picture, a Mewtwo: a file in config/avatars, which the client loads from this server */
+export const BOSS_AVATAR = 'raidboss.png';
 /** the base format (players bring their own teams) and the random-teams format */
 export const FORMAT_ID = 'gen9amcteamraid';
 export const RANDOM_FORMAT_ID = 'gen9amcrandomteamraid';

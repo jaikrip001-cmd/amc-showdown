@@ -722,7 +722,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			if (TeamRaid.isRaidFormat(this.format) && i === this.playerCap - 1) {
 				// Team Raid: the last slot is the boss bot, always with a random set
 				const bossOpts = options.raidBoss || { name: TeamRaid.BOSS_NAME, team: TeamRaid.makeBoss() };
-				const boss = this.addPlayer(bossOpts.name, { team: bossOpts.team } as RoomBattlePlayerOptions);
+				const boss = this.addPlayer(bossOpts.name, { team: bossOpts.team, avatar: TeamRaid.BOSS_AVATAR } as RoomBattlePlayerOptions);
 				if (!boss) throw new Error(`failed to create the raid boss in ${room.roomid}`);
 				boss.isRaidBoss = true;
 				boss.active = true;
