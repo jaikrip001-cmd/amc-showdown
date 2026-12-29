@@ -1,5 +1,6 @@
 import { FS, Utils } from '../../lib';
 import type { FilterWord } from '../chat';
+import * as NameFilter from '../name-filter';
 
 const LEGACY_MONITOR_FILE = 'config/chat-plugins/chat-monitor.tsv';
 const MONITOR_FILE = 'config/chat-plugins/chat-filter.json';
@@ -438,6 +439,8 @@ export const namefilter: Chat.NameFilter = (name, user) => {
 		return '';
 	}
 	if (id === toID(user.trackRename)) return '';
+	// the loop below only finds a word that's typed in one piece
+	if (NameFilter.isBanned(name)) return '';
 	let lcName = name
 		.replace(/\u039d/g, 'N').toLowerCase()
 		.replace(/[\u200b\u007F\u00AD]/g, '')

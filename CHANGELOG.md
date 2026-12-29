@@ -11,6 +11,12 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.28: Banned names stay off the lists
+- A name with a banned word in it (`/filter add namefilter, word`) doesn't show on the leaderboard, the Ladder tab, `/rating` or `/rank`. Its
+  games and ratings are kept, and it comes back if you take the word off.
+- The ban also finds the word with spaces, symbols or digits in it, or with digits for letters, like 0 for o.
+- The bots' names don't show on the leaderboard anymore. Mr. Commuting was on it as an Unown.
+
 ### 2.14.27: The teammate bots Mega Evolve
 - Jim Bot and Crackers Mega Evolve with the Pokémon's first move, even when they got the question wrong. A wrong answer's random move used to
   skip it.

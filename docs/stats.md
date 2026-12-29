@@ -71,6 +71,10 @@ Your math rating and your battle rating (see [Ratings](#ratings)) each have a ra
 - **Leaderboard:** `/leaderboard`, or **🏆 Ranks** on the `/amchome` card, lists everyone by math or battle rating, with
   their rank. Unlike the rest of My stats, everyone can see it.
 - The end of a battle says when you rank up or down.
+- **Banning a name (admins only):** `/filter add namefilter, word` stops anyone from logging in with that word in their name, however it's
+  spaced or capitalized. Names that already have it are left out of the leaderboard, the Ladder tab, `/rating` and `/rank`, but nothing is
+  deleted. If somebody is online with one, `/forcerename name` makes them pick another. `/filter remove namefilter, word` takes it off,
+  and `/noforcerename add name` lets one name through. The words are kept in `config/chat-plugins/chat-filter.json` on the server, not in git.
 - **Setting a rating (admins only):** `/setrating sunkern` drops both of your ratings to 0. Any rank or number works, and
   `/setrating math, sunkern` or `/setrating battle, 1200` sets just one. It moves with your answers and battles from there, and your
   questions are picked near it. `/setrating off` brings your real rating back, with everything you played in between counted.

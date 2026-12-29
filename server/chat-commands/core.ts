@@ -14,6 +14,7 @@
  */
 
 import * as QuizGate from '../quiz-gate';
+import * as NameFilter from '../name-filter';
 import * as QuizRanks from '../quiz-ranks';
 import * as QuizRatings from '../quiz-ratings';
 import * as QuizTime from '../quiz-time';
@@ -1240,7 +1241,8 @@ export const commands: Chat.ChatCommands = {
 		if (userid.startsWith('guest')) {
 			throw new Chat.ErrorMessage(`Guests don't get ratings, since guest names are reused. Log in to start one.`);
 		}
-		const r = QuizRatings.ratings().current(userid);
+		// a banned name looks like one that never played
+		const r = QuizRatings.ratings().current(NameFilter.isBanned(userid) ? '' : userid);
 		const row = (label: string, kind: QuizRanks.RatingKind, what: string, none: string) => {
 			const [rating, count, rank] = [r[kind], QuizRanks.countOf(r, kind), QuizRanks.rankOf(r, kind)];
 			const shown = QuizRatings.isRated(r, kind) ? `<strong>${QuizRatings.showRating(rating)}</strong> &plusmn;${Math.round(rating.rd)}` :

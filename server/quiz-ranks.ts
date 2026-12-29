@@ -4,6 +4,8 @@
  *
  * To swap a Pokemon, move a cutoff, or add or remove a rank, change RANKS and rebuild. Everything else follows it.
  */
+import * as BotNames from './bot-names';
+import * as NameFilter from './name-filter';
 import * as QuizRatings from './quiz-ratings';
 
 export interface Rank {
@@ -63,11 +65,15 @@ export interface Standing {
 	rating: QuizRatings.PlayerRatings['math'];
 	count: number;
 }
-/** Everyone with a rank, best first, and who hasn't played enough for one yet, closest to it first. */
+/**
+ * Everyone with a rank, best first, and who hasn't played enough for one yet, closest to it first. Not names with a
+ * banned word, or the bots' names, which players could take before Update 2.14.14.
+ */
 export function leaderboard(kind: RatingKind, book = QuizRatings.ratings(), now = Date.now()) {
 	const standings: Standing[] = [];
 	const placing: { userid: string, count: number }[] = [];
 	for (const userid of book.players.keys()) {
+		if (BotNames.isReserved(userid) || NameFilter.isBanned(userid)) continue;
 		const player = book.current(userid, now);
 		const count = countOf(player, kind);
 		const rank = rankOf(player, kind);

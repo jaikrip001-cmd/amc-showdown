@@ -15,6 +15,7 @@
 
 import { FS, Utils } from '../lib';
 import type { LadderUpdate } from './ladders';
+import * as NameFilter from './name-filter';
 
 // ladderCaches = {formatid: ladder OR Promise(ladder)}
 // Use Ladders(formatid).ladder to guarantee a Promise(ladder).
@@ -134,7 +135,7 @@ export class LadderStore {
 		let buf = `<h3>${name} Top 100</h3>`;
 		buf += `<table>`;
 		buf += `<tr><th>` + ['', 'Username', '<abbr title="Elo rating">Elo</abbr>', 'W', 'L', 'T'].join(`</th><th>`) + `</th></tr>`;
-		for (const [i, row] of ladder.entries()) {
+		for (const [i, row] of ladder.filter(r => !NameFilter.isBanned(r[2])).entries()) {
 			if (prefix && !row[0].startsWith(prefix)) continue;
 			buf += `<tr><td>` + [
 				i + 1, row[2], `<strong>${Math.round(row[1])}</strong>`, row[3], row[4], row[5],
@@ -289,6 +290,7 @@ export class LadderStore {
 	 * Returns a promise for a <tr> with all ratings for the current format.
 	 */
 	async visualize(username: string) {
+		if (NameFilter.isBanned(username)) return '';
 		const ladder = await this.getLadder();
 
 		const index = this.indexOfUser(username, false);
