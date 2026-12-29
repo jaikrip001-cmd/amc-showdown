@@ -68,6 +68,14 @@ describe('Team Raid teammate bots', () => {
 			}
 		});
 
+		it('has no Mewtwo, because that\'s the boss', () => {
+			for (const id of RaidBots.BOT_IDS) {
+				for (const { name, team } of RaidBots.RAID_BOTS[id].teams) {
+					assert(!Teams.import(team).some(set => Dex.species.get(set.species).baseSpecies === 'Mewtwo'), name);
+				}
+			}
+		});
+
 		it('picks among all of its teams', () => {
 			for (const id of RaidBots.BOT_IDS) {
 				const { teams } = RaidBots.RAID_BOTS[id];

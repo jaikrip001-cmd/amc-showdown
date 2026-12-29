@@ -81,7 +81,7 @@ form, Silvally's Memory and Genesect's Drive change to what the boss is weakest 
 |---|---|---|---|
 | Iron Bundle | Shell Bell | Quark Drive | Chilling Water, Freeze-Dry, Hydro Pump, Electric Terrain |
 | Iron Jugulis | Shell Bell | Quark Drive | Snarl, Dark Pulse, Air Slash, Work Up |
-| Mewtwo | Shell Bell | Pressure | Psystrike, Nasty Plot, Aura Sphere, Recover |
+| Necrozma | Shell Bell | Prism Armor | Photon Geyser, Calm Mind, Earth Power, Moonlight |
 
 ### The Dual-Acid & Download Squad
 
@@ -96,7 +96,7 @@ form, Silvally's Memory and Genesect's Drive change to what the boss is weakest 
 | Pokémon | Item | Ability | Moves |
 |---|---|---|---|
 | Banette | Banettite | Cursed Body | Screech, Knock Off, Shadow Claw, Helping Hand |
-| Mewtwo | Mewtwonite Y | Pressure | Psystrike, Calm Mind, Aura Sphere, Recover |
+| Metagross | Metagrossite | Clear Body | Meteor Mash, Psychic Fangs, Earthquake, Hone Claws |
 | Dracovish | Choice Band | Strong Jaw | Fishious Rend, Outrage, Crunch, Psychic Fangs |
 
 ### The Electric-Terrain Blade & Claw Squad

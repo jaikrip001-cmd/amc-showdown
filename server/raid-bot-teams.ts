@@ -8,7 +8,8 @@
  * Iron Jugulis Work Up for Nasty Plot, Hisuian Electrode Screech for Eerie Impulse, and Hydrapple Earth Power for Apple
  * Acid. Castform keeps Snowscape, which it can't learn either: its other option, Hail, would hurt the whole party.
  * Moves that do nothing to the boss (Spore, Toxic, Leech Seed, Taunt, Encore, Spikes, Pain Split...) were swapped for
- * attacks, Helping Hand, Swords Dance and Synthesis.
+ * attacks, Helping Hand, Swords Dance and Synthesis. Jim Bot's two Mewtwo are Necrozma and Metagross now: the raid
+ * boss's trainer is Mewtwo, so no bot can have one.
  */
 export interface BotTeamText {
 	name: string;
@@ -140,15 +141,15 @@ Modest Nature
 - Air Slash
 - Work Up
 
-Mewtwo @ Shell Bell
-Ability: Pressure
+Necrozma @ Shell Bell
+Ability: Prism Armor
 Tera Type: Psychic
 EVs: 252 HP / 252 SpA / 4 SpD
 Modest Nature
-- Psystrike
-- Nasty Plot
-- Aura Sphere
-- Recover`,
+- Photon Geyser
+- Calm Mind
+- Earth Power
+- Moonlight`,
 	},
 	{
 		name: 'The Dual-Acid & Download Squad',
@@ -196,15 +197,15 @@ Impish Nature
 - Shadow Claw
 - Helping Hand
 
-Mewtwo @ Mewtwonite Y
-Ability: Pressure
-Tera Type: Psychic
-EVs: 252 HP / 252 SpA / 4 SpD
-Modest Nature
-- Psystrike
-- Calm Mind
-- Aura Sphere
-- Recover
+Metagross @ Metagrossite
+Ability: Clear Body
+Tera Type: Steel
+EVs: 252 HP / 252 Atk / 4 SpD
+Adamant Nature
+- Meteor Mash
+- Psychic Fangs
+- Earthquake
+- Hone Claws
 
 Dracovish @ Choice Band
 Ability: Strong Jaw
