@@ -11,6 +11,12 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.23: The raid boss talks
+- The Raid Boss talks during the battle now, like Mewtwo: calm, and not trying to scare anyone. It has 57 lines, for 13 moments: right and wrong
+  answers, Team Meteor, big hits, faints, running low on HP, winning, losing and more.
+- At most 1 line a turn, apart from a few big moments, so the chat stays readable. Every line is on the
+  [Team Raid](docs/modes.md#what-the-raid-boss-says) page.
+
 ### 2.14.22: The raid boss looks like Mewtwo
 - The Raid Boss has a trainer picture now: Mewtwo. The Pokémon it fights with is still random.
 

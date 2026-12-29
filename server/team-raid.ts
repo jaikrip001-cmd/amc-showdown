@@ -8,6 +8,7 @@ import * as QuizGate from './quiz-gate';
 import * as QuizTime from './quiz-time';
 import { BotChat } from './raid-bot-chat';
 import * as RaidBots from './raid-bots';
+import { BossChat } from './raid-boss-chat';
 import * as TeamPicker from './team-picker';
 import { dropAnyUnit, showAnswer } from './typed-answers';
 import type { RoomBattle, RoomBattlePlayer } from './room-battle';
@@ -1091,10 +1092,13 @@ export class RaidController {
 		void this.battle.stream.write(`>raidboss ${player.slot}`);
 	}
 
-	/** what the teammate bots say during the battle */
-	readonly botChat = new BotChat(() => new Map(this.party().filter(p => p.raidBot).map(p => (
-		[p.slot, { id: p.raidBot!, name: RaidBots.RAID_BOTS[p.raidBot!].name }]
-	))));
+	/** what the teammate bots and the boss say during the battle */
+	readonly chats = [
+		new BotChat(() => new Map(this.party().filter(p => p.raidBot).map(p => (
+			[p.slot, { id: p.raidBot!, name: RaidBots.RAID_BOTS[p.raidBot!].name }]
+		)))),
+		new BossChat(BOSS_NAME),
+	];
 	/** The people in the party (not teammate bots, and not a seat whose player left). */
 	humans() {
 		return this.party().filter(p => !p.raidBot && p.id);

@@ -9,6 +9,7 @@ const { makeUser } = require('../users-utils');
 const TeamRaid = require('../../dist/server/team-raid');
 const RaidBots = require('../../dist/server/raid-bots');
 const { BotChat, LINES } = require('../../dist/server/raid-bot-chat');
+const { LINES: BOSS_LINES } = require('../../dist/server/raid-boss-chat');
 const QuizRatings = require('../../dist/server/quiz-ratings');
 const { raidTeammateChoice } = require('../../dist/sim/raid-teammate-ai');
 const { TeamValidator } = require('../../dist/sim/team-validator');
@@ -405,6 +406,7 @@ describe('Team Raid teammate bots', () => {
 				assert.match(log(), /Raid again/);
 				const ending = [...LINES.jimbot.win, ...LINES.jimbot.lose];
 				assert(ending.some(text => log().includes(`|c| Jim Bot|${text}`)), 'has the last word');
+				assert([...BOSS_LINES.win, ...BOSS_LINES.lose].some(text => log().includes(`|c| Raid Boss|${text}`)), 'so does the boss');
 			}).timeout(8000);
 		}
 

@@ -8,6 +8,7 @@ const path = require('path');
 const { makeUser } = require('../users-utils');
 const HitBadge = require('../../dist/server/hit-badge');
 const TeamRaid = require('../../dist/server/team-raid');
+const { BossChat, LINES } = require('../../dist/server/raid-boss-chat');
 const common = require('../common');
 global.Ladders = require('../../dist/server/ladders').Ladders;
 
@@ -856,6 +857,73 @@ describe('Team Raid', () => {
 		});
 	});
 
+	describe('what the boss says', () => {
+		const say = (lines, bossChat = new BossChat(TeamRaid.BOSS_NAME)) => {
+			const said = [];
+			for (const line of ['|turn|1', ...lines]) {
+				said.push(...bossChat.before(line));
+				bossChat.read(line);
+			}
+			return [...said, ...bossChat.flush()].map(line => {
+				assert(line.startsWith('|c| Raid Boss|'));
+				return Object.keys(LINES).find(moment => LINES[moment].includes(line.slice(14)));
+			});
+		};
+		const wrong = '|-message|Raider 1 got the answer wrong! A random move was used.';
+		const speed = (a, b) => `|-message|Answer speed: Raider 1 ${a}x, Raider 2 ${b}x damage to the boss this turn.`;
+		const hp = (left, from = '') => ['|split|p4', `|-damage|p4b: Boss|${left * 20}/2000${from}`, `|-damage|p4b: Boss|${left}/100${from}`];
+
+		it('has lines for every moment', () => {
+			for (const [moment, ...lines] of [
+				['start', '|start'], ['wrong', wrong], ['quick', speed(2, 0)], ['quick', speed(0.5, 2)], [null, speed(1, 0.5)],
+				['blank', '|-message|Raider 1 skipped the question! A random move was used.'],
+				['blank', `|-message|Raider 1 didn't answer in time! A random move was used.`],
+				['power', '|-terastallize|p4b: Boss|Fire'], ['power', '|-mega|p4b: Boss|Mewtwo|Mewtwonite Y'], [null, '|-mega|p2a: Mewtwo|Mewtwo|Mewtwonite Y'],
+				['faint', '|faint|p2a: Pawmot'],
+				['bigHit', ...hp(80)], [null, ...hp(81)], [null, ...hp(70, '|[from] Sandstorm')], ['halfHP', ...hp(50)], ['lowHP', ...hp(20)],
+				['win', '|win|Raid Boss'], ['lose', '|win|Raider 1, Raider 2 & Raider 3'],
+			]) assert.deepEqual(say(lines), moment ? [moment] : [], lines.join('\n'));
+			for (const texts of Object.values(LINES)) assert(texts.length >= 3 && texts.every(text => !text.includes('|')));
+		});
+
+		it('says one thing a turn, and leaves a subject alone for a while', () => {
+			assert.deepEqual(say([wrong, wrong, speed(2, 0), '|faint|p2a: Pawmot']), ['wrong']);
+			assert.deepEqual(say([wrong, '|turn|2', wrong, speed(2, 0), '|turn|3', wrong, '|turn|4', wrong]), ['wrong', 'quick', 'wrong']);
+		});
+
+		it('goes through its lines before repeating one', () => {
+			const bossChat = new BossChat(TeamRaid.BOSS_NAME);
+			const said = LINES.wrong.flatMap((_, i) => {
+				for (const line of [`|turn|${1 + i * 3}`, wrong]) bossChat.read(line);
+				return bossChat.flush();
+			});
+			assert.equal(new Set(said).size, LINES.wrong.length);
+		});
+
+		it('talks about Team Meteor instead of one answer', () => {
+			const all = '|-message|Team Meteor! 3 players got it right: the party deals 3x damage to the boss this turn.';
+			const none = '|-message|Team Meteor missed: nobody got it right, so no damage bonus this turn.';
+			assert.deepEqual(say([wrong, speed(2, 0), all]), ['meteor']);
+			assert.deepEqual(say([wrong, none]), ['meteorMiss']);
+			assert.deepEqual(say([wrong, all.replace('3 players', '2 players')]), ['wrong']);
+		});
+
+		it('always mentions low HP, once', () => {
+			assert.deepEqual(say([wrong, ...hp(15), '|turn|2', '|-heal|p4b: Boss|60/100', ...hp(12)]), ['wrong', 'lowHP']);
+		});
+
+		it('ends with only its last word', () => {
+			assert.deepEqual(say(['|faint|p2a: Pawmot', '|', '|win|Raid Boss']), ['win']);
+			assert.deepEqual(say(['|split|p4', '|-damage|p4b: Boss|0 fnt', '|-damage|p4b: Boss|0 fnt', '|faint|p4b: Boss', '|win|Raider 1']), ['lose']);
+		});
+
+		it('never talks in the middle of a split message', () => {
+			const bossChat = new BossChat(TeamRaid.BOSS_NAME);
+			for (const line of ['|turn|1', wrong, '|split|p4']) bossChat.read(line);
+			assert.deepEqual(bossChat.before('|move|p4b: Boss|Tackle'), []);
+		});
+	});
+
 	describe('review with worked solutions', () => {
 		let oldData;
 		const q1 = { id: 'famatteam-x-t1-01', division: 'Algebra I', exam: '2020 X Algebra I Team', num: 1, of: 15,
@@ -1028,6 +1096,7 @@ describe('Team Raid', () => {
 			assert.equal(round.open.size, 0);
 			assert(round.meteor, 'Team Meteor should start');
 			assert.equal(battle.turn, 1, 'the turn waits for Team Meteor');
+			assert(LINES.start.some(text => log().includes(`|c| Raid Boss|${text}`)));
 			battle.answer(u1, '2.2');
 			battle.answer(u2, '11/5');
 			battle.answer(u3, '3');
@@ -1035,6 +1104,7 @@ describe('Team Raid', () => {
 			assert(round.done);
 			assert.match(log(), /Team Meteor! 2 players got it right: the party deals 1\.5x damage/);
 			assert.match(log(), /Raider 2 got the answer wrong! A random move was used\./);
+			assert([...LINES.wrong, ...LINES.quick].some(text => log().includes(`|c| Raid Boss|${text}`)));
 			assert.doesNotMatch(log(), /Raid Boss's \S+ gets \+1/);
 			assert.match(log(), /Answer speed: Raider 1 2x, Raider 2 0x, Raider 3 0.5x damage to the boss this turn/);
 			assert.deepEqual([...round.speed], [['p1', 2], ['p2', 0], ['p3', 0.5]]);

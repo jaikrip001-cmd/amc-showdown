@@ -136,7 +136,28 @@ them a restricted legendary).
   Before you answer, the number next to the answer box shows what your picked move would hit for if you're right.
 - **Recap**: when the raid ends you get every question, the answers, and the worked solution under each one you missed.
 
-Starting one:
+#### What the Raid Boss says
+The boss talks like Mewtwo: calm, and sure that it has no need to scare anyone. It says at most 1 line a turn, waits 3 turns before it comments on
+the same thing again, and goes through all its lines about something before it repeats one. Its new form, half HP and 20% HP each get a line once a raid,
+even if it already spoke that turn.
+
+| When | Lines |
+|---|---|
+| The raid starts | Show me what makes you believe you can defeat me.<br>Three of you. The number changes nothing.<br>You came here by choice. I am curious why.<br>Begin whenever you are ready. It makes no difference to me.<br>I have no quarrel with you. You simply cannot win. |
+| Someone gets a question wrong | Your understanding is... inadequate.<br>You answered with confidence. Not with reason.<br>That was a guess. We both know it.<br>The problem was not at fault.<br>An error. I had already accounted for it. |
+| Someone answers fast enough for 2x | Interesting. You may possess some potential.<br>You did not hesitate. Good.<br>A quick mind. That is rarer than strength.<br>So you do understand. Continue.<br>Correct, and without delay. I will remember that. |
+| Someone skips or runs out of time | Silence is also an answer. An incorrect one.<br>Time does not wait for you. Neither do I.<br>You chose nothing. How curious.<br>I gave you time. You gave it back. |
+| All 3 get Team Meteor right | Three minds, one answer. I see.<br>You reached it together. I did not expect that.<br>So this is what cooperation can do.<br>All three of you. That is... worth noting. |
+| Nobody gets Team Meteor right | Three attempts. Not one of them correct.<br>Together, you arrived nowhere.<br>The sky remains empty.<br>You share your mistakes as well, it seems. |
+| It Terastallizes or Mega Evolves | This was not necessary. I was merely curious.<br>You have not earned this. Observe it anyway.<br>A different form. The same conclusion. |
+| One hit takes at least 20% of its HP | So, you are capable of exceeding expectations.<br>I felt that. It has been some time.<br>That was not luck. Explain it to me someday.<br>You were holding back. So was I.<br>Remarkable. Do it again, if you can. |
+| A party Pokémon faints | Predictable.<br>It fought well. It was simply not enough.<br>One less. The result is unchanged.<br>I take no pleasure in this.<br>Let it rest. It has done all it could. |
+| It's down to half its HP | Half. You have my attention.<br>I see. This requires some thought after all.<br>You are further along than I had calculated.<br>Few have come this far. None went further. |
+| It's down to 20% HP | Impossible. I refuse to accept this outcome.<br>This does not follow. I made no errors.<br>I was not created to lose.<br>Something in you... I failed to measure it. |
+| It wins | As expected. Strength without understanding is meaningless.<br>It is finished. Return when you have learned something.<br>You were not weak. You were unprepared.<br>There was never another outcome. Do not blame yourselves. |
+| It loses | Perhaps... I underestimated you.<br>So this is what I did not understand.<br>You have answered my question. Go.<br>I have no explanation for this. I will find one.<br>Well reasoned. All of it. |
+
+#### Starting a raid
 
 | How                    | What to do                                                                                     |
 |------------------------|------------------------------------------------------------------------------------------------|

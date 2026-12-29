@@ -1444,6 +1444,10 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (player.raidBot) this.raid?.botRequest(player);
 		if (player.isQuizBot) this.quizBot?.onRequest(player);
 	}
+	/** The bots in this battle that talk. */
+	botChats() {
+		return this.raid?.chats || (this.quizBot ? [this.quizBot.chat] : []);
+	}
 	receive(lines: string[]) {
 		for (const player of this.players) player.wantsTie = false;
 
@@ -1455,20 +1459,20 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			break;
 
 		case 'update':
-			// the raid's teammate bots and Mr. Commuting talk about what happens
-			const botChat = this.raid?.botChat || this.quizBot?.chat;
+			// the raid's boss and teammate bots, and Mr. Commuting, talk about what happens
+			const botChats = this.botChats();
 			for (const line of lines.slice(1)) {
 				if (line.startsWith('|turn|')) {
 					this.turn = parseInt(line.slice(6));
 				}
-				for (const chat of botChat?.before(line) || []) this.room.add(chat);
+				for (const chat of botChats.flatMap(bot => bot.before(line))) this.room.add(chat);
 				this.room.add(line);
-				botChat?.read(line);
+				for (const bot of botChats) bot.read(line);
 				if (line.startsWith(`|bigerror|You will auto-tie if `) && Config.allowrequestingties && !this.room.tour) {
 					this.room.add(`|-hint|If you want to tie earlier, consider using \`/offertie\`.`);
 				}
 			}
-			for (const chat of botChat?.flush() || []) this.room.add(chat);
+			for (const chat of botChats.flatMap(bot => bot.flush())) this.room.add(chat);
 			this.room.update();
 			this.checkActive();
 			break;
@@ -2180,8 +2184,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (saved.raid) this.raid = TeamRaid.RaidController.load(this, saved.raid);
 		if (saved.quizBot) this.quizBot = QuizBot.QuizBotController.load(this, saved.quizBot);
 		// what the bots know about the battle comes from its log. What they say to it was said before the restart.
-		const botChat = this.raid?.botChat || this.quizBot?.chat;
-		if (botChat) {
+		for (const botChat of this.botChats()) {
 			for (const line of this.room.log.log) {
 				botChat.before(line);
 				botChat.read(line);
