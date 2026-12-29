@@ -13,6 +13,7 @@ See [Team Raid](../modes.md#team-raid) for the rules, and [Jim Bot](jim-bot.md) 
 - **Speed:** Crackers thinks for at least 15% of the time, and longer when the question is harder. That sets the damage, the same as for you. Once
   every person is done, Crackers is too within 1.5 seconds.
 - **Right or wrong:** right, and Crackers uses the move the teammate AI picks. Wrong, and it's a random move that does no damage to the boss.
+- **Mega Evolution:** a Pokémon with a Mega Stone Mega Evolves with its first move, even when the answer was wrong. As usual, only one per battle can.
 - **Picking moves:** the AI compares attacking with helping: lowering the boss's defenses, setting up, healing, screens, Helping Hand on the teammate
   who hits hardest, or switching.
 
@@ -87,7 +88,7 @@ Crackers brings one of these 14 teams at random to every raid, whatever the form
 |---|---|---|---|
 | Amoonguss | Rocky Helmet | Regenerator | Giga Drain, Rage Powder, Pollen Puff, Clear Smog |
 | Sinistcha-Masterpiece | Sitrus Berry | Hospitality | Matcha Gotcha, Trick Room, Strength Sap, Rage Powder |
-| Tatsugiri-Stretchy | Choice Scarf | Storm Drain | Draco Meteor, Muddy Water, Icy Wind, Protect |
+| Tatsugiri-Stretchy | Tatsugirinite | Storm Drain | Draco Meteor, Muddy Water, Icy Wind, Protect |
 
 ### Bulky Offense Core
 
@@ -95,7 +96,7 @@ Crackers brings one of these 14 teams at random to every raid, whatever the form
 |---|---|---|---|
 | Pecharunt | Heavy-Duty Boots | Poison Puppeteer | Malignant Chain, Shadow Ball, Parting Shot, Recover |
 | Hydrapple | Assault Vest | Regenerator | Fickle Beam, Giga Drain, Earth Power, Tera Blast |
-| Chesnaught | Rocky Helmet | Bulletproof | Body Press, Wood Hammer, Drain Punch, Synthesis |
+| Chesnaught | Chesnaughtite | Bulletproof | Body Press, Wood Hammer, Drain Punch, Synthesis |
 
 ### Decorate + Stored Power Hyper Offense
 
@@ -109,7 +110,7 @@ Crackers brings one of these 14 teams at random to every raid, whatever the form
 
 | Pokémon | Item | Ability | Moves |
 |---|---|---|---|
-| Scovillain | Life Orb | Chlorophyll | Flamethrower, Solar Beam, Sunny Day, Protect |
+| Scovillain | Scovillainite | Chlorophyll | Flamethrower, Solar Beam, Sunny Day, Protect |
 | Tsareena | Wide Lens | Queenly Majesty | Power Whip, Triple Axel, High Jump Kick, Protect |
 | Dachsbun | Leftovers | Well-Baked Body | Body Press, Play Rough, Wish, Protect |
 

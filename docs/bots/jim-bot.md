@@ -14,6 +14,7 @@ See [Team Raid](../modes.md#team-raid) for the rules, and [Crackers](crackers.md
 - **Speed:** Jim Bot thinks for at least 15% of the time, and longer when the question is harder. That sets the damage, the same as for you. Once
   every person is done, Jim Bot is too within 1.5 seconds.
 - **Right or wrong:** right, and Jim Bot uses the move the teammate AI picks. Wrong, and it's a random move that does no damage to the boss.
+- **Mega Evolution:** a Pokémon with a Mega Stone Mega Evolves with its first move, even when the answer was wrong. As usual, only one per battle can.
 - **Picking moves:** the AI compares attacking with helping: lowering the boss's defenses, setting up, healing, screens, Helping Hand on the teammate
   who hits hardest, or switching.
 
@@ -64,7 +65,7 @@ form, Silvally's Memory and Genesect's Drive change to what the boss is weakest 
 | Pokémon | Item | Ability | Moves |
 |---|---|---|---|
 | Iron Moth | Shell Bell | Quark Drive | Acid Spray, Fiery Dance, Sludge Wave, Morning Sun |
-| Magearna | Shell Bell | Soul-Heart | Draining Kiss, Stored Power, Calm Mind, Iron Defense |
+| Magearna | Magearnite | Soul-Heart | Draining Kiss, Stored Power, Calm Mind, Iron Defense |
 | Iron Crown | Shell Bell | Quark Drive | Tachyon Cutter, Calm Mind, Metal Sound, Psychic |
 
 ### The Physical Armor-Shredder Squad
@@ -136,5 +137,5 @@ form, Silvally's Memory and Genesect's Drive change to what the boss is weakest 
 | Pokémon | Item | Ability | Moves |
 |---|---|---|---|
 | Garbodor | Shell Bell | Aftermath | Acid Spray, Gunk Shot, Stomping Tantrum, Drain Punch |
-| Golurk | Shell Bell | No Guard | Earthquake, Shadow Punch, Dynamic Punch, Power-Up Punch |
+| Golurk | Golurkite | No Guard | Earthquake, Shadow Punch, Dynamic Punch, Power-Up Punch |
 | Dracozolt | Choice Band | Hustle | Bolt Beak, Dragon Claw, Earthquake, Aerial Ace |

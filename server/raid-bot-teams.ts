@@ -10,6 +10,7 @@
  * Moves that do nothing to the boss (Spore, Toxic, Leech Seed, Taunt, Encore, Spikes, Pain Split...) were swapped for
  * attacks, Helping Hand, Swords Dance and Synthesis. Jim Bot's two Mewtwo are Necrozma and Metagross now: the raid
  * boss's trainer is Mewtwo, so no bot can have one.
+ * Every Pokemon that has a Mega Evolution holds its stone.
  */
 export interface BotTeamText {
 	name: string;
@@ -65,7 +66,7 @@ Modest Nature
 - Sludge Wave
 - Morning Sun
 
-Magearna @ Shell Bell
+Magearna @ Magearnite
 Ability: Soul-Heart
 Tera Type: Fairy
 EVs: 252 HP / 4 Def / 252 SpA
@@ -362,7 +363,7 @@ Adamant Nature
 - Stomping Tantrum
 - Drain Punch
 
-Golurk @ Shell Bell
+Golurk @ Golurkite
 Ability: No Guard
 Tera Type: Ground
 EVs: 252 HP / 252 Atk / 4 SpD
@@ -558,7 +559,7 @@ IVs: 0 Atk / 0 Spe
 - Strength Sap
 - Rage Powder
 
-Tatsugiri-Stretchy @ Choice Scarf
+Tatsugiri-Stretchy @ Tatsugirinite
 Ability: Storm Drain
 Tera Type: Stellar
 EVs: 4 HP / 252 SpA / 252 Spe
@@ -594,7 +595,7 @@ IVs: 0 Atk
 - Earth Power
 - Tera Blast
 
-Chesnaught @ Rocky Helmet
+Chesnaught @ Chesnaughtite
 Ability: Bulletproof
 Tera Type: Steel
 EVs: 252 HP / 252 Def / 4 SpD
@@ -644,7 +645,7 @@ IVs: 0 Atk / 0 Spe
 	{
 		name: 'Sun Speed & Breaker Core',
 		team: `
-Scovillain @ Life Orb
+Scovillain @ Scovillainite
 Ability: Chlorophyll
 Tera Type: Fire
 EVs: 4 HP / 252 SpA / 252 Spe

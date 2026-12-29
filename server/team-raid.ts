@@ -1158,7 +1158,7 @@ export class RaidController {
 		round.speed.set(player.slot, plan.right ? speedMult(plan.seconds, pq.total) : 0);
 		let choice = BOT_CHOICE;
 		if (!plan.right) {
-			choice = QuizGate.randomMoveChoice(player.request.request) || choice;
+			choice = QuizGate.randomMoveChoice(player.request.request, Math.random, true) || choice;
 			void this.battle.stream.write(`>quizresult ${player.slot} wrong none`);
 		}
 		this.hold(player, choice);

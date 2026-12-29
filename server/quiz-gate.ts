@@ -728,9 +728,12 @@ export function choiceIsSwitch(choice: string): boolean {
 
 /**
  * Build a random legal choice from a request. Handles singles and doubles.
+ * `mega`: Mega Evolve if it can (Team Raid's teammate bots). A player's random move never uses it up.
  * Returns null if the request can't be parsed.
  */
-export function randomMoveChoice(requestJSON: string, rng: () => number = Math.random): string | null {
+export function randomMoveChoice(
+	requestJSON: string, rng: () => number = Math.random, mega = false
+): string | null {
 	let r;
 	try {
 		r = JSON.parse(requestJSON);
@@ -768,6 +771,7 @@ export function randomMoveChoice(requestJSON: string, rng: () => number = Math.r
 				part += ` -${i + 1}`;
 			}
 		}
+		if (mega && r.active[i].canMegaEvo) part += ' mega';
 		parts.push(part);
 	}
 	return parts.join(', ');

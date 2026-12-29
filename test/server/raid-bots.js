@@ -7,6 +7,7 @@ const path = require('path');
 
 const { makeUser } = require('../users-utils');
 const TeamRaid = require('../../dist/server/team-raid');
+const QuizGate = require('../../dist/server/quiz-gate');
 const RaidBots = require('../../dist/server/raid-bots');
 const { BotChat, LINES } = require('../../dist/server/raid-bot-chat');
 const { LINES: BOSS_LINES } = require('../../dist/server/raid-boss-chat');
@@ -32,6 +33,8 @@ describe('Team Raid teammate bots', () => {
 						let problems = validator.validateSet(set, {}) || [];
 						// the one exception, on purpose (see raid-bot-teams.ts)
 						if (set.species === 'Castform') problems = problems.filter(p => !p.includes('Snowscape'));
+						// the newest Mega Stones aren't in Gen 9, but they work in raids
+						if (Dex.items.get(set.item).isNonstandard === 'Future') problems = problems.filter(p => !p.includes('Gen 9'));
 						assert.deepEqual(problems, []);
 					}
 				});
@@ -63,6 +66,18 @@ describe('Team Raid teammate bots', () => {
 							if (move.category !== 'Status') continue;
 							assert(!move.status && !conditions.includes(move.volatileStatus) && move.target !== 'foeSide', message);
 						}
+					}
+				}
+			}
+		});
+
+		it('gives every Pokemon that has a Mega Evolution its stone', () => {
+			const megas = Dex.species.all().filter(species => species.isMega);
+			for (const id of RaidBots.BOT_IDS) {
+				for (const { name, team } of RaidBots.RAID_BOTS[id].teams) {
+					for (const { species, item } of Teams.import(team)) {
+						if (!megas.some(mega => mega.requiredItem && mega.name.startsWith(`${species}-Mega`))) continue;
+						assert(Dex.items.get(item).megaStone?.[species], `${name}: ${species} has ${item}`);
 					}
 				}
 			}
@@ -195,6 +210,26 @@ describe('Team Raid teammate bots', () => {
 			]);
 		}
 		const choose = battle => raidTeammateChoice(battle, battle.p2, () => 0.5);
+
+		it('Mega Evolves right away, whatever move it picks', () => {
+			for (const moves of [['tackle'], ['synthesis'], ['bodypress', 'synthesis']]) {
+				const battle = raid({ species: 'Chesnaught', item: 'Chesnaughtite', moves });
+				assert.match(choose(battle), / mega$/);
+				battle.makeChoices('auto', choose(battle), 'auto', 'auto');
+				assert.equal(battle.p2.active[0].species.name, 'Chesnaught-Mega');
+			}
+		});
+
+		it('Mega Evolves with a random move too, but a player doesn\'t', () => {
+			const battle = raid({ species: 'Chesnaught', item: 'Chesnaughtite', moves: ['tackle', 'synthesis'] });
+			const request = JSON.stringify(battle.p2.activeRequest);
+			assert.match(QuizGate.randomMoveChoice(request), /^move [12]$/);
+			const choice = QuizGate.randomMoveChoice(request, Math.random, true);
+			assert.match(choice, /^move [12] mega$/);
+			battle.makeChoices('auto', choice, 'auto', 'auto');
+			assert.equal(battle.p2.active[0].species.name, 'Chesnaught-Mega');
+			assert.doesNotMatch(QuizGate.randomMoveChoice(JSON.stringify(battle.p2.activeRequest), Math.random, true), /mega/);
+		});
 
 		it('lowers the boss\'s Sp. Def for a special attacker, not its Defense', () => {
 			const battle = raid({ species: 'Toedscruel', moves: ['screech', 'metalsound', 'spikes', 'spore'] });
@@ -373,6 +408,18 @@ describe('Team Raid teammate bots', () => {
 			assert.match(round.held.get('p2'), /^move \d/);
 			await sleep(20);
 			assert.match(log(), /Jim Bot got the answer wrong! A random move was used/);
+		});
+
+		it('Mega Evolves even with a miss', async () => {
+			create();
+			await sleep(50);
+			const { round } = battle.raid;
+			const request = JSON.parse(battle.p2.request.request);
+			request.active[0].canMegaEvo = true;
+			battle.p2.request.request = JSON.stringify(request);
+			round.bots.get('p2').right = false;
+			battle.raid.resolveBot(battle.p2, round);
+			assert.match(round.held.get('p2'), /^move \d mega$/);
 		});
 
 		it('the host can still change the question set while only the bots are thinking', async () => {

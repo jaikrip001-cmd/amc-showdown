@@ -11,9 +11,15 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.27: The teammate bots Mega Evolve
+- Jim Bot and Crackers Mega Evolve with the Pokémon's first move, even when they got the question wrong. A wrong answer's random move used to
+  skip it.
+- Chesnaught, Scovillain and Tatsugiri (Crackers) and Magearna and Golurk (Jim Bot) hold their Mega Stones now. They had other items, so they
+  never could.
+
 ### 2.14.26: Only the boss is Mewtwo
 - Jim Bot doesn't bring Mewtwo anymore, because it looked like the raid boss was on your team. Two of its teams changed: the Offensive Mitigation
-  Squad has Necrozma instead, and the Legacy Defense-Crush Squad has Metagross, which Mega Evolves.
+  Squad has Necrozma instead, and the Legacy Defense-Crush Squad has Metagross.
 
 ### 2.14.25: The boss keeps its HP when it changes form
 - Fixed: Terapagos as a raid boss changes its form as it comes in, and that took it back to normal HP instead of 5x.

@@ -410,7 +410,8 @@ export function raidTeammateChoice(
 		if (score > best.score) best = { choice, score };
 	};
 	const plain = output(battle, mon, boss);
-	const tera: string | false = data.canTerastallize || false;
+	// it Mega Evolves as soon as it can, and after that it can't Terastallize
+	const tera: string | false = !mega && data.canTerastallize || false;
 	for (const [i, slot] of (data.moves as { id: string, disabled?: boolean | string, target?: string }[]).entries()) {
 		if (slot.disabled) continue;
 		const move = battle.dex.moves.get(slot.id);
