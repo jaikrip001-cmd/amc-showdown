@@ -1522,7 +1522,8 @@ export class Pokemon {
 	}
 
 	updateMaxHp() {
-		const newBaseMaxHp = this.battle.statModify(this.species.baseStats, this.set, 'hp');
+		// raidHP: a raid boss keeps its extra HP in its new forme (see setBossHP in config/formats.ts)
+		const newBaseMaxHp = Math.floor(this.battle.statModify(this.species.baseStats, this.set, 'hp') * (this.m.raidHP || 1));
 		if (newBaseMaxHp === this.baseMaxhp) return;
 		this.baseMaxhp = newBaseMaxHp;
 		const newMaxHP = this.volatiles['dynamax'] ? (2 * this.baseMaxhp) : this.baseMaxhp;

@@ -11,6 +11,9 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.25: The boss keeps its HP when it changes form
+- Fixed: Terapagos as a raid boss changes its form as it comes in, and that took it back to normal HP instead of 5x.
+
 ### 2.14.24: Mewtwo and its Raid Boss
 - The raid boss's trainer is called Mewtwo now, and the Pokémon it fights with is always named Raid Boss. Which Pokémon that is stays random, and
   the battle log still says it when the Pokémon comes in.

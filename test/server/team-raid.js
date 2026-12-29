@@ -302,12 +302,48 @@ describe('Team Raid', () => {
 					const base = battle.spreadModify(species.baseStats, mon.set).hp;
 					// Terapagos changes its form, and its HP, as it comes in
 					if (species.id !== 'terapagos') assert.equal(mon.maxhp, Math.floor(base * 5 * (kind === 'dynamax' ? 2 : 1)));
+					assert(mon.maxhp >= 1000, packed);
 					const log = battle.log.join('\n');
 					assert(log.includes(`|switch|p4b: Raid Boss|${species.baseSpecies}`), log);
 					assert.equal(log.includes('The boss is Dynamaxed'), kind === 'dynamax');
 				}
 			});
 		}
+	});
+
+	describe('boss HP after a forme change', () => {
+		const raid = (set, mate = 'Pawmot') => common.createBattle({ formatid: TeamRaid.RANDOM_FORMAT_ID }, [
+			[{ species: mate, moves: ['tackle', 'splash'] }], [{ species: 'Pawmot', moves: ['splash'] }],
+			[{ species: 'Pawmot', moves: ['splash'] }], [{ name: 'Raid Boss', moves: ['splash'], ...set }],
+		]);
+		const hpOf = (battle, species) => battle.spreadModify(Dex.species.get(species).baseStats, battle.p4.pokemon[0].set).hp;
+
+		it('Terapagos has 5x HP, and more as a Tera boss once it Terastallizes', () => {
+			const battle = raid({ species: 'Terapagos', ability: 'terashift', teraType: 'Stellar' });
+			const boss = battle.p4.active[0] || battle.p4.pokemon[0];
+			assert.equal(boss.species.name, 'Terapagos-Terastal');
+			assert.equal(boss.maxhp, 5 * hpOf(battle, 'Terapagos-Terastal'));
+			assert.equal(boss.hp, boss.maxhp);
+			battle.makeChoices('move splash', 'move splash', 'move splash', 'move splash terastallize');
+			assert.equal(boss.species.name, 'Terapagos-Stellar');
+			assert.equal(boss.maxhp, 5 * hpOf(battle, 'Terapagos-Stellar'));
+			assert.equal(boss.hp, boss.maxhp);
+		});
+
+		it('keeps double HP, and what restricted legendaries add', () => {
+			assert.equal(raid({ species: 'Terapagos', ability: 'terashift', gigantamax: true }).p4.pokemon[0].maxhp, 10 * 331);
+			const battle = raid({ species: 'Terapagos', ability: 'terashift' }, 'Kyogre');
+			assert.equal(battle.p4.pokemon[0].maxhp, Math.floor(5.5 * hpOf(battle, 'Terapagos-Terastal')));
+		});
+
+		it('Mimikyu keeps its HP when its Disguise breaks', () => {
+			const battle = raid({ species: 'Mimikyu', ability: 'disguise' });
+			const boss = battle.p4.pokemon[0];
+			const { maxhp } = boss;
+			boss.formeChange('Mimikyu-Busted', battle.dex.abilities.get('disguise'), true);
+			assert.equal(boss.maxhp, maxhp);
+			assert.equal(boss.hp, maxhp);
+		});
 	});
 
 	describe('Speed Priority', () => {

@@ -53,6 +53,13 @@ const RAID_PARTY_TEAM_SIZE = 3;
 const RAID_BOSS_HP_MULT = 5;
 /** extra boss HP for each Restricted Legendary the party brings in, as a part of its normal HP (0.1 = +10% each) */
 const RAID_RESTRICTED_HP = 0.1;
+/** Full HP, at this many times its normal HP. A forme change keeps it (see updateMaxHp in sim/pokemon.ts). */
+function setBossHP(battle: Battle, pokemon: Pokemon, mult: number) {
+	pokemon.m.raidHP = mult;
+	pokemon.baseMaxhp = Math.floor(battle.statModify(pokemon.species.baseStats, pokemon.set, 'hp') * mult);
+	pokemon.maxhp = pokemon.baseMaxhp;
+	pokemon.hp = pokemon.maxhp;
+}
 const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 	gameType: 'freeforall',
 	rated: false,
@@ -73,10 +80,7 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 		}
 		for (const pokemon of boss.pokemon) {
 			// a "Dynamax" boss (see server/team-raid.ts makeBoss) gets double HP on top of the raid multiplier
-			const dynamax = isDynamaxBoss(pokemon.set);
-			pokemon.baseMaxhp = Math.floor(pokemon.baseMaxhp * RAID_BOSS_HP_MULT * (dynamax ? 2 : 1));
-			pokemon.maxhp = pokemon.baseMaxhp;
-			pokemon.hp = pokemon.maxhp;
+			setBossHP(this, pokemon, RAID_BOSS_HP_MULT * (isDynamaxBoss(pokemon.set) ? 2 : 1));
 		}
 		(this as any).raidDamageMod = 1;
 		(this as any).raidSpeedMods = {};
@@ -93,9 +97,7 @@ const teamRaidRules: Partial<import('../sim/dex-formats').FormatData> = {
 			.filter(pokemon => pokemon.baseSpecies.tags.includes('Restricted Legendary')).length;
 		if (!restricted) return;
 		for (const pokemon of this.sides[3]!.pokemon) {
-			pokemon.baseMaxhp = Math.floor(pokemon.baseMaxhp * (1 + RAID_RESTRICTED_HP * restricted));
-			pokemon.maxhp = pokemon.baseMaxhp;
-			pokemon.hp = pokemon.maxhp;
+			setBossHP(this, pokemon, pokemon.m.raidHP * (1 + RAID_RESTRICTED_HP * restricted));
 		}
 		const legends = `${restricted} restricted legendar${restricted === 1 ? 'y' : 'ies'}`;
 		const percent = Math.round(RAID_RESTRICTED_HP * restricted * 100);
