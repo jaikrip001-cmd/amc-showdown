@@ -43,7 +43,7 @@ ranked battle, and in full from the 10th.
 On Easy, Normal and Hard he always plays the same, with his aces.
 
 How he plays:
-- He has his own trainer picture: a tired man on the train, with a trench coat, a coffee and a briefcase. His full name is Tired O. Commuting.
+- He looks like Larry, the tired salaryman from Scarlet and Violet. His full name is Tired O. Commuting.
 - He talks during the battle, mostly about his commute, at most 2 lines a turn, plus lines of their own for his signature Pokémon. [Every line is below](#what-he-says).
 - You play exactly as in a normal quiz battle: a problem before every move, from your level or FAMAT setting.
 - Before each of his moves he "answers" a problem from **your** setting too, after a few seconds of thinking.

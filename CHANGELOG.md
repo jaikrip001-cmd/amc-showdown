@@ -11,6 +11,9 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.20: Mr. Commuting is Larry again
+- Mr. Commuting has his old look back. Jim Bot keeps the new picture.
+
 ### 2.14.19: Jim Bot's new picture
 - Jim Bot's trainer picture is now the ChatGPT logo. Mr. Commuting's stays the same.
 
