@@ -51,6 +51,10 @@ KNOWN_CUT = {'T3700-14': (0, 128), 'T2318-03': (148, None)}
 # cover above every question, and T3067 #10 has blank space between its text and its table
 KNOWN_BOX = {f'T3470-{n:02d}': (1364 + 2 * n, 74, 412) for n in (1, 2, 3, 4, 9, 13, 14)}
 KNOWN_BOX['T3067-10'] = (939, 80, 239)
+# the figure of T3063 #4 starts beside #3 on the condensed test, so its top was cut off: use the question's own page
+KNOWN_BOX['T3063-04'] = (956, 100, 300)
+# answers the key leaves as powers ("A: 3^8 5", "B: 2^2 3^2 7", "C: 3^17"), worked out
+KNOWN_KEY = {'T3691-12': {'ans': None, 'parts': {'A': '32805', 'B': '252', 'C': '129140163', 'D': '250'}}}
 
 
 class TeamAnchor:
@@ -284,7 +288,7 @@ def doc_rows(file, p0, p1):
     doc = pymupdf.open(os.path.join(SRC, file + '.pdf'))
     pages, words, scanned = [], {}, False
     for p in range(p0 - 1, min(p1, len(doc))):
-        ls, sc = page_lines(doc, p, ocr=OCR, doc_key=file)
+        ls, sc = page_lines(doc, p, ocr=OCR, doc_key=file, marks=True)
         # some PDFs put "\t\r \xa0" between every word: make it one space (real double spaces stay)
         ls = [tuple(l[:4]) + (re.sub(r'(?:[\t\r\xa0] ?)+', ' ', l[4]),) + tuple(l[5:]) for l in ls]
         pages.append(line_order([tuple(l[:5]) + (p,) for l in team_column(ls)]))
@@ -586,7 +590,7 @@ def crop_doc(div, t, keydocs):
     out = []
     for num, im in sorted(probs.items()):
         if num in info['dubious']: continue
-        k = key.get(num, {'ans': None, 'parts': {}})
+        k = KNOWN_KEY.get(f"{t['tid']}-{num:02d}") or key.get(num, {'ans': None, 'parts': {}})
         text = info['texts'].get(num, '')
         if f"{t['tid']}-{num:02d}" in KNOWN_BAD:
             log.append(f'{t["tid"]} #{num}: known bad, dropped'); continue

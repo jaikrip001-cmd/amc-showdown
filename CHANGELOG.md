@@ -11,6 +11,14 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.30: Right answers and whole pictures
+- Fixed 13 **Team Raid** questions that marked right answers wrong. The answer key's slanted fractions lost their line (256/3 was read as
+  2563), and exponents and degree signs were read as digits (3^17 as 317).
+- 2016 February Regional **Geometry Team #4** shows its whole figure.
+- 14 questions of the 1996 January Regional **Algebra I Individual** test, #22 included, show all their answer choices. The scan is tilted, so
+  they were cut through.
+- The new pictures and answers come in `problem-pictures-2.14.30.zip`, which goes into `data/`. It includes the ones from 2.12.46.
+
 ### 2.14.29: Jim Bot smiles
 - Jim Bot's trainer picture has a smiley face in the middle of the logo.
 

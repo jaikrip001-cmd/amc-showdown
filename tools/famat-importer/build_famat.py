@@ -17,7 +17,7 @@ from multiprocessing import Pool
 import pymupdf
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from crop import crop_test, CHOICE_E, EMPTY_CHOICES
+from crop import crop_test, render, trim, CHOICE_E, EMPTY_CHOICES, DPI
 from keys import read_key, reading_order, merge_keys
 import lines
 from lines import page_lines, has_text_layer
@@ -29,6 +29,14 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else 'famat-out'
 ONLY = set(sys.argv[2].split(',')) if len(sys.argv) > 2 else None
 SOLS = os.environ.get('FAMAT_SOLUTIONS', '1') != '0'
 MAX_H = 1500          # px at 150 dpi: a taller crop almost certainly swallowed more than one problem
+
+# tilted scans cut by hand: {test: {page of the merged file: (degrees to turn it straight, {question: (top, bottom) in
+# points on the straightened page})}}. The row cuts of crop.py run through the text of a tilted page.
+KNOWN_SCAN = {'T1078': {
+    210: (0, {4: (418, 490)}),
+    211: (-1.2, {8: (167, 211), 9: (248, 307), 11: (457, 531), 12: (569, 657)}),
+    213: (-1.4, {18: (73, 125), 19: (161, 233), 20: (273, 348), 21: (386, 431), 22: (469, 513), 23: (550, 595)}),
+    215: (-1.2, {28: (76, 168), 29: (206, 253), 30: (290, 348)})}}
 
 TITLE = re.compile(r'^(T\d+) (D\d+) (\d{4}) (.+?) - (.+?) - (.+) - (Test|Condensed Test|Solutions|Answers|Combined Test\+Solutions)\.pdf$')
 ROUNDS = ['January Regional', 'February Regional', 'March Regional', 'January Invitational', 'February Invitational',
@@ -66,6 +74,17 @@ def save_png(im, path):
     g = im.convert('L')
     if g.width > 1000: g = g.resize((1000, round(g.height * 1000 / g.width)), Image.LANCZOS)
     g.quantize(16, dither=Image.NONE).save(path, optimize=True)
+
+
+def straight_crops(doc, tid):
+    """{num: image} for the questions of a tilted scan listed in KNOWN_SCAN."""
+    out, k = {}, DPI / 72
+    for pg, (tilt, boxes) in KNOWN_SCAN.get(tid, {}).items():
+        page = doc[pg - 1]
+        im = render(page, page.rect, True).rotate(tilt, Image.BICUBIC, fillcolor=255)
+        for num, (y0, y1) in boxes.items():
+            out[num] = trim(im.crop((round(0.08 * im.width), round((y0 - 6) * k), round(0.93 * im.width), round((y1 + 6) * k))))
+    return out
 
 
 KEY_LETTER_OCR = re.compile(r'^(\s*[(\[]?\d{1,2}\s*[.):]+\s*\(?)([A-E])(?:(?<=A)[aA]|(?<=B)[bB]|(?<=C)[cC]|(?<=D)[dD]|(?<=E)[eE])?[oO]?(?=[\s.,;)]|$)')
@@ -209,8 +228,10 @@ def attempt(div, t, sols):
     key, conflicts = merge_keys(keys)
     if conflicts: log.append(f'{t["tid"]} {name}: keys disagree on {sorted(conflicts)}, dropped')
     out = []
+    by_hand = straight_crops(doc, t['tid'])
     for num, im in sorted(probs.items()):
         if num in info['dubious']: continue
+        im = by_hand.get(num, im)
         ans = key.get(num)
         if not ans: continue
         if num not in info['graphics'] and EMPTY_CHOICES.search(info['texts'].get(num, '')):

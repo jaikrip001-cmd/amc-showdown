@@ -46,6 +46,9 @@ key is read with `auto` first, as before, and `rows` only fills in numbers that 
 - A shared setup between problems ("The following information is needed for questions 9-10", with its table or
   figure) is cut off the problem above it and put on top of every problem it names.
 
+- `KNOWN_SCAN` in `build_famat.py` lists questions of a tilted scan that are cut by hand from the straightened page (T1078): the
+  straight row cuts went through their answer choices and pulled in the row above.
+
 ## Keys (`keys.py`)
 FAMAT keys come in every shape: a grid (`1. A   7. B ...`), a list (`1.) D`, `1. c`), worked solutions that start
 `1. B—...` or end `The correct answer is B` / `Choice D`, or a letter on its own line. Two readers (grid and stream)
@@ -130,6 +133,10 @@ Since Update 1.4.0 the key reader also takes:
 - answers in a drawn box (a box's top and bottom edges are not fraction bars; neither is a table rule or underline
   running far past the value);
 - `1.) 282.596` numbering.
+Since Update 2.14.30 the text of a key page is read with its lost marks put back (`marked_text` in `lines.py`): a slanted
+fraction whose bar is a drawn line or a slash of its own (`256/3` came out as `2563`), an exponent (`3^17`, not `317`; such a
+value isn't read as a plain number) and a degree sign typed as a raised 0 (`1480`, not `14800`). `KNOWN_KEY` holds answers the
+key gives only as powers.
 A value with a run of spaces before a slash (`12  /5`, a root sign missing from the text) is not read as a fraction.
 OCR values need confirming: a value read from a scanned key counts like a text value when both OCR readings of that
 document give it; otherwise a second key document must agree, as before. Parts count as named in the question when

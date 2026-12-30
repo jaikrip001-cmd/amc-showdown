@@ -2,7 +2,7 @@
 
 A line is (x0, y0, x1, y1, text) in PDF points, top-left origin, like pymupdf's own coordinates.
 """
-import csv, io, os, re, subprocess, hashlib, json
+import csv, io, os, re, subprocess, hashlib, json, unicodedata
 import pymupdf
 
 OCR_DPI = 200
@@ -18,11 +18,56 @@ OCR_MODE = 'auto'
 NUMBERED = re.compile(r'^\s*[(\[]?\d{1,2}\s*[.):]\s')
 
 
-def text_lines(page):
+def is_digit(c):
+    return unicodedata.normalize('NFKC', c).isdigit()       # (also the bold digits of an equation editor)
+
+
+def slashes(page, chars):
+    """Boxes of the slanted fraction bars on a page: drawn as a short line, or a fraction slash set on its own."""
+    out = [c['bbox'] for c in chars if c['c'] in '\u2044\u2215']
+    for d in page.get_drawings():
+        for it in d['items']:
+            if it[0] != 'l': continue
+            a, b = it[1], it[2]
+            w, h = abs(a.x - b.x), abs(a.y - b.y)
+            # rising to the right, about as tall as the two numbers it separates
+            if 3 <= w <= 30 and 6 <= h <= 40 and (a.x - b.x) * (a.y - b.y) < 0:
+                out.append((min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y)))
+    return out
+
+
+def marked_text(chars, bars):
+    """The text of a line with what the text layer loses between two digits put back: the slash of a slanted fraction
+    ("25/2" reads as "252"), "^" before an exponent ("3^17", not "317"), a space after one, and "degrees" for a raised 0."""
     out = []
-    for blk in page.get_text('dict')['blocks']:
+    for i, c in enumerate(chars):
+        a = chars[i - 1] if i else None
+        if a and is_digit(a['c']) and is_digit(c['c']):
+            ac, cc = (a['bbox'][0] + a['bbox'][2]) / 2, (c['bbox'][0] + c['bbox'][2]) / 2
+            y0, y1 = min(a['bbox'][1], c['bbox'][1]), max(a['bbox'][3], c['bbox'][3])
+            up = a['origin'][1] - c['origin'][1]
+            if any(ac < (b[0] + b[2]) / 2 < cc and b[1] < y1 and b[3] > y0 for b in bars):
+                out.append('/')
+            elif up > 1.2:
+                last = i + 1 == len(chars) or not is_digit(chars[i + 1]['c'])
+                if c['c'] == '0' and last and i > 1 and is_digit(chars[i - 2]['c']):
+                    out.append(' degrees'); continue
+                out.append('^')
+            elif up < -1.2:
+                out.append(' ')
+        out.append(c['c'])
+    return ''.join(out)
+
+
+def text_lines(page, marks=False):
+    """marks: read the lines as answers, with lost fraction bars and exponents marked (see marked_text)."""
+    out = []
+    blocks = page.get_text('rawdict' if marks else 'dict')['blocks']
+    chars = lambda l: [c for s in l['spans'] for c in s['chars']]
+    bars = slashes(page, [c for b in blocks for l in b.get('lines', []) for c in chars(l)]) if marks else []
+    for blk in blocks:
         for l in blk.get('lines', []):
-            t = ''.join(s['text'] for s in l['spans'])
+            t = marked_text(chars(l), bars) if marks else ''.join(s['text'] for s in l['spans'])
             if t.strip():
                 x0, y0, x1, y1 = l['bbox']
                 out.append((x0, y0, x1, y1, t))
@@ -179,11 +224,12 @@ def ocr_rows(page, key=None):
     return out
 
 
-def page_lines(doc, pno, ocr=True, doc_key='', mode=None):
-    """-> (lines, scanned?) for 0-based page pno. mode: the OCR reading for scanned pages (default OCR_MODE)."""
+def page_lines(doc, pno, ocr=True, doc_key='', mode=None, marks=False):
+    """-> (lines, scanned?) for 0-based page pno. mode: the OCR reading for scanned pages (default OCR_MODE).
+    marks: mark lost fraction bars and exponents in a text page's numbers (for answer keys)."""
     page = doc[pno]
     if has_text_layer(page):
-        return text_lines(page), False
+        return text_lines(page, marks), False
     if not ocr:
         return [], True
     return ocr_lines(page, key=f'{doc_key}-{pno}' if doc_key else None, mode=mode), True
