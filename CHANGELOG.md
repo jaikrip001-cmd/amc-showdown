@@ -11,6 +11,11 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.31: Known gaps, updated
+- [Known gaps](README.md#known-gaps) says what might be wrong or missing in each problem set: FAMAT, MATHCOUNTS, AMC and AIME. It only covered
+  the AMC before, and said everything else was checked.
+- Nothing in the game changed.
+
 ### 2.14.30: Right answers and whole pictures
 - Fixed 13 **Team Raid** questions that marked right answers wrong. The answer key's slanted fractions lost their line (256/3 was read as
   2563), and exponents and degree signs were read as digits (3^17 as 317).

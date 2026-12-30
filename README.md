@@ -10,7 +10,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.14.28** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
+**Current version: 2.14.31** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
 
 ## Contents
 - [Battles](#battles)
@@ -209,14 +209,33 @@ Updates that may come, organized from most to least likely
    the current Fullscreen tab is a workaround within the official client.
 
 ## Known gaps
-Some years are missing, and it's not because they're cursed. Parts of the AMC 10 source PDF are scanned images with no
-text underneath, so my cropper had nothing to grab onto: **AMC 10 for 2015, 2016 and 2019 is absent**, and 2014A, 2017A and
-2017B are only partly there. That's roughly 170 problems. Fixing them by hand, one screenshot at a time, was not gonna happen.
+Not every problem is right, and FAMAT is the shakiest. Scripts cut the problems and answer keys out of PDFs, and nobody has checked all of them
+by eye. If a picture or an answer looks wrong, press **🚩 Report** on it.
 
-A few other things you might notice:
-- There is no AMC 8 for 2021 in the source, and the AMC 12 set starts at 2008 because that's where the source does.
-- One AMC 12 problem (2025A #25) is left out, because the official key says none of its answer choices was correct.
-- Everything else was checked: every complete exam has exactly 25 problems in order, and I solved 20 samples by hand
-  against their answer keys. If you do spot a wrong key, that is a bug worth reporting to me directly, not a feature.
+**FAMAT Individual** (about 20,300 problems)
+- Around 700 pictures look cut off or show part of the next question. That's an estimate from an automatic check and a look at 80 of them,
+  and they aren't fixed yet.
+- Many tests from the 1990s are left out, because the scans or handwritten keys can't be read. About half the tests before 2010 are scans, so
+  mistakes are likelier there.
+
+**FAMAT Team**, in Team Raid (about 2,170 questions)
+- Some answers may still be wrong. 13 had lost a fraction line or an exponent, like 256/3 saved as 2563. Those are fixed, but only typed
+  answer keys could be checked for it, not scanned ones.
+- Most of the Team questions in the source, about 14,000 of 16,000, are left out, mainly because their answer keys can't be read.
+
+**MATHCOUNTS** (about 7,870 problems)
+- The pictures were only looked over at a small size, so a bad cut could have slipped through.
+- 84 problems are left out, because they have no answer key or are missing a figure or formula.
+
+**AMC**
+- **AMC 10 for 2015, 2016 and 2019 is missing**, and 2014A, 2017A and 2017B are only partly there. Those pages are scans that my cropper
+  can't read. That's roughly 170 problems.
+- There's no AMC 8 for 2021, and AMC 12 starts at 2008, because that's what the source has.
+- AMC 12 2025A #25 is left out, because the official key says none of its choices was correct.
+- Every complete exam has exactly 25 problems in order, but I only solved 20 of them by hand to check the keys.
+
+**AIME** has every problem from 1983 to 2026, and no known gaps.
+
+**Difficulty** starts as an estimate for many problems, so some feel easier or harder than they're rated until enough people have answered them.
 
 Showdown's original README is kept as [README-showdown.md](README-showdown.md).
