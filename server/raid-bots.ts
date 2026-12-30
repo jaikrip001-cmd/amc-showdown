@@ -21,7 +21,8 @@ export type RaidBotId = 'jimbot' | 'crackers';
 export interface RaidBot {
 	id: RaidBotId;
 	name: string;
-	/** trainer sprite; a name with a dot is a file in config/avatars, which the client loads from this server */
+	/** trainer sprite; a name with a dot is a file in config/avatars, which the client loads from this server.
+	 * Change the number after the ? along with the file, or browsers keep showing the old one for hours. */
 	avatar: string;
 	/** for buttons and cards (HTML) */
 	icon: string;
@@ -33,7 +34,7 @@ export interface RaidBot {
 }
 export const RAID_BOTS: Record<RaidBotId, RaidBot> = {
 	jimbot: {
-		id: 'jimbot', name: 'Jim Bot', avatar: 'jimbot.png', icon: '&#129302;', about: 'robot Pok&eacute;mon that shred stats',
+		id: 'jimbot', name: 'Jim Bot', avatar: 'jimbot.png?2', icon: '&#129302;', about: 'robot Pok&eacute;mon that shred stats',
 		teams: JIM_BOT_TEAMS,
 		greet: team => `BEEP BOOP. Jim Bot online. Loading: ${team}.`,
 	},

@@ -11,6 +11,9 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.29: Jim Bot smiles
+- Jim Bot's trainer picture has a smiley face in the middle of the logo.
+
 ### 2.14.28: Banned names stay off the lists
 - A name with a banned word in it (`/filter add namefilter, word`) doesn't show on the leaderboard, the Ladder tab, `/rating` or `/rank`. Its
   games and ratings are kept, and it comes back if you take the word off.

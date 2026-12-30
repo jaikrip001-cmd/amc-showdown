@@ -3,7 +3,7 @@
 [Back to the README](../../README.md)
 
 A teammate bot for Team Raid that takes an empty seat. Jim Bot brings robot Pokémon that shred the boss's stats, talks like a robot, and has
-the ChatGPT logo for a trainer picture.
+the ChatGPT logo with a smiley face in it for a trainer picture.
 See [Team Raid](../modes.md#team-raid) for the rules, and [Crackers](crackers.md) for the other one.
 
 ## How Jim Bot plays
