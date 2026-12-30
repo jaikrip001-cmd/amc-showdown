@@ -22,6 +22,8 @@ import type { SkillTier } from './quiz-skills';
  * FAMAT mode (/quizlevel famat) uses FAMAT Individual test problems instead, from data/famat/ (same layout; entries
  * also carry contest: 'famat', division, round, of). Players narrow it with /famatdivision and /famattest.
  *
+ * /quizyear narrows any of these (and Blitz) to one competition year or a range. It has no button.
+ *
  * MATHCOUNTS Target (/quizlevel target) uses the Target rounds from data/mathcounts/, with typed answers. The Team
  * rounds are Team Raid's (see team-raid).
  *
@@ -185,6 +187,9 @@ export function setLevel(userid: string, level: Level) {
 	prefs.set(userid, level);
 }
 export function levelName(level: Level, userid?: string): string {
+	return setName(level, userid) + (userid ? yearNote(level, userid) : '');
+}
+function setName(level: Level, userid?: string): string {
 	if (level === 'famat') return `FAMAT (${famatFilterName(userid ? getFamat(userid) : defaultFamat())})`;
 	if (level === 'target') return 'MATHCOUNTS Target';
 	if (level === 'aime') return AIME_LEVEL_NAME;
@@ -269,8 +274,75 @@ export function famatTests(division = ''): string[] {
 	const have = new Set(famatBank().filter(q => !division || q.division === division).map(q => q.round || ''));
 	return FAMAT_TESTS.filter(t => have.has(t));
 }
-export function famatCount(f: FamatFilter): number {
-	return famatBank().filter(q => matchesFamat(q, f)).length;
+
+// ---- competition year (per user, in memory): /quizyear, on top of the level and the FAMAT filters ----
+
+/** first and last year, the same for a single one */
+export type YearRange = [from: number, to: number];
+const yearPrefs = new Map<string, YearRange>();
+
+/** "2015", "2010-2015", "2010 to 15" -> years; "any" -> null; undefined if it's neither */
+export function parseYears(text: string): YearRange | null | undefined {
+	const t = text.trim().toLowerCase();
+	if (['any', 'all', 'off', 'reset'].includes(t)) return null;
+	const m = /^(\d{4})(?:\s*(?:-|\u2013|to)\s*(\d{4}|\d\d))?$/.exec(t);
+	if (!m) return undefined;
+	const from = Number(m[1]);
+	const to = Number(!m[2] ? m[1] : m[2].length === 2 ? m[1].slice(0, 2) + m[2] : m[2]);
+	return from <= to ? [from, to] : [to, from];
+}
+export function getYears(userid: string): YearRange | null {
+	return yearPrefs.get(userid) || null;
+}
+export function setYears(userid: string, years: YearRange | null) {
+	if (years) yearPrefs.set(userid, years);
+	else yearPrefs.delete(userid);
+}
+export function yearsName([from, to]: YearRange): string {
+	return from === to ? `${from}` : `${from}-${to}`;
+}
+function matchesYears(pool: QuizQuestion[], [from, to]: YearRange) {
+	return pool.filter(q => q.year >= from && q.year <= to);
+}
+/** The questions from the player's years. A set with none from those years is used whole, so there's always a question. */
+export function inYears(pool: QuizQuestion[], userid: string): QuizQuestion[] {
+	const years = getYears(userid);
+	const matches = years ? matchesYears(pool, years) : pool;
+	return matches.length ? matches : pool;
+}
+/** How many questions of the player's current set, and of Blitz, are from these years. */
+export function yearCounts(userid: string, years: YearRange) {
+	const count = (pool: () => QuizQuestion[]) => {
+		try {
+			return matchesYears(pool(), years).length;
+		} catch {
+			return 0;
+		}
+	};
+	return { level: count(() => levelPool(getLevel(userid), userid)), blitz: count(blitzBank) };
+}
+/** The years the player's current set has questions from, as short as it gets: "1985-2020, 2022" */
+export function yearsAvailable(userid: string): string {
+	let pool: QuizQuestion[] = [];
+	try {
+		pool = levelPool(getLevel(userid), userid);
+	} catch {}
+	const runs: YearRange[] = [];
+	for (const year of [...new Set(pool.map(q => q.year))].sort((a, b) => a - b)) {
+		const last = runs[runs.length - 1];
+		if (last && year === last[1] + 1) last[1] = year;
+		else runs.push([year, year]);
+	}
+	return runs.map(yearsName).join(', ');
+}
+function yearNote(level: Level, userid: string): string {
+	const years = getYears(userid);
+	if (!years) return '';
+	try {
+		const pool = levelPool(level, userid);
+		if (pool.length && !matchesYears(pool, years).length) return `, any year (it has none from ${yearsName(years)})`;
+	} catch {}
+	return `, ${yearsName(years)}`;
 }
 
 // ---- question bank ----------------------------------------------------------
@@ -582,12 +654,22 @@ export function loadQuestions(dir = dataDir()): QuizQuestion[] {
 	});
 }
 
-export function questionCount(level: Level, userid?: string): number {
-	if (level === 'famat') return famatCount(userid ? getFamat(userid) : defaultFamat());
-	if (level === 'target') return targetBank().length;
-	if (level === 'aime') return aimeBattleBank().length;
+/** Every question of a level (and the player's FAMAT division and test), from any year. */
+function levelPool(level: Level, userid?: string): QuizQuestion[] {
+	if (level === 'famat') {
+		const f = userid ? getFamat(userid) : defaultFamat();
+		return famatBank().filter(q => matchesFamat(q, f));
+	}
+	if (level === 'target') return targetBank();
+	if (level === 'aime') return aimeBattleBank();
 	if (!bank) bank = loadQuestions();
-	return bank.filter(q => level === 'mix' || String(q.level) === level).length;
+	return bank.filter(q => level === 'mix' || String(q.level) === level);
+}
+
+/** How many questions a player gets from a level, with their years. */
+export function questionCount(level: Level, userid?: string): number {
+	const pool = levelPool(level, userid);
+	return (userid ? inYears(pool, userid) : pool).length;
 }
 
 /**
@@ -629,21 +711,12 @@ export function pickQuestion(
 	userid: string, asked: Set<string>, rng: () => number = Math.random, easy = false
 ): QuizQuestion {
 	const level = getLevel(userid);
-	let pool: QuizQuestion[];
-	if (level === 'famat') {
-		const f = getFamat(userid);
-		pool = famatBank().filter(q => matchesFamat(q, f));
-		if (!pool.length) throw new Error(`No FAMAT questions for ${famatFilterName(f)} in ${dataDir('famat')}`);
-	} else if (level === 'target') {
-		pool = targetBank();
-		if (!pool.length) throw new Error(`No MATHCOUNTS Target questions in ${dataDir('mathcounts')}`);
-	} else if (level === 'aime') {
-		pool = aimeBattleBank();
-		if (!pool.length) throw new Error(`No AIME questions in ${dataDir('aime')}`);
-	} else {
-		if (!bank) bank = loadQuestions();
-		pool = bank.filter(q => level === 'mix' || String(q.level) === level);
-		if (!pool.length) throw new Error(`No questions for level ${level} in ${dataDir()}`);
+	const pool = levelPool(level, userid);
+	if (!pool.length) {
+		if (level === 'famat') throw new Error(`No FAMAT questions for ${famatFilterName(getFamat(userid))} in ${dataDir('famat')}`);
+		if (level === 'target') throw new Error(`No MATHCOUNTS Target questions in ${dataDir('mathcounts')}`);
+		if (level === 'aime') throw new Error(`No AIME questions in ${dataDir('aime')}`);
+		throw new Error(`No questions for level ${level} in ${dataDir()}`);
 	}
 	return pickFrom(pool, userid, asked, rng, easy);
 }
@@ -655,12 +728,17 @@ export function pickBlitzQuestion(
 	if (!pool.length) throw new Error(`No MATHCOUNTS Sprint or Countdown questions in ${dataDir('mathcounts')}`);
 	return pickFrom(pool, userid, asked, rng, easy);
 }
-function pickFrom(pool: QuizQuestion[], userid: string, asked: Set<string>, rng: () => number, easy: boolean) {
-	if (easy) pool = easyQuestions(pool);
-	let fresh = pool.filter(q => !asked.has(q.id));
+function pickFrom(all: QuizQuestion[], userid: string, asked: Set<string>, rng: () => number, easy: boolean) {
+	// a year can be as few as 5 questions: once they've seen those, other years are better than ones they know the answer to
+	const pools = [...new Set([inYears(all, userid), all])].map(pool => (easy ? easyQuestions(pool) : pool));
+	let fresh: QuizQuestion[] = [];
+	for (const pool of pools) {
+		fresh = pool.filter(q => !asked.has(q.id));
+		if (fresh.length) break;
+	}
 	if (!fresh.length) {
-		for (const q of pool) asked.delete(q.id);
-		fresh = pool;
+		for (const pool of pools) for (const q of pool) asked.delete(q.id);
+		fresh = pools[0];
 	}
 	const match = matcher?.(userid);
 	let q: QuizQuestion;

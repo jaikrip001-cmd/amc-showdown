@@ -2137,7 +2137,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				isRaidBoss: player.isRaidBoss, isQuizBot: player.isQuizBot, raidBot: player.raidBot,
 				// their settings are only kept in memory, and their next question depends on them
 				settings: player.id ? {
-					level: QuizGate.getLevel(player.id), famat: QuizGate.getFamat(player.id),
+					level: QuizGate.getLevel(player.id), famat: QuizGate.getFamat(player.id), years: QuizGate.getYears(player.id),
 					clock: QuizTime.getClock(player.id), warning: QuizTime.getWarning(player.id),
 				} : null,
 			})),
@@ -2178,6 +2178,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			if (!settings) continue;
 			QuizGate.setLevel(id, settings.level);
 			QuizGate.setFamat(id, settings.famat);
+			QuizGate.setYears(id, settings.years);
 			QuizTime.setClock(id, settings.clock);
 			QuizTime.setWarning(id, settings.warning);
 		}

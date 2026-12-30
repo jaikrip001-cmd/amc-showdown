@@ -59,7 +59,7 @@ and diagrams survive. The short version:
 | `sim/quiz-results.ts`  | What `>quizresult` does. In Blitz: holding it back until the turn starts, and the priority for a right answer (`>quizpriority`). In Team Raid's Speed Priority: +1 priority for every fast answer |
 | `sim/blitz-priority.ts` | New: Blitz: -5 priority from Dazzling, Queenly Majesty and Armor Tail, and each move's priority for the problem card |
 | `server/blitz-priority.ts` | New: Blitz: how much priority a right answer gives |
-| `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
+| `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizyear`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |
 | `data/rulesets.ts` | `Skills Mod`: the damage multipliers in battle. `MATHCOUNTS Blitz Mod`: Blitz in any format |
 | `server/quiz-modes.ts` | New: Skills and Blitz in any format |

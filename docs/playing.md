@@ -118,6 +118,7 @@ The card and its buttons do almost all of this too. **Commands** at the bottom o
 | `/skip` | Skips it: a random move, and no boost for your opponent |
 | `/quizlevel 8`, `10`, `12`, `mix`, `famat`, `target` or `aime` | Where your problems come from |
 | `/famatdivision alg 2`, `/famattest feb reg` | Which FAMAT problems you get. `all` and `any` go back to everything |
+| `/quizyear 2015`, `/quizyear 2010-2015`, `/quizyear any` | Only problems from those competition years, in any set and in Blitz. On its own, it lists the years your set has |
 | `/quiztime 1.5x`, `/quiztime 90`, `/quiztime normal` | [Your own time](#your-own-time) |
 | `/quizwarning 20`, `/quizwarning off` | [Time warning](#time-warning) |
 | `/quizbot hard` | A Random Battle against [Mr. Commuting](bots/mr-commuting.md) on Hard (or `auto`, `easy`, `normal`) |

@@ -485,7 +485,7 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 }
 
 function blitzSettings(userid: string) {
-	const count = QuizGate.blitzBank().length;
+	const count = QuizGate.inYears(QuizGate.blitzBank(), userid).length;
 	const note = count ? '' : 'MATHCOUNTS problems are missing on this server (data/mathcounts).';
 	const format = QuizGate.BLITZ_FORMAT_ID;
 	const problems = `${menuStrut(ACTIVE_STYLE)}${problemsLabel(userid, count)} MATHCOUNTS Sprint and Countdown, ${QuizGate.BLITZ_SECONDS} seconds each ${teamsMenu(userid, 'blitz')}`;

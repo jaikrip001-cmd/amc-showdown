@@ -134,6 +134,7 @@ describe('Battles through a restart', function () {
 		for (const name of names) {
 			QuizGate.setLevel(toID(name), '10');
 			QuizTime.setClock(toID(name), null);
+			QuizGate.setYears(toID(name), null);
 		}
 		return names;
 	}
@@ -157,6 +158,7 @@ describe('Battles through a restart', function () {
 	it('puts back a 1v1 with its questions, clocks and settings, and waits for both players', async () => {
 		logIn('Saver One', 'Saver Two');
 		QuizTime.setClock('saverone', { limit: 100 });
+		QuizGate.setYears('saverone', [2010, 2015]);
 		let battle = start({ format: 'gen9randombattle' });
 		await until(() => battle.turn === 1, 'turn 1');
 		for (const user of users) choose(battle, user, 'move 1');
@@ -174,6 +176,8 @@ describe('Battles through a restart', function () {
 
 		battle = await restart();
 		assert(battle.frozen);
+		assert.deepEqual(QuizGate.getYears('saverone'), [2010, 2015]);
+		QuizGate.setYears('saverone', null);
 		assert.deepEqual(battle.room.log.log.slice(0, before.log.length), before.log);
 		assert.deepEqual(battle.p1.request, before.request);
 		assert.deepEqual([...battle.p1.quizAsked], before.asked);

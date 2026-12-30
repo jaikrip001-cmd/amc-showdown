@@ -30,6 +30,8 @@ can't pick again and get a fresh problem. After a right answer, Cancel works as 
 Every problem card has clickable buttons for these (A-E and Skip, plus a click-to-pick menu behind the ⚙️ for AMC 8 / 10 / 12 / Mix / FAMAT / MATHCOUNTS Target / AIME); typing works too.
 - `/answer A-E`, `/skip`
 - `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest); `famat`, `target` and `aime` switch to those contests
+- `/quizyear 2015` or `/quizyear 2010-2015` keeps your problems to those competition years, on top of the level (and in Blitz); `any` turns it off.
+  It has no button. A set with no problems from then uses any year, and so does a battle once you've seen all of them.
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
   It also appears automatically when a battle ends.
 - `/mystats` opens a tab with your ratings, how often you're right in each set, and every question you've answered.

@@ -1206,6 +1206,35 @@ export const commands: Chat.ChatCommands = {
 	quizlevelhelp: [
 		`/quizlevel [8|10|12|mix|famat|target|aime] - Choose which contest your battle questions come from. AMC 8 is the easiest, AMC 12 the hardest. FAMAT uses Florida Mu Alpha Theta Individual tests; see /famatdivision and /famattest. Target uses MATHCOUNTS Target rounds, with typed answers. AIME uses #1 to #${QuizGate.AIME_BATTLE_LAST} of each AIME, with typed answers and 3 to 4 minutes each.`,
 	],
+	quizyears: 'quizyear',
+	quizyear(target, room, user) {
+		const usage = `Usage: /quizyear 2015, /quizyear 2010-2015 or /quizyear any`;
+		const from = () => `Quiz problems now come from ${QuizGate.levelName(QuizGate.getLevel(user.id), user.id)}`;
+		if (!target.trim()) {
+			const have = QuizGate.yearsAvailable(user.id);
+			return this.sendReply(`Your quiz problems come from ${QuizGate.levelName(QuizGate.getLevel(user.id), user.id)}. ` +
+				`${have ? `Years it has: ${have}. ` : ``}${usage}`);
+		}
+		const years = QuizGate.parseYears(target);
+		if (years === undefined) throw new Chat.ErrorMessage(usage);
+		if (!years) {
+			QuizGate.setYears(user.id, null);
+			return this.sendReply(`${from()}, any year. It applies from your next question.`);
+		}
+		const { level, blitz } = QuizGate.yearCounts(user.id, years);
+		if (!level && !blitz) {
+			const have = QuizGate.yearsAvailable(user.id);
+			throw new Chat.ErrorMessage(`There are no problems from ${QuizGate.yearsName(years)} in your set.${have ? ` Years it has: ${have}.` : ``}`);
+		}
+		QuizGate.setYears(user.id, years);
+		this.sendReply(`${from()}${level ? ` (${level} problem${level === 1 ? `` : `s`})` : ``}. ` +
+			`Blitz has ${blitz ? `${blitz} from then` : `none from then, so it uses any year`}. It applies from your next question. ` +
+			`Once you've seen them all in a battle, you get other years.`);
+	},
+	quizyearhelp: [
+		`/quizyear [2015 | 2010-2015 | any] - Only get problems from one competition year, or a range of them. Works with every /quizlevel and in Blitz, and stays on until /quizyear any. A set with none from those years uses any year.`,
+		`/quizyear - Shows your setting and the years your set has. Team Raid has its own: /raid year.`,
+	],
 	quiztime(target, room, user) {
 		if (!target.trim()) {
 			return this.sendReply(`You get ${QuizTime.clockName(QuizTime.getClock(user.id))}. Usage: /quiztime ${QuizTime.CLOCK_USAGE}`);

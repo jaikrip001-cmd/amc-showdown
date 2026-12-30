@@ -11,6 +11,12 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.32: Pick the competition year
+- `/quizyear 2015` keeps your problems to one competition year, and `/quizyear 2010-2015` to a range. It works with every problem set and in
+  Blitz, and stays on until `/quizyear any` or a server restart. There's no button for it.
+- A set with no problems from those years uses any year. Once you've seen all of them in a battle, you get other years instead of repeats.
+- `/quizyear` on its own shows your setting and the years your set has. Team Raid still has its own `/raid year`.
+
 ### 2.14.31: Known gaps, updated
 - [Known gaps](README.md#known-gaps) says what might be wrong or missing in each problem set: FAMAT, MATHCOUNTS, AMC and AIME. It only covered
   the AMC before, and said everything else was checked.
