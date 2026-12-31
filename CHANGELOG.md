@@ -11,6 +11,15 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.14.33: Settings, and keep your move when you miss
+- The setup card has a **⚙️** in its top right corner for settings. **Time** and **Time warning** moved there, and the Time choices are in two rows:
+  the multipliers, then the fixed times.
+- New **If you miss** setting for 1v1 battles and Blitz: a random move at 1x damage (as before, and still
+  the default), or the move you picked at 0.5x. Skips and timeouts count too. `/quizmiss picked` and `/quizmiss random` work during a battle.
+- Each player picks their own. A status move still becomes a random move, since less damage wouldn't cost it anything, and a miss still skips
+  your Mega Evolution that turn. Your opponent still gets a boost from a wrong answer.
+- Skills and Team Raid keep their own rules.
+
 ### 2.14.32: Pick the competition year
 - `/quizyear 2015` keeps your problems to one competition year, and `/quizyear 2010-2015` to a range. It works with every problem set and in
   Blitz, and stays on until `/quizyear any` or a server restart. There's no button for it.

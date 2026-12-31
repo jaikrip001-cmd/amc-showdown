@@ -128,9 +128,8 @@ describe('/amchome card', () => {
 		await run('/amchome');
 		await run('/amchome level 10');
 		const lines = () => [...sent.at(-1).matchAll(/border-top:(\d)px solid rgba\(128,128,128,0\.7/g)].map(m => m[1] === '1' ? 'thin' : 'thick');
-		// the timer row has a thin line above it on every tab
-		const plain = ['thin', 'thick', 'thin', 'thick', 'thin'];
-		const withMenus = ['thin', 'thick', 'thin', 'thin', 'thick', 'thin'];
+		const plain = ['thin', 'thick', 'thick', 'thin'];
+		const withMenus = ['thin', 'thick', 'thin', 'thick', 'thin'];
 		for (const [mode, expected] of [['battle', plain], ['skills', plain], ['blitz', plain], ['raid', withMenus]]) {
 			await run(`/amchome mode ${mode}`);
 			assert.deepEqual(lines(), expected, mode);
@@ -140,8 +139,10 @@ describe('/amchome card', () => {
 		assert.deepEqual(lines(), withMenus, 'FAMAT has menus under the problem sets');
 	});
 
-	it('has the time and warning menus, without the time on Blitz', async () => {
+	it('has the time and warning menus behind the gear, without the time on Blitz', async () => {
 		await run('/amchome');
+		assert(sent.at(-1).includes('value="/amchome settings"') && !sent.at(-1).includes('Time warning:'));
+		await run('/amchome settings');
 		for (const mode of ['battle', 'skills', 'blitz', 'raid']) {
 			await run(`/amchome mode ${mode}`);
 			assert.equal(sent.at(-1).includes('<small>Time:</small>'), mode !== 'blitz', mode);
@@ -158,6 +159,22 @@ describe('/amchome card', () => {
 		await run('/amchome warning off');
 		assert(sent.at(-1).includes('<small>Time warning:</small> <b>Off</b>'));
 		await run('/amchome warning on');
+		await run('/amchome settings');
+		assert(!sent.at(-1).includes('Time warning:'));
+	});
+
+	it('has what a miss does in the settings, only on 1v1 Battle and Blitz', async () => {
+		await run('/amchome');
+		await run('/amchome settings');
+		assert(sent.at(-1).includes('<small>If you miss:</small> <b>Random move, 1x</b>'));
+		await run('/amchome miss picked');
+		for (const mode of ['battle', 'skills', 'blitz', 'raid']) {
+			await run(`/amchome mode ${mode}`);
+			assert.equal(sent.at(-1).includes('<small>If you miss:</small> <b>Your move, 0.5x</b>'), ['battle', 'blitz'].includes(mode), mode);
+		}
+		await run('/amchome miss maybe');
+		assert(sent.at(-1).includes('Usage: /amchome miss'));
+		await run('/amchome miss random');
 	});
 
 	it('has no text shadow on colored buttons, where it would smear white text', async () => {

@@ -16,7 +16,7 @@ switch goes through; wrong, skip or timeout = they stay in and a random legal mo
 fainted Pokémon and switches from moves like U-turn are free. In doubles, one move plus one switch gets a normal problem.
 
 Re-picking while a problem is open keeps the same problem, and an easy one for switching can't be used for a move.
-After a wrong answer, a skip or a timeout, the random move is locked in: Cancel is hidden and refused, so you
+After a wrong answer, a skip or a timeout, that move is locked in: Cancel is hidden and refused, so you
 can't pick again and get a fresh problem. After a right answer, Cancel works as usual.
 
 ## Commands
@@ -32,6 +32,8 @@ Every problem card has clickable buttons for these (A-E and Skip, plus a click-t
 - `/quizlevel 8|10|12|mix` sets your difficulty (AMC 8 easiest, AMC 12 hardest); `famat`, `target` and `aime` switch to those contests
 - `/quizyear 2015` or `/quizyear 2010-2015` keeps your problems to those competition years, on top of the level (and in Blitz); `any` turns it off.
   It has no button. A set with no problems from then uses any year, and so does a battle once you've seen all of them.
+- `/quizmiss picked` keeps the move you picked after a miss, a skip or a timeout, at 0.5x damage; `random` (the default) is a random move at 1x. Same as
+  **If you miss** behind the ⚙️ on the `/amchome` card. The numbers are `MISS_DAMAGE` in `server/quiz-miss.ts`. Status moves become a random move either way.
 - `/quizreview` lists every problem you were asked, your answers, and links to the AoPS worked solutions.
   It also appears automatically when a battle ends.
 - `/mystats` opens a tab with your ratings, how often you're right in each set, and every question you've answered.

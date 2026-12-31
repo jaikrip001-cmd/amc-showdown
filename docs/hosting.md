@@ -53,13 +53,14 @@ and diagrams survive. The short version:
 | `sim/battle-stream.ts` | `>quizresult` command: public battle-log message and the stat boost (replay-safe). `>quizskill`: the same for Skills |
 | `sim/battle-counters.ts` | The multiplier counter of Team Raid and Skills, and the priority number of Blitz |
 | `sim/hit-preview.ts` | New: the multiplier of each move you could pick in Team Raid and Skills, for the number next to the answer box |
+| `server/quiz-miss.ts` | New: what a miss does to your move, and its damage: a random move, or the one you picked |
 | `server/quiz-time.ts` | New: each player's own time for problems, and the warning before it runs out |
 | `server/hit-badge.ts` | New: draws that number on the problem card and the Fullscreen tab |
 | `sim/raid-log.ts` | New: Team Raid's log says things that cover the whole party once |
 | `sim/quiz-results.ts`  | What `>quizresult` does. In Blitz: holding it back until the turn starts, and the priority for a right answer (`>quizpriority`). In Team Raid's Speed Priority: +1 priority for every fast answer |
 | `sim/blitz-priority.ts` | New: Blitz: -5 priority from Dazzling, Queenly Majesty and Armor Tail, and each move's priority for the problem card |
 | `server/blitz-priority.ts` | New: Blitz: how much priority a right answer gives |
-| `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizyear`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
+| `server/chat-commands/core.ts` | `/answer`, `/skip`, `/quizlevel`, `/quizyear`, `/quizmiss`, `/quizreview`, `/famatdivision`, `/famattest`, `/elo` |
 | `server/quiz-skills.ts` | New: Skills: the question tiers and every number for them |
 | `data/rulesets.ts` | `Skills Mod`: the damage multipliers in battle. `MATHCOUNTS Blitz Mod`: Blitz in any format |
 | `server/quiz-modes.ts` | New: Skills and Blitz in any format |

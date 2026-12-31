@@ -94,11 +94,18 @@ export function warns(userid: string, left: number, total: number): boolean {
 const CLOCK_OPTIONS = ['normal', '0.5x', '1.5x', '2x', '3x', '30', '60', '90', '120', '180', '300'];
 const WARNING_OPTIONS = [0, 5, 10, 20, 30, 60];
 
-/** The choices of each menu on the card, with the current one added if it was typed. */
+/**
+ * The choices of each menu on the card, with the current one added if it was typed. The times are in two rows: normal and the
+ * multipliers, then the fixed limits (['', ''] is the row break, see QuizGate.picker).
+ */
 export function clockOptions(current: Clock | null): [string, string][] {
 	const ids = [...CLOCK_OPTIONS];
 	if (!ids.includes(clockId(current))) ids.push(clockId(current));
-	return ids.map(id => [id, id === 'normal' ? 'Normal' : id.endsWith('x') ? id : `${id}s`]);
+	const inOrder = ids.slice(1).sort((a, b) => parseFloat(a) - parseFloat(b));
+	return [
+		['normal', 'Normal'], ...inOrder.filter(id => id.endsWith('x')).map(id => [id, id] as [string, string]),
+		['', ''], ...inOrder.filter(id => !id.endsWith('x')).map(id => [id, `${id}s`] as [string, string]),
+	];
 }
 export function warningOptions(current: number): [string, string][] {
 	return [...new Set([...WARNING_OPTIONS, current])].sort((a, b) => a - b)

@@ -624,10 +624,10 @@ export class QuizBotController {
 				this.commit(player, request.rqid, null);
 				return;
 			}
-			const random = QuizGate.randomMoveChoice(request.request);
+			const miss = this.battle.missedMove(player);
 			if (tier) this.battle.sendSkill(player, 'wrong', tier);
-			else void this.battle.stream.write(`>quizresult ${player.slot} wrong ${QuizGate.pickBoostStat()}`);
-			this.commit(player, request.rqid, random);
+			else void this.battle.stream.write(`>quizresult ${player.slot} wrong ${QuizGate.pickBoostStat()} ${miss?.moves || ''}`.trimEnd());
+			this.commit(player, request.rqid, miss?.choice || null);
 		}, thinkMs(this.strength, q));
 	}
 

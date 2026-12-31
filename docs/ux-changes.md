@@ -5,6 +5,11 @@
 How the game looks and works to use: the setup card, problem cards, buttons, menus and the Fullscreen tab. Newest first. Every other
 update is in the [update list](../CHANGELOG.md).
 
+### 2.14.33: Settings behind a gear
+- The setup card has a **⚙️** in its top right corner. **Time** and **Time warning** moved there from under the problems, with the new
+  [**If you miss**](playing.md#if-you-miss) setting.
+- The **Time** choices are in two rows: normal and the multipliers, then the fixed times.
+
 ### 2.14.16: Choosing a name
 - Until you've picked a name, the setup card starts with how to get one: names are shared with all of Pokémon Showdown, so many are taken,
   and two words with some numbers usually work. It has an example and a **Choose name** button.

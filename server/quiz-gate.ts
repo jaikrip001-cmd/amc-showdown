@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as TypedAnswers from './typed-answers';
+import type { MissMode } from './quiz-miss';
 import type { SkillTier } from './quiz-skills';
 
 /**
@@ -8,7 +9,7 @@ import type { SkillTier } from './quiz-skills';
  *
  * Every time a player picks a move, they must answer a real AMC 8/10/12 problem first.
  *  - Correct: the move they picked goes through.
- *  - Wrong:   the move is replaced with a random legal one, and the OPPONENT
+ *  - Wrong:   the move is replaced with a random legal one (or weakened, if the player picked that: see quiz-miss), and the OPPONENT
  *             gets a random +1 to Atk/Def/SpA/SpD.
  *  - Blank (/skip, empty /answer) or timeout: random legal move, no boost.
  * Switching (outside Team Raid) needs an easy problem from the same setting: right = switch, anything else = stay in
@@ -138,6 +139,8 @@ export interface PendingQuiz {
 	choice: string;
 	/** an easy question for switching out, rather than one for a move */
 	forSwitch?: boolean;
+	/** what a miss does to their move, set when the question opened (see quiz-miss) */
+	miss?: MissMode;
 	/** Skills formats: how hard the question is for the player (none for a question for switching) */
 	skill?: SkillTier;
 	/** Blitz: the same, for how much priority a right answer gives (see blitz-priority) */
@@ -804,6 +807,13 @@ export function choiceIsSwitch(choice: string): boolean {
 	return parts.some(part => /^\s*switch\b/i.test(part)) && parts.every(part => /^\s*(switch|pass)\b/i.test(part));
 }
 
+/** In doubles, the target of a move that needs one (0 if it doesn't). `slot`: the user's place on its side. */
+export function defaultTarget(targetType: string, slot: number): number {
+	if (['normal', 'any', 'adjacentFoe'].includes(targetType)) return 1;
+	if (targetType === 'adjacentAlly') return slot === 0 ? -2 : -1;
+	return targetType === 'adjacentAllyOrSelf' ? -(slot + 1) : 0;
+}
+
 /**
  * Build a random legal choice from a request. Handles singles and doubles.
  * `mega`: Mega Evolve if it can (Team Raid's teammate bots). A player's random move never uses it up.
@@ -840,14 +850,8 @@ export function randomMoveChoice(
 		const idx = legal[Math.floor(rng() * legal.length)];
 		let part = `move ${idx + 1}`;
 		if (doubles) {
-			const target = moves[idx].target;
-			if (target === 'normal' || target === 'any' || target === 'adjacentFoe') {
-				part += ' 1';
-			} else if (target === 'adjacentAlly') {
-				part += ` -${i === 0 ? 2 : 1}`;
-			} else if (target === 'adjacentAllyOrSelf') {
-				part += ` -${i + 1}`;
-			}
+			const target = defaultTarget(moves[idx].target, i);
+			if (target) part += ` ${target}`;
 		}
 		if (mega && r.active[i].canMegaEvo) part += ' mega';
 		parts.push(part);
@@ -936,13 +940,13 @@ export function renderSolution(q: QuizQuestion): string {
  * A click-to-pick menu: a <details> whose summary shows the current pick and holds one button per option, so one click
  * applies it (no Go button). The client doesn't run scripts, so a <select> can't apply itself on change, and a
  * submitted form turns into "Submitted!" until it's redrawn; buttons inside <details> have neither problem.
- * Same look as the Team Raid menus.
+ * Same look as the Team Raid menus. An option with no value starts a new row.
  */
 export function picker(label: string, options: [value: string, text: string][], current: string,
 	command: (value: string) => string, style = '', stacked = false, minWidth = 0) {
 	const now = options.find(([v]) => v === current)?.[1] || current;
 	const layout = stacked ? 'display:block;margin:3px 1px' : 'margin:1px';
-	const buttons = options.map(([v, t]) => v === current ?
+	const buttons = options.map(([v, t]) => !v ? `<br />` : v === current ?
 		`<button class="button disabled" style="${style && `${style};`}${layout};font-weight:bold" disabled>${esc(t)}</button>` :
 		`<button class="button" style="${layout}" name="send" value="${esc(command(v))}">${esc(t)}</button>`);
 	// menus of one width have their arrows at the right edge, so those line up too
@@ -1155,9 +1159,9 @@ export function renderFullPageEmpty(roomid: string | null): string {
 		(roomid ? `${roomLink(roomid, '&#8617; Back to battle')}` : ``) + `</div>`;
 }
 
-/** `priority`: what a right answer in Blitz gave */
+/** `priority`: what a right answer in Blitz gave. `missText`: what a miss did to the move, if it's not the usual random one */
 export function renderResolved(
-	q: QuizQuestion, letter: string, outcome: Outcome, forSwitch = false, skill?: SkillTier, priority = 0
+	q: QuizQuestion, letter: string, outcome: Outcome, forSwitch = false, skill?: SkillTier, priority = 0, missText = ''
 ): string {
 	const ans = esc(answerText(q));
 	letter = esc(letter);
@@ -1165,7 +1169,7 @@ export function renderResolved(
 	const head = `📐 <small>${esc(q.exam)} #${q.num}</small> &mdash; `;
 	const report = ` <span style="float:right">${reportButton(q.id)}</span>`;
 	const missed = forSwitch ? 'You stayed in and used a random move.' :
-		skill ? `A random move was used at ${skill.missDamage}x damage.` : 'A random move was used.';
+		skill ? `A random move was used at ${skill.missDamage}x damage.` : missText || 'A random move was used.';
 	const landed = forSwitch ? 'You switch.' : skill ? `Your move does ${skill.right}x damage.` :
 		priority ? `Your move goes through with <b>+${priority} priority</b>.` : 'Your move goes through.';
 	if (outcome === 'correct') return `${box}${report}${head}✅ <b>Correct!</b> (${letter}) ${landed}</div>`;

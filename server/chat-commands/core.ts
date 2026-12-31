@@ -15,6 +15,7 @@
 
 import * as QuizGate from '../quiz-gate';
 import * as NameFilter from '../name-filter';
+import * as QuizMiss from '../quiz-miss';
 import * as QuizRanks from '../quiz-ranks';
 import * as QuizRatings from '../quiz-ratings';
 import * as QuizTime from '../quiz-time';
@@ -1185,7 +1186,7 @@ export const commands: Chat.ChatCommands = {
 		room.game.answer(user, target);
 	},
 	answerhelp: [
-		`/answer [A-E] - Answer the quiz question blocking your move. /skip (or an empty /answer) gives up: random move, no penalty boost for the opponent.`,
+		`/answer [A-E] - Answer the quiz question blocking your move. /skip (or an empty /answer) gives up: random move (or see /quizmiss), no penalty boost for the opponent.`,
 		`In a Team Raid, /answer [your answer] answers your FAMAT Team part (free response, e.g. /answer 3/4).`,
 		`For MATHCOUNTS problems (Target, Blitz, Team Raid), type the answer too: /answer 3/4, /answer 1 1/4, /answer 2sqrt3. For AIME ones it's a whole number: /answer 42.`,
 	],
@@ -1260,6 +1261,19 @@ export const commands: Chat.ChatCommands = {
 	},
 	quizwarninghelp: [
 		`/quizwarning [on | off | seconds] - The clock on a problem flashes red when this many seconds are left (${QuizTime.DEFAULT_WARNING} unless you change it). Works in every mode, and during a battle.`,
+	],
+	quizmiss(target, room, user) {
+		const usage = `Usage: /quizmiss ${QuizMiss.MISS_USAGE}`;
+		const result = (miss: QuizMiss.MissMode) => `If you miss or skip a problem, you use ${QuizMiss.missName(miss)}.`;
+		if (!target.trim()) return this.sendReply(`${result(QuizMiss.getMiss(user.id))} ${usage}`);
+		const miss = QuizMiss.parseMiss(target);
+		if (!miss) throw new Chat.ErrorMessage(usage);
+		QuizMiss.setMiss(user.id, miss);
+		this.sendReply(`${result(miss)} It applies from your next question.` +
+			(miss === 'picked' ? ` Status moves still become a random move.` : ``) + ` Skills and Team Raid have their own rules.`);
+	},
+	quizmisshelp: [
+		`/quizmiss [random | picked] - What a wrong answer, a skip or running out of time does to your move, in 1v1 battles and Blitz: ${QuizMiss.missName('random')}, or ${QuizMiss.missName('picked')}. Status moves and missed switches always become a random move.`,
 	],
 	rating: 'elo',
 	mathrating: 'elo',

@@ -10,11 +10,16 @@ import type { Side } from './side';
  * p1 is the player who answered. On "wrong", their opponent's active Pokemon gets +1 in the given stat.
  * An optional 4th word names the side that gets the boost.
  * Stat `none`: no boost (Team Raid: `>quizresult p2 wrong none`).
+ * An optional last word says what each active Pokemon's move is, and what its damage is multiplied by this turn:
+ * `>quizresult p1 wrong atk picked:0.5`, `>quizresult p1 blank random:0.8,none`. Without it, it's a random move at 1x.
+ * The numbers come from server/quiz-miss.ts.
  * In Blitz it waits until the turn starts (see BLITZ_EVENTS), so the other player learns nothing while they pick.
  */
 export function quizResult(battle: Battle, message: string, now = false) {
 	const hold: { [sideid: string]: string } | undefined = (battle as any).quizHold;
-	const [slot, outcome, stat, foeSlot] = message.trim().split(/\s+/);
+	const words = message.trim().split(/\s+/);
+	const missed = words[1] !== 'right' && /^(?:picked:|random:|none,)/.test(words[words.length - 1]) ? words.pop()! : '';
+	const [slot, outcome, stat, foeSlot] = words;
 	const sideIndex = parseInt(slot.slice(1)) - 1;
 	const side = battle.sides[sideIndex];
 	if (!side) return;
@@ -23,12 +28,13 @@ export function quizResult(battle: Battle, message: string, now = false) {
 		if (outcome !== 'right') delete (battle as any).quizAnswers[side.id];
 		return;
 	}
+	const used = missed ? missedMoves(battle, side, missed) : 'A random move was used';
 	if (outcome === 'blank') {
-		battle.add('-message', `${side.name} didn't answer in time! A random move was used.`);
+		battle.add('-message', `${side.name} didn't answer in time! ${used}.`);
 		return;
 	}
 	if (outcome === 'skip') {
-		battle.add('-message', `${side.name} skipped the question! A random move was used.`);
+		battle.add('-message', `${side.name} skipped the question! ${used}.`);
 		return;
 	}
 	if (outcome === 'right') {
@@ -39,7 +45,7 @@ export function quizResult(battle: Battle, message: string, now = false) {
 	}
 	if (outcome !== 'wrong') return;
 	if (stat === 'none') {
-		battle.add('-message', `${side.name} got the answer wrong! A random move was used.`);
+		battle.add('-message', `${side.name} got the answer wrong! ${used}.`);
 		return;
 	}
 	if (!['atk', 'def', 'spa', 'spd'].includes(stat)) {
@@ -48,7 +54,40 @@ export function quizResult(battle: Battle, message: string, now = false) {
 	}
 	const foe = foeSlot && /^p[1-4]$/.test(foeSlot) ?
 		battle.sides[parseInt(foeSlot.slice(1)) - 1] : battle.sides[sideIndex % 2 === 0 ? 1 : 0];
-	quizBoost(battle, side, foe, stat, 1, `${side.name} got the answer wrong! A random move was used`);
+	quizBoost(battle, side, foe, stat, 1, `${side.name} got the answer wrong! ${used}`);
+}
+/** "picked:0.5,random:1": sets what each active Pokemon's damage is multiplied by this turn. Returns what to say about it. */
+function missedMoves(battle: Battle, side: Side, text: string) {
+	const kinds = new Map<string, number>();
+	for (const [i, part] of text.split(',').entries()) {
+		const [kind, number] = part.split(':');
+		const mult = Number(number);
+		const pokemon = side.active[i];
+		if (!pokemon || !['picked', 'random'].includes(kind) || !(mult >= 0 && mult <= 10)) continue;
+		kinds.set(kind, mult);
+		pokemon.m.quizDamage = { turn: battle.turn, mult };
+	}
+	weakenDamage(battle);
+	const [picked, random] = [kinds.get('picked'), kinds.get('random')];
+	const randomDamage = random === undefined || random === 1 ? '' : ` at ${random}x damage`;
+	if (picked === undefined) return `A random move was used${randomDamage}`;
+	return `The move they picked does ${picked}x damage` + (random === undefined ? '' : `, and the other one is random${randomDamage}`);
+}
+/**
+ * Multiplies all the damage of moves used by a Pokemon with `m.quizDamage`. It wraps getDamage instead of using the ModifyDamage
+ * event, because that one doesn't exist in Gens 1 and 2 and skips moves with fixed damage, like Seismic Toss.
+ */
+function weakenDamage(battle: Battle) {
+	if ((battle as any).quizWeakens) return;
+	(battle as any).quizWeakens = true;
+	const getDamage = battle.actions.getDamage;
+	battle.actions.getDamage = function (source, target, move, suppressMessages) {
+		const damage = getDamage.call(this, source, target, move, suppressMessages);
+		const weak: { turn: number, mult: number } | undefined = source.m.quizDamage;
+		// only while the turn runs: the bots also work out damage to pick a move, and they can't know about a miss
+		if (!damage || !weak || source === target || !battle.midTurn || weak.turn !== battle.turn) return damage;
+		return weak.mult && Math.max(1, battle.trunc(damage * weak.mult));
+	};
 }
 /** A wrong answer: `foe`'s active Pokemon gets the boost, or a Dunce Cap holder on `side` takes the drop instead. */
 export function quizBoost(

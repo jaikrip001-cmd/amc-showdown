@@ -4,6 +4,7 @@
 
 - [Your setup card](#your-setup-card)
 - [Timer](#timer)
+- [If you miss](#if-you-miss)
 - [Restarts](#restarts)
 - [Feedback](#feedback)
 - [Commands](#commands)
@@ -16,7 +17,8 @@ From top to bottom:
 1. **Pick a mode:** **1v1 Battle**, **[Skills](modes.md#skills)**, **[Blitz](modes.md#blitz)** or **[Team Raid](modes.md#team-raid)**. The `?` next to them has the rules.
 2. **Pick your problems:** on 1v1 Battle and Skills, the blue **Problems** button opens the list: AMC 8, 10, 12 or a mix, FAMAT, MATHCOUNTS or
    AIME. FAMAT adds **Division** and **Test** menus. On Team Raid the same button has FAMAT Team and MATHCOUNTS Team, for the whole party. Blitz always uses its own problems.
-   The row under it has your **Time** and **Time warning** (see [Timer](#timer)).
+   The **⚙️** in the card's top right corner opens your settings: **Time** and **Time warning** (see [Timer](#timer)), and on 1v1 Battle and
+   Blitz [**If you miss**](#if-you-miss).
 3. **Press a start button:**
    - **Green, to play people:** **Find an opponent** searches for one, and **Start Raid** opens a raid lobby.
      While you're searching, the green button is **Cancel search**.
@@ -53,7 +55,7 @@ turn. Hosts can change this in `config/config.js`:
 - `quiztimescale`: a multiplier for the scaled timer (for example, `1.5` gives 50% more time).
 
 ### Your own time
-The **Time** menu on the `/amchome` card changes how long you get for each problem: a multiplier of the normal time from 0.5x to 3x, or one
+**Time**, behind the **⚙️** on the `/amchome` card, changes how long you get for each problem: a multiplier of the normal time from 0.5x to 3x, or one
 limit for every problem, from 10 seconds to 5 minutes. `/quiztime 1.25x`, `/quiztime 75` and `/quiztime normal` do the same with any number.
 
 - It counts from your next battle, and only changes your own clock. Your opponent doesn't have to agree, but the battle log says what you
@@ -65,10 +67,24 @@ limit for every problem, from 10 seconds to 5 minutes. `/quiztime 1.25x`, `/quiz
 
 ### Time warning
 The clock flashes red and says that time is almost up when 10 seconds are left, in every mode and on the **Fullscreen** tab. The
-**Time warning** menu on the `/amchome` card sets it to 5, 10, 20, 30 or 60 seconds, or off. `/quizwarning 20` and `/quizwarning off` do too, even
+**Time warning** setting, behind the **⚙️** on the `/amchome` card, sets it to 5, 10, 20, 30 or 60 seconds, or off. `/quizwarning 20` and `/quizwarning off` do too, even
 during a battle. On a very short problem it waits until half of the time is gone.
 
 Both settings go back to normal when the server restarts, like your problem setting.
+
+## If you miss
+**If you miss**, behind the **⚙️** on the `/amchome` card, picks what a wrong answer, a skip or running out of time does to your move:
+
+- **Random move, 1x** (how it starts): a random one of your moves, at full damage.
+- **Your move, 0.5x:** the move you picked, at half damage. Half damage doesn't hurt a status move, so those still become a random move. So do
+  one-hit KOs, Bide and moves that hit on a later turn, like Future Sight.
+
+Either way you don't Mega Evolve, Terastallize, Dynamax or use a Z-Move that turn, and a wrong answer still gives your opponent the boost. Missing the
+problem for a switch always means a random move. Each player picks their own, and it counts from the next problem. `/quizmiss picked` and
+`/quizmiss random` do the same, even during a battle. It goes back to random when the server restarts.
+
+It's for 1v1 battles and Blitz. [Skills](modes.md#skills) and [Team Raid](modes.md#team-raid) have their own rules. Mr. Commuting always gets a random move.
+To change the damage, edit `MISS_DAMAGE` at the top of `server/quiz-miss.ts` and rebuild.
 
 ## Restarts
 When the server restarts (`sudo systemctl restart amc-showdown`, or an admin's `/kill`), battles are saved and come back when it starts.
@@ -115,12 +131,13 @@ The card and its buttons do almost all of this too. **Commands** at the bottom o
 | `/amchome`, `/amc` | Your setup card |
 | `/tutorial` | The 3 steps for new players. In a battle, the tip |
 | `/answer C`, `/answer 3/4` | Answers the problem |
-| `/skip` | Skips it: a random move, and no boost for your opponent |
+| `/skip` | Skips it: a random move (or yours at 0.5x, see [If you miss](#if-you-miss)), and no boost for your opponent |
 | `/quizlevel 8`, `10`, `12`, `mix`, `famat`, `target` or `aime` | Where your problems come from |
 | `/famatdivision alg 2`, `/famattest feb reg` | Which FAMAT problems you get. `all` and `any` go back to everything |
 | `/quizyear 2015`, `/quizyear 2010-2015`, `/quizyear any` | Only problems from those competition years, in any set and in Blitz. On its own, it lists the years your set has |
 | `/quiztime 1.5x`, `/quiztime 90`, `/quiztime normal` | [Your own time](#your-own-time) |
 | `/quizwarning 20`, `/quizwarning off` | [Time warning](#time-warning) |
+| `/quizmiss picked`, `/quizmiss random` | [If you miss](#if-you-miss) |
 | `/quizbot hard` | A Random Battle against [Mr. Commuting](bots/mr-commuting.md) on Hard (or `auto`, `easy`, `normal`) |
 | `/quizbot hard, gen8randombattle` | The same in another format with random teams |
 | `/quizreview` | Every problem of this battle so far, even in the middle of it |

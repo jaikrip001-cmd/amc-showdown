@@ -30,6 +30,7 @@ import * as BattleSaves from './battle-saves';
 import * as Onboarding from './onboarding';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
+import * as QuizMiss from './quiz-miss';
 import * as QuizHistory from './quiz-history';
 import * as QuizRanks from './quiz-ranks';
 import * as QuizRatings from './quiz-ratings';
@@ -916,7 +917,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return false;
 		}
 		const quiz: QuizGate.PendingQuiz = {
-			choice, rqid, question, forSwitch, skill, tier, moreTime, timeout: null,
+			choice, rqid, question, forSwitch, skill, tier, moreTime, timeout: null, miss: QuizMiss.getMiss(player.id),
 		};
 		quiz.badge = this.badgeFor(player, quiz);
 		quiz.startAt = Date.now();
@@ -930,7 +931,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		player.sendRoom(`|uhtml|quiz${rqid}|${html}`);
 		// live countdown under the card (only this small line is re-sent each second, not the image)
 		player.sendRoom(`|uhtml|quiztime${rqid}|${QuizGate.renderTimer(total, total)}`);
-		const tip = Onboarding.takeTip(player.id, { mode: Onboarding.tipMode(this), typed: question.typed, forSwitch });
+		const tip = Onboarding.takeTip(player.id, { mode: Onboarding.tipMode(this), typed: question.typed, forSwitch, miss: quiz.miss });
 		if (tip) player.sendRoom(`|uhtml|amctip|${tip}`);
 		this.refreshFullPage(player);
 		this.startQuizClock(player, quiz);
@@ -1165,19 +1166,21 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		let finalChoice = quiz.choice;
 		const outcome = letter && QuizGate.isCorrect(quiz.question, letter) ? 'correct' : letter ? 'wrong' : 'blank';
 		const priority = quiz.tier ? BlitzPriority.answerPriority(quiz.tier, player.quizTime.ms) : 0;
+		const miss = outcome === 'correct' ? null : this.missedMove(player, quiz);
 		player.quizLog.push({ q: quiz.question, picked: letter, outcome });
 		const result = outcome === 'correct' ? 'right' : outcome === 'wrong' ? 'wrong' : timedOut ? 'timeout' : 'skip';
 		this.saveQuizAnswer(player, quiz, letter, result);
-		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, letter, outcome, quiz.forSwitch, quiz.skill, priority)}`);
+		player.sendRoom(`|uhtmlchange|quiz${quiz.rqid}|${QuizGate.renderResolved(quiz.question, letter, outcome, quiz.forSwitch, quiz.skill, priority, miss?.text)}`);
 		if (outcome !== 'correct') {
-			finalChoice = QuizGate.randomMoveChoice(request.request) || quiz.choice;
+			finalChoice = miss?.choice || quiz.choice;
+			const moves = miss?.moves ? ` ${miss.moves}` : '';
 			if (this.skills) {
 				this.sendSkill(player, letter ? 'wrong' : 'blank', quiz.skill);
 			} else if (letter) {
 				const stat = quiz.forSwitch ? 'none' : QuizGate.pickBoostStat(); // a missed switch gives no boost
-				void this.stream.write(`>quizresult ${player.slot} wrong ${stat}`);
+				void this.stream.write(`>quizresult ${player.slot} wrong ${stat}${moves}`);
 			} else {
-				void this.stream.write(`>quizresult ${player.slot} blank`);
+				void this.stream.write(`>quizresult ${player.slot} blank${moves}`);
 			}
 		} else if (this.skills) {
 			this.sendSkill(player, 'right', quiz.skill);
@@ -1190,6 +1193,15 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		// A skipped or missed question is final: no Cancel, so it can't be retried with a fresh question.
 		if (outcome !== 'correct') this.lockQuizChoice(player);
 	}
+	/** The move after a miss, a skip or a timeout. Skills has its own numbers, sent with sendSkill. */
+	missedMove(player: RoomBattlePlayer, quiz?: QuizGate.PendingQuiz) {
+		const request = player.request.request;
+		if (this.skills) {
+			const choice = QuizGate.randomMoveChoice(request);
+			return choice ? { choice, moves: '', text: '' } : null;
+		}
+		return QuizMiss.missedMove(request, quiz?.choice || '', quiz?.miss || 'random', Dex.forFormat(this.format));
+	}
 	/** Skills: tell the battle what an answer does this turn. No tier = a question for switching, or no question at all. */
 	sendSkill(player: RoomBattlePlayer, result: QuizSkills.SkillEffect['result'], tier?: QuizSkills.SkillTier) {
 		const effect = tier ? QuizSkills.skillEffect(tier, result, QuizGate.pickBoostStat()) :
@@ -1201,7 +1213,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		return player.request.isWait === 'cantUndo' && !!player.request.choice && !this.raid && this.quizEnabled();
 	}
 	/**
-	 * Lock in the random move that replaced a skipped, missed or timed-out question. The request is re-sent with
+	 * Lock in the move that comes from a skipped, missed or timed-out question. The request is re-sent with
 	 * noCancel and the choice already made, which hides the client's Cancel button and keeps it on "waiting".
 	 */
 	lockQuizChoice(player: RoomBattlePlayer) {
@@ -1291,10 +1303,11 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			return true;
 		}
 		if (!QuizGate.isMoveRequest(player.request.request)) return false;
-		const choice = QuizGate.randomMoveChoice(player.request.request);
-		if (!choice) return false;
+		const miss = this.missedMove(player);
+		if (!miss) return false;
+		const { choice, moves } = miss;
 		if (this.skills) this.sendSkill(player, 'blank');
-		else void this.stream.write(`>quizresult ${player.slot} blank`);
+		else void this.stream.write(`>quizresult ${player.slot} blank ${moves}`.trimEnd());
 		player.request.isWait = true;
 		player.request.choice = choice;
 		void this.stream.write(`>${player.slot} ${choice}`);
@@ -1313,7 +1326,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		const request = player.request;
 		if (this.quizLocked(player)) {
 			// a skipped, missed or timed-out question locked this move in; put the client back on "waiting"
-			player.sendRoom(`|error|[Invalid choice] Can't undo: you skipped or missed the question, so the random move is locked in.`);
+			player.sendRoom(`|error|[Invalid choice] Can't undo: you skipped or missed the question, so your move is locked in.`);
 			player.sendRoom(`|request|${request.request}\n|sentchoice|${request.choice}`);
 			return;
 		}
@@ -2137,7 +2150,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 				isRaidBoss: player.isRaidBoss, isQuizBot: player.isQuizBot, raidBot: player.raidBot,
 				// their settings are only kept in memory, and their next question depends on them
 				settings: player.id ? {
-					level: QuizGate.getLevel(player.id), famat: QuizGate.getFamat(player.id), years: QuizGate.getYears(player.id),
+					level: QuizGate.getLevel(player.id), famat: QuizGate.getFamat(player.id), years: QuizGate.getYears(player.id), miss: QuizMiss.getMiss(player.id),
 					clock: QuizTime.getClock(player.id), warning: QuizTime.getWarning(player.id),
 				} : null,
 			})),
@@ -2179,6 +2192,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			QuizGate.setLevel(id, settings.level);
 			QuizGate.setFamat(id, settings.famat);
 			QuizGate.setYears(id, settings.years);
+			QuizMiss.setMiss(id, settings.miss || QuizMiss.DEFAULT_MISS);
 			QuizTime.setClock(id, settings.clock);
 			QuizTime.setWarning(id, settings.warning);
 		}

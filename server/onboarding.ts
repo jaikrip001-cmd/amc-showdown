@@ -8,6 +8,7 @@
  */
 import { FS } from '../lib';
 import * as QuizHistory from './quiz-history';
+import * as QuizMiss from './quiz-miss';
 
 export const LOG_PATH = 'logs/onboarding.jsonl';
 
@@ -86,6 +87,8 @@ export interface TipOptions {
 	typed?: boolean;
 	/** the problem is for switching, not for a move */
 	forSwitch?: boolean;
+	/** what a miss does to their move (see quiz-miss) */
+	miss?: QuizMiss.MissMode;
 }
 /** For someone's first problem: the tip to send with it, or '' once they've had it. */
 export function takeTip(userid: ID, options: TipOptions): string {
@@ -94,7 +97,7 @@ export function takeTip(userid: ID, options: TipOptions): string {
 	return renderTip(options);
 }
 /** What a miss does. The problem cards don't say it, except in Skills. */
-function missRows(mode: TipMode, forSwitch?: boolean): string[] {
+function missRows(mode: TipMode, forSwitch?: boolean, miss: QuizMiss.MissMode = 'random'): string[] {
 	if (forSwitch) return [`<b>Wrong</b> or <b>Skip</b>: you stay in and use a random move.`];
 	switch (mode) {
 	case 'raid':
@@ -103,6 +106,10 @@ function missRows(mode: TipMode, forSwitch?: boolean): string[] {
 		return [`<b>Wrong</b>: a random move, usually weaker. On easier problems your opponent gets a bonus too.`,
 			`<b>Skip</b>: the same random move, and nothing for your opponent.`];
 	default:
+		if (miss === 'picked') {
+			const move = `${QuizMiss.missName(miss)} (a random one if it's a status move)`;
+			return [`<b>Wrong</b>: ${move}, and your opponent gets a stat boost.`, `<b>Skip</b>: the same, but no boost.`];
+		}
 		return [`<b>Wrong</b>: a random move, and your opponent gets a stat boost.`, `<b>Skip</b>: a random move, no boost.`];
 	}
 }
@@ -113,12 +120,12 @@ const MODE_ROWS: Record<TipMode, string> = {
 	blitz: `<b>Be fast</b>: the number next to the answer box is your move's priority. The higher one goes first.`,
 	raid: `<b>Be fast</b>: the sooner you're right, the more damage your move does.`,
 };
-export function renderTip({ mode = 'battle', typed, forSwitch }: TipOptions = {}): string {
+export function renderTip({ mode = 'battle', typed, forSwitch, miss }: TipOptions = {}): string {
 	const levelMenu = mode === 'battle' || mode === 'skills';
 	const rows = [
 		typed ? `<b>Submit</b>: type your answer in the box first.` : `<b>A</b> to <b>E</b>: click your answer.`,
 		forSwitch ? `` : MODE_ROWS[mode],
-		...missRows(mode, forSwitch),
+		...missRows(mode, forSwitch, miss),
 		`<b>&#128421; Fullscreen</b>: makes the problem big. <b>Back to battle</b> brings you back here.`,
 		levelMenu ? `<b>&#9881;&#65039; Gear</b>: opens <b>Next problems from</b>, to make the next ones easier or harder.` : ``,
 		`<b>&#128681; Report</b>: tells us something is wrong with the problem.`,

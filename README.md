@@ -10,7 +10,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.14.31** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
+**Current version: 2.14.33** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
 
 ## Contents
 - [Battles](#battles)
@@ -86,6 +86,8 @@ Nobody online? These three always are, and they talk during the battle. Every li
 | Answer right (`/answer C`, or `/answer 3/4` when you type it) | Your move goes through                                                                    |
 | Answer wrong                                    | A random legal move is used, and **your opponent** gets +1 to a random Atk / Def / SpA / SpD |
 | `/skip`, an empty `/answer`, or time runs out   | Random legal move, no boost                                                               |
+
+To keep the move you picked after a miss, at half damage, set **If you miss** behind the ⚙️ on your setup card (see [If you miss](docs/playing.md#if-you-miss)).
 
 These are the 1v1 rules. [Skills](docs/modes.md#skills) and [Team Raid](docs/modes.md#team-raid) change what a right or wrong answer does.
 

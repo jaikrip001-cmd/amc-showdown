@@ -74,7 +74,11 @@ describe('Quiz time: your own time and warning', () => {
 		for (const text of ['', '0', '9', '301', '6 min', '4x', '0.4x', '0x', '1.5', '-60', 'Infinity', 'fast', '1.2.3x']) {
 			assert.equal(read(text), undefined, text);
 		}
-		for (const [id] of QuizTime.clockOptions(null)) assert.equal(QuizTime.clockId(read(id)), id);
+		for (const [id] of QuizTime.clockOptions(null)) if (id) assert.equal(QuizTime.clockId(read(id)), id);
+		const rows = clock => QuizTime.clockOptions(clock).map(([id]) => id || '|').join(' ');
+		assert.equal(rows(null), 'normal 0.5x 1.5x 2x 3x | 30 60 90 120 180 300');
+		assert.equal(rows({ scale: 1.25 }), 'normal 0.5x 1.25x 1.5x 2x 3x | 30 60 90 120 180 300');
+		assert.equal(rows({ limit: 75 }), 'normal 0.5x 1.5x 2x 3x | 30 60 75 90 120 180 300');
 		assert.deepEqual(['on', 'off', '20', '5s', '60'].map(QuizTime.parseWarning), [10, 0, 20, 5, 60]);
 		assert.deepEqual(['', '0', '61', '-5', 'x'].map(QuizTime.parseWarning), [null, null, null, null, null]);
 	});

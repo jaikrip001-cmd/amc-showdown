@@ -18,12 +18,13 @@ import * as QuizTime from '../quiz-time';
 import * as TeamPicker from '../team-picker';
 import * as TeamRaid from '../team-raid';
 import * as QuizBot from '../quiz-bot';
+import * as QuizMiss from '../quiz-miss';
 import * as QuizSkills from '../quiz-skills';
 import * as AmcVersion from '../amc-version';
 
 type Mode = 'battle' | 'skills' | 'blitz' | 'raid';
 const MODE_NAMES: Record<Mode, string> = { battle: '1v1 Battle', skills: 'Skills', blitz: 'Blitz', raid: 'Team Raid' };
-type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules' | 'gamemoderules' | 'chosenrules' | 'timerules';
+type HelpView = 'rules' | 'botrules' | 'setrules' | 'teamrules' | 'gamemoderules' | 'chosenrules' | 'timerules' | 'missrules';
 type View = 'main' | 'commands' | HelpView;
 /** roomid: the room the card was last shown in */
 interface HomeState {
@@ -34,6 +35,8 @@ interface HomeState {
 	versionOpen?: boolean;
 	/** the "Invite from active" list is open */
 	inviteOpen?: boolean;
+	/** the settings are open under the title */
+	settingsOpen?: boolean;
 	/** the searches the card was last drawn with (see searchingFor) */
 	searching?: string;
 	/** the example name on a guest's card, so it stays the same when the card is drawn again */
@@ -201,7 +204,7 @@ function welcomeSteps(userid: string) {
 	const steps = [
 		`Pick a mode. ${MODE_INTROS[mode]}`,
 		inLobby ? `The host picks the problems.` : mode === 'blitz' ? `Pick a random team or your own in <b>Format &amp; team</b>.` :
-		`Pick your problems in the blue <b>Problems</b> menu. Want longer for each one? Change <b>Time</b>.`,
+		`Pick your problems in the blue <b>Problems</b> menu. Want longer for each one? Change <b>Time</b> behind the <b>&#9881;&#65039;</b>.`,
 		lobby ? `The raid starts when all 3 players are in. <b>Show raid card</b> has the details.` :
 		`Press the <b>green</b> button to play people, or the <b>purple &#129302;</b> one to play bots right away. ` +
 		`Friend online? Use <b>Invite from active</b>.`,
@@ -295,17 +298,34 @@ function teamsMenu(userid: string, mode: Mode, minWidth = 0) {
 	return `<span style="display:inline-block;vertical-align:top">${menu}${menuStrut(ACTIVE_STYLE)}${help}</span>`;
 }
 /**
- * The timer row, under the problems: your own time for them, and the warning before it runs out. `time` is false where the
- * time isn't yours to pick: Blitz has one clock for everyone, and in a raid it's the host's.
+ * The settings, behind the gear at the top of the card: your own time for problems, the warning before it runs out, and what a
+ * missed problem does to your move. Only the ones that count in this mode: Blitz has one clock for everyone, in a raid it's the
+ * host's, and Skills and raids have their own rules for a miss.
  */
-function timerMenus(userid: string, time = true) {
+function settingsBox(userid: string, mode: Mode) {
 	const clock = QuizTime.getClock(userid);
 	const seconds = QuizTime.getWarning(userid);
-	const timeMenu = QuizGate.picker('Time', QuizTime.clockOptions(clock), QuizTime.clockId(clock), v => `/amchome time ${v}`);
-	const warningMenu = QuizGate.picker('Time warning', QuizTime.warningOptions(seconds), seconds ? `${seconds}` : 'off',
-		v => `/amchome warning ${v}`);
-	return `${THIN_LINE}<div>${time ? timeMenu : ''}<span style="display:inline-block;vertical-align:top">${warningMenu}${menuStrut('')}` +
-		`${helpIcon('timerules', TIME_RULES)}</span></div>`;
+	const lobby = mode === 'raid' ? TeamRaid.findLobby(userid as ID) : null;
+	const rows = [helpRow(QuizGate.picker('Time warning', QuizTime.warningOptions(seconds), seconds ? `${seconds}` : 'off',
+		v => `/amchome warning ${v}`), helpIcon('timerules', TIME_RULES))];
+	if (mode !== 'blitz' && (!lobby || lobby.host === userid)) {
+		rows.unshift(QuizGate.picker('Time', QuizTime.clockOptions(clock), QuizTime.clockId(clock), v => `/amchome time ${v}`));
+	}
+	if (mode === 'battle' || mode === 'blitz') {
+		rows.push(helpRow(QuizGate.picker('If you miss', QuizMiss.missOptions(), QuizMiss.getMiss(userid), v => `/amchome miss ${v}`),
+			helpIcon('missrules', MISS_RULES)));
+	}
+	return `<div style="clear:both;margin:6px 0;padding:6px 10px;border:1px solid rgba(128,128,128,0.35);border-radius:6px">` +
+		`<b>&#9881;&#65039; Settings</b>${rows.map(row => `<div>${row}</div>`).join('')}</div>`;
+}
+/** A menu with its "?" level with it. */
+function helpRow(menu: string, help: string) {
+	return `${menu}<span style="display:inline-block;vertical-align:top">${menuStrut('')}${help}</span>`;
+}
+/** The gear in the top right corner, like the one on problem cards. */
+function settingsGear(open: boolean) {
+	return `<button class="button" name="send" value="/amchome settings" title="Settings" aria-label="Settings" ` +
+		`style="float:right;width:32px;padding:1px 0;font-size:14px;line-height:18px;margin-left:6px${open ? `;${ACTIVE_STYLE}` : ''}">&#9881;&#65039;</button>`;
 }
 function warning(note: string) {
 	return note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
@@ -316,7 +336,7 @@ function warning(note: string) {
 const BATTLE_RULES = [
 	`Pick a move, then answer the problem that appears. Right = your move goes through.`,
 	`Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random move, no boost. ` +
-	`After a miss the random move is locked in: no Cancel and re-pick.`,
+	`After a miss that move is locked in: no Cancel and re-pick. <b>If you miss</b> in the &#9881;&#65039; settings can keep the move you picked, at ${QuizMiss.MISS_DAMAGE.picked}x damage.`,
 	`Switching needs an easy problem from your setting. Right = you switch. Anything else = you stay in and use a random ` +
 	`move, no boost. Replacing a fainted Pok&eacute;mon and moves like U-turn are free.`,
 	`Harder problems get more time.`,
@@ -351,7 +371,7 @@ const BLITZ_RULES = [
 	`1v1, with random teams or your own in any format. Pick a move, then <b>type</b> the answer to a MATHCOUNTS Sprint or Countdown problem.`,
 	`You have ${QuizGate.BLITZ_SECONDS} seconds for every problem, and about 30 to pick a move.`,
 	`Right = your move goes through. Wrong = a random move and your opponent gets a stat boost. Skip or timeout = random ` +
-	`move, no boost. Switching takes an easier problem, as usual.`,
+	`move, no boost. <b>If you miss</b> in the &#9881;&#65039; settings can keep the move you picked, at ${QuizMiss.MISS_DAMAGE.picked}x damage. Switching takes an easier problem, as usual.`,
 	`A right answer gives your move <b>priority</b> that turn, even if your opponent missed: how hard the problem is for you ` +
 	`(Easy 1, Medium 2, Hard 3, Very hard 4) &times; seconds left &times; seconds left &divide; ${QuizGate.BLITZ_SECONDS}. Medium in ` +
 	`20 seconds = +28, and Very hard in under a second = +180. The highest number goes first, even before Protect.`,
@@ -427,6 +447,17 @@ const TIME_RULES = [
 	`<b>Time warning</b>: the clock flashes red when this much time is left, or at half time on a very short problem. It works in every ` +
 	`mode, and you can change it during a battle with <code>/quizwarning 20</code> or <code>/quizwarning off</code>.`,
 ];
+/** "?" next to If you miss, on 1v1 Battle and Blitz */
+const MISS_RULES = [
+	`What a wrong answer, a skip or running out of time does to your move.`,
+	`<b>Random move</b>: a random one of your moves, at ${QuizMiss.MISS_DAMAGE.random}x damage.`,
+	`<b>Your move</b>: the move you picked, at ${QuizMiss.MISS_DAMAGE.picked}x damage. Status moves, one-hit KOs, Bide and moves that hit on a later turn, like ` +
+	`Future Sight, still become a random move.`,
+	`Either way, you don't Mega Evolve, Terastallize, Dynamax or use a Z-Move that turn, and a wrong answer still gives your opponent a stat boost.`,
+	`Missing the problem for a switch always means a random move.`,
+	`It's only for you, and counts from your next problem. During a battle, type <code>/quizmiss picked</code> or <code>/quizmiss random</code>.`,
+	`Skills and Team Raid have their own rules for misses.`,
+];
 /** The page each "?" opens on a tap: its title and its own lines, and which side of the card it's on. */
 const HELP_PAGES: Record<Exclude<HelpView, 'rules'>, { title: string, rules: string[], mode: Mode }> = {
 	botrules: { title: `Battle ${QuizBot.BOT_NAME}`, rules: BOT_RULES, mode: 'battle' },
@@ -435,6 +466,7 @@ const HELP_PAGES: Record<Exclude<HelpView, 'rules'>, { title: string, rules: str
 	gamemoderules: { title: 'Game mode', rules: GAME_MODE_RULES, mode: 'raid' },
 	chosenrules: { title: 'Format and team', rules: CHOSEN_RULES, mode: 'battle' },
 	timerules: { title: 'Time and warning', rules: TIME_RULES, mode: 'battle' },
+	missrules: { title: 'If you miss', rules: MISS_RULES, mode: 'battle' },
 };
 
 /**
@@ -481,7 +513,7 @@ function battleSettings(userid: string, mode: 'battle' | 'skills' = 'battle') {
 	const people = peopleBox(userid, mode, formatName);
 	const bot = botBox(userid, mode, skills ? `/quizbot ${difficulty}, ${QuizSkills.SKILLS_FORMAT_ID}` : '/quizbot', formatName);
 	return (skills ? `<div>The harder a question is for you, the more damage a right answer does.</div>` : ``) +
-		THICK_LINE + problems + warning(note) + timerMenus(userid) + THICK_LINE + people + THIN_LINE + bot;
+		THICK_LINE + problems + warning(note) + THICK_LINE + people + THIN_LINE + bot;
 }
 
 function blitzSettings(userid: string) {
@@ -490,7 +522,7 @@ function blitzSettings(userid: string) {
 	const format = QuizGate.BLITZ_FORMAT_ID;
 	const problems = `${menuStrut(ACTIVE_STYLE)}${problemsLabel(userid, count)} MATHCOUNTS Sprint and Countdown, ${QuizGate.BLITZ_SECONDS} seconds each ${teamsMenu(userid, 'blitz')}`;
 	return `<div>Fast 1v1: type the answer to land your move.</div>` +
-		THICK_LINE + problems + warning(note) + timerMenus(userid, false) + THICK_LINE +
+		THICK_LINE + problems + warning(note) + THICK_LINE +
 		peopleBox(userid, 'blitz', 'Blitz') + THIN_LINE +
 		botBox(userid, 'blitz', `/quizbot ${QuizBot.getDifficulty(userid)}, ${format}`, 'Blitz');
 }
@@ -567,7 +599,7 @@ function raidSettings(userid: ID) {
 			`${gameModeMenu(userid, menuWidth)}</div></div>` +
 			`${THIN_LINE}<div>${menus.join('')}</div>`;
 	}
-	html += THICK_LINE + set + warning(note) + timerMenus(userid, !guest);
+	html += THICK_LINE + set + warning(note);
 	if (!guest) html += THICK_LINE;
 	if (!guest && lobby) {
 		// with a raid open, this row leads back to it, or closes it so you can start over
@@ -598,9 +630,11 @@ const STATS_COMMANDS = 'your stats and every question you\'ve answered, or only 
 const LEADERBOARD_COMMANDS = 'everyone\'s rank, by math rating or battle rating.';
 const STUDY_COMMANDS = 'practice the questions you missed, or any AIME problem, with no clock.';
 const TIME_COMMANDS = [
-	commandRow(`<code>/quiztime 1.5x</code>, <code>/quiztime 90</code>, <code>/quiztime normal</code>`, 'same as the Time menu, with any number.'),
-	commandRow(`<code>/quizwarning 20</code>, <code>/quizwarning off</code>`, 'same as the Time warning menu. Works during a battle too.'),
+	commandRow(`<code>/quiztime 1.5x</code>, <code>/quiztime 90</code>, <code>/quiztime normal</code>`, 'same as Time in the &#9881;&#65039; settings, with any number.'),
+	commandRow(`<code>/quizwarning 20</code>, <code>/quizwarning off</code>`, 'same as Time warning in the settings. Works during a battle too.'),
 ];
+const MISS_COMMAND = commandRow(`<code>/quizmiss picked</code>, <code>/quizmiss random</code>`,
+	'same as If you miss in the settings. Works during a battle too.');
 function commandsView(mode: Mode) {
 	const small = { small: true };
 	if (mode === 'raid') {
@@ -635,6 +669,7 @@ function commandsView(mode: Mode) {
 			commandRow(button('/join view-amcquiz', 'Big problem view', small), 'opens the current problem in a wide tab.'),
 			commandRow(`<code>/quizbot [auto|easy|normal|hard], ${QuizGate.BLITZ_FORMAT_ID}</code>`, `plays Blitz against ${QuizBot.BOT_NAME}.`),
 			TIME_COMMANDS[1],
+			MISS_COMMAND,
 			commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
 			commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
 			commandRow(`<code>/study</code>`, STUDY_COMMANDS),
@@ -651,6 +686,7 @@ function commandsView(mode: Mode) {
 		commandRow(`<code>/famatdivision [name]</code>, <code>/famattest [name]</code>`,
 			'same as the FAMAT buttons; short forms like "alg 2" or "feb reg" work.'),
 		...TIME_COMMANDS,
+		...(mode === 'skills' ? [] : [MISS_COMMAND]),
 		commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
 		commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
 		commandRow(`<code>/study</code>`, STUDY_COMMANDS),
@@ -677,8 +713,10 @@ export function renderHome(userid: string, note = '') {
 	const modeRules = { battle: BATTLE_RULES, skills: SKILLS_RULES, blitz: BLITZ_RULES, raid: RAID_RULES }[state.mode];
 	// one small title line: rooms that show the card on joining leave out their intro (see getIntroMessage in rooms.ts)
 	// the buttons stay together: in a chat too narrow for the whole line, all three go under the title
-	const header = `<div><b>📐 AMC Showdown setup</b> <span style="white-space:nowrap">${button('/mystats', '📊 My stats', { small: true })} ` +
-		`${button('/study', '📖 Study', { small: true })} ${button('/leaderboard', '🏆 Ranks', { small: true })}</span></div>${THIN_LINE}`;
+	const main = state.view === 'main';
+	const header = `<div>${main ? settingsGear(!!state.settingsOpen) : ''}<b>📐 AMC Showdown setup</b> <span style="white-space:nowrap">${button('/mystats', '📊 My stats', { small: true })} ` +
+		`${button('/study', '📖 Study', { small: true })} ${button('/leaderboard', '🏆 Ranks', { small: true })}</span></div>` +
+		`${main && state.settingsOpen ? settingsBox(userid, state.mode) : ''}${THIN_LINE}`;
 	let body: string;
 	if (state.view === 'main') {
 		body = `<div style="margin:6px 0">${step(userid, 1)}${toggle} ${helpIcon('rules', modeRules)}</div>`;
@@ -832,7 +870,7 @@ export const commands: Chat.ChatCommands = {
 				if (Object.hasOwn(HELP_PAGES, view)) {
 					state.view = view as keyof typeof HELP_PAGES;
 					// these two are on every 1v1 tab and the timer's is on all of them, so Back returns to the one you came from
-					if (view !== 'timerules' && (!['botrules', 'chosenrules'].includes(view) || state.mode === 'raid')) state.mode = HELP_PAGES[state.view].mode;
+					if (view !== 'timerules' && (!['botrules', 'chosenrules', 'missrules'].includes(view) || state.mode === 'raid')) state.mode = HELP_PAGES[state.view].mode;
 				} else {
 					state.view = view === 'rules' || view === 'commands' ? view : 'main';
 				}
@@ -931,6 +969,16 @@ export const commands: Chat.ChatCommands = {
 				QuizTime.setWarning(user.id, seconds);
 				break;
 			}
+			case 'miss': {
+				const miss = QuizMiss.parseMiss(arg);
+				if (!miss) throw new Chat.ErrorMessage(`Usage: /amchome miss ${QuizMiss.MISS_USAGE}`);
+				QuizMiss.setMiss(user.id, miss);
+				break;
+			}
+			case 'settings':
+				state.settingsOpen = !state.settingsOpen;
+				state.view = 'main';
+				break;
 			case 'invites':
 				state.inviteOpen = toID(arg) === 'refresh' || !state.inviteOpen;
 				break;
@@ -1020,7 +1068,7 @@ export const commands: Chat.ChatCommands = {
 			const typed = player.quiz ? player.quiz.question.typed : !!raid || blitz ||
 				['target', 'aime'].includes(QuizGate.getLevel(user.id));
 			const forSwitch = player.quiz?.forSwitch;
-			return this.sendReply(`|uhtml|amctip|${Onboarding.renderTip({ mode: Onboarding.tipMode(room.battle), typed, forSwitch })}`);
+			return this.sendReply(`|uhtml|amctip|${Onboarding.renderTip({ mode: Onboarding.tipMode(room.battle), typed, forSwitch, miss: QuizMiss.getMiss(user.id) })}`);
 		}
 		Onboarding.setStage(user.id, 'welcome');
 		return this.parse('/amchome');

@@ -420,8 +420,8 @@ export class QuizBotChat {
 	/** The messages of `>quizresult` and `>quizskill` (sim/battle-stream.ts). */
 	private readAnswer(message: string) {
 		const own = message.startsWith(`${BOT_NAME} `);
-		if (/ got .+ wrong! A random move was used/.test(message)) this.say(own ? 'miss' : 'foeMiss');
-		else if (message.includes(` didn't answer in time! A random move was used`)) this.say('foeBlank');
+		if (/ got .+ wrong! (?:A random move was used|The move they picked )/.test(message)) this.say(own ? 'miss' : 'foeMiss');
+		else if (/ didn't answer in time! (?:A random move was used|The move they picked )/.test(message)) this.say('foeBlank');
 		else if (own && / got .+ right!/.test(message)) this.say('right');
 	}
 	/** "73/100 par", "31/48" or "0 fnt"; returns how much was lost, in % */
