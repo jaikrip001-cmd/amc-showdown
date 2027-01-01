@@ -31,6 +31,7 @@ import * as Onboarding from './onboarding';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
 import * as QuizMiss from './quiz-miss';
+import * as QuizGoals from './quiz-goals';
 import * as QuizHistory from './quiz-history';
 import * as QuizRanks from './quiz-ranks';
 import * as QuizRatings from './quiz-ratings';
@@ -1260,6 +1261,23 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 			if (player.quizLog.length && player.id) QuizHistory.events.onBattleEnd?.(player.id as ID, this.roomid);
 		}
 	}
+	/** End of battle: who won, for win streaks and challenges (see quiz-goals). */
+	saveQuizResults(winnerName: unknown) {
+		if (!this.raid && !this.quizEnabled()) return;
+		const winnerid = toID(winnerName);
+		const winner = winnerid && this.players.find(p => (p.id || toID(p.name)) === winnerid);
+		// someone who changed their name during the battle can't be told apart from the one who lost
+		if (winnerid && !winner) return;
+		for (const player of this.players) {
+			if (!player.id || player.isServerBot) continue;
+			const won = winner && (this.raid ? !winner.isRaidBoss : winner === player);
+			QuizGoals.saveResult({
+				userid: player.id, battle: QuizAnswers.battleId(this.roomid),
+				mode: this.raid ? 'raid' : this.blitz ? 'blitz' : this.skills ? 'skills' : '1v1',
+				...(this.quizBot ? { bot: this.quizBot.difficulty } : {}), result: !winner ? 'tie' : won ? 'won' : 'lost',
+			});
+		}
+	}
 	/** End of battle: this player's math rating, and how much this battle moved it (guests have none). */
 	showMathRating(player: RoomBattlePlayer) {
 		if (player.mathStart === null || !player.id || player.id.startsWith('guest')) return;
@@ -1551,6 +1569,7 @@ export class RoomBattle extends RoomGame<RoomBattlePlayer> {
 		if (this.ended) return;
 		this.setEnded();
 		this.sendQuizReviews();
+		this.saveQuizResults(winnerName);
 		// Declare variables here in case we need them for non-rated battles logging.
 		let p1score = 0.5;
 		const winnerid = toID(winnerName);

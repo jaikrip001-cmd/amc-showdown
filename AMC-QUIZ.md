@@ -555,6 +555,8 @@ PowerShell: `$env:FAMAT_DIR='C:\path\FAMAT_Merged'; python tools\famat-importer\
 - `server/quiz-answers.ts` (new): saved answers, and the too-fast and guessing checks
 - `server/quiz-history.ts`, `server/chat-plugins/amc-stats.ts` (new): the My stats tab and Study mode, worked out from the saved
   answers. What Study mode can ask is the `STUDY_SOURCES` list in `server/quiz-history.ts`
+- `server/quiz-goals.ts` (new): daily and weekly challenges, and streaks, worked out from the saved answers and `logs/battle-results.jsonl`
+- `server/quiz-topics.ts` and `data/quiz-topics.json` (new): the topic of each problem, one letter each (`tools/topics/sort_topics.py` makes them)
 - `server/room-battle.ts`: the gate in `choose()`, `/answer`, per-player history, timeout, review, turn-timer hook
 - `sim/battle-counters.ts` (new), with `traceHits` in `sim/battle.ts` and `sim/battle-actions.ts`: the multiplier counter, and the priority number in Blitz
 - `sim/battle-stream.ts` and `sim/quiz-results.ts` (new): `>quizresult` command (public battle-log message + the boost; replay-safe)

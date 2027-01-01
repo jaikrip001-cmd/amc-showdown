@@ -10,7 +10,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.14.33** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
+**Current version: 2.15.0** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
 
 ## Contents
 - [Battles](#battles)
@@ -28,7 +28,7 @@ Everything else has its own page:
 |---|---|
 | [Playing](docs/playing.md) | [Your setup card](docs/playing.md#your-setup-card), [Timer](docs/playing.md#timer), [Restarts](docs/playing.md#restarts), [Feedback](docs/playing.md#feedback), [Commands](docs/playing.md#commands) |
 | [Game modes](docs/modes.md) | [Skills](docs/modes.md#skills), [Blitz](docs/modes.md#blitz), [Dunce Cap](docs/modes.md#dunce-cap), [Team Raid](docs/modes.md#team-raid) |
-| [Stats, ratings and ranks](docs/stats.md) | [My stats](docs/stats.md#my-stats), [Ratings](docs/stats.md#ratings), [Ranks](docs/stats.md#ranks) |
+| [Stats, ratings and ranks](docs/stats.md) | [My stats](docs/stats.md#my-stats), [Challenges](docs/stats.md#challenges), [Streaks](docs/stats.md#streaks), [Ratings](docs/stats.md#ratings), [Ranks](docs/stats.md#ranks) |
 | [Problem data and code](docs/hosting.md) | [About the problem data](docs/hosting.md#about-the-problem-data), [How the PDF cropper works](docs/hosting.md#how-the-pdf-cropper-works), [What the mod changes](docs/hosting.md#what-the-mod-changes) |
 | Bots | [Mr. Commuting](docs/bots/mr-commuting.md), [Jim Bot](docs/bots/jim-bot.md), [Crackers](docs/bots/crackers.md) |
 | [Updates](CHANGELOG.md) | [What the numbers mean](CHANGELOG.md#what-the-numbers-mean), and every update so far |
@@ -127,6 +127,9 @@ problems get more time (see [Timer](docs/playing.md#timer)). A countdown bar und
   questions together (or MATHCOUNTS Team questions), with **Team Meteor** damage boosts for the final answer (see [Team Raid](docs/modes.md#team-raid)).
 - **My stats**: `/mystats` opens a tab with your ratings, how often you're right, and every question you got right or wrong with
   its solution. It opens by itself after a battle (see [My stats](docs/stats.md#my-stats)).
+- **Challenges and streaks**: a new challenge every day and every week, and streaks for days with a right answer and for wins (see
+  [Challenges](docs/stats.md#challenges) and [Streaks](docs/stats.md#streaks)).
+- **Your best and worst topics**: My stats shows how often you're right in Algebra, Geometry and so on, and Study mode can go over one topic.
 - **Your own team or a random one**: 1v1 Battle, Skills, Blitz and Team Raid all have a menu for it on the `/amchome` card,
   under the start buttons.
 - **Ratings**: you get a math rating and a battle rating, every AMC, FAMAT Individual, MATHCOUNTS (not Team) and AIME question
@@ -237,6 +240,9 @@ by eye. If a picture or an answer looks wrong, press **🚩 Report** on it.
 - Every complete exam has exactly 25 problems in order, but I only solved 20 of them by hand to check the keys.
 
 **AIME** has every problem from 1983 to 2026, and no known gaps.
+
+**Topics** of MATHCOUNTS and AIME problems come from the words in them. Of 100 I checked, about 10 were in the wrong one. AMC and FAMAT Theta
+problems aren't sorted by topic.
 
 **Difficulty** starts as an estimate for many problems, so some feel easier or harder than they're rated until enough people have answered them.
 

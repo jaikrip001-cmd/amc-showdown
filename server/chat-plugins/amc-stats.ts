@@ -19,6 +19,7 @@
 import { Utils } from '../../lib';
 import * as QuizAnswers from '../quiz-answers';
 import * as QuizGate from '../quiz-gate';
+import * as QuizGoals from '../quiz-goals';
 import * as QuizHistory from '../quiz-history';
 import * as QuizRanks from '../quiz-ranks';
 import * as QuizRatings from '../quiz-ratings';
@@ -298,6 +299,44 @@ function renderBoxes(boxes: StatBox[]) {
 		`${row(box => `<td style="border-top:0;padding:8px 5px 6px"><small>${box.badge}</small></td>`)}</table></div>`;
 }
 
+function days(count: number) {
+	return `${count} day${count === 1 ? '' : 's'}`;
+}
+function goalBoxes(userid: string): StatBox[] {
+	const solve = QuizGoals.solveStreak(userid);
+	const wins = QuizGoals.winStreak(userid);
+	return [
+		{
+			title: 'Solve streak', value: days(solve.current), detail: solve.current && !solve.today ? 'get one right today to keep it' : `best: ${days(solve.best)}`,
+			badge: `<b>Next: ${solve.next ? days(solve.next) : '&ndash;'}</b>`,
+		},
+		{ title: 'Win streak', value: `${wins.current}`, detail: '1v1 battles in a row', badge: `<b>Best: ${wins.best}</b>` },
+		...QuizGoals.PERIODS.map(period => {
+			const { challenge, count, done } = QuizGoals.challengeFor(userid, period);
+			return {
+				title: period === 'day' ? 'Today' : 'This week', value: done ? '&#10003;' : `${count}/${challenge.goal}`, detail: esc(challenge.text),
+				badge: `<b>Done so far: ${QuizGoals.challengesDone(userid, period)}</b>`,
+			};
+		}),
+	];
+}
+/** How often they're right in each topic, best first, and the one to work on. */
+function renderTopics(userid: string, totals: ReturnType<typeof QuizHistory.totals>) {
+	const { topics, all } = totals;
+	const unsorted = all.count - topics.reduce((sum, t) => sum + t.count, 0);
+	const note = unsorted ? `<p><small>AMC and FAMAT Theta problems aren't sorted by topic, so ${unsorted} of your ${all.count} answers aren't in here.</small></p>` : '';
+	if (!topics.length) return header('By topic') + note;
+	const sure = topics.filter(t => t.count >= BEST_MIN);
+	let summary = '';
+	if (sure.length > 1) {
+		const [best, worst] = [sure[0], sure[sure.length - 1]];
+		const left = studyItems(studySource(worst.topic)!, userid).length;
+		const study = left ? ` ${button(`study ${worst.topic}`, `Study the ${left} you missed`)}` : '';
+		summary = `<p><b>Best:</b> ${esc(best.name)}, ${percent(best)}% &nbsp;&middot;&nbsp; <b>Work on:</b> ${esc(worst.name)}, ${percent(worst)}%${study}</p>`;
+	}
+	return header('By topic') + summary + tallyTable('Topic', topics.map(t => tallyRow(t))) + note;
+}
+
 function renderStats(userid: string, history: QuizHistory.PlayerHistory) {
 	const totals = QuizHistory.totals(history);
 	const book = QuizRatings.ratings();
@@ -326,6 +365,7 @@ function renderStats(userid: string, history: QuizHistory.PlayerHistory) {
 	if (missed.length) {
 		html += `<p>${button('view study', `<i class="fa fa-${VIEW_ICONS.study}" aria-hidden="true"></i> Study the ${missed.length === 1 ? 'one' : missed.length} you missed`)}</p>`;
 	}
+	html += header('Streaks and challenges') + renderBoxes(goalBoxes(userid));
 	const ratings = book.mathHistory.get(userid) || [];
 	if (ratings.length >= CHART_MIN) html += header('Math rating') + ratingChart(ratings);
 	if (totals.all.count) {
@@ -333,7 +373,7 @@ function renderStats(userid: string, history: QuizHistory.PlayerHistory) {
 			return [tallyRow(set, setIcon(setNamed(set.name))), ...(set.parts || []).map(part => tallyRow(part, '', true))];
 		});
 		html += header('By question set') + tallyTable('Set', sets) +
-			header('Lately') + tallyTable('When', totals.periods.map(t => tallyRow(t)));
+			renderTopics(userid, totals) + header('Lately') + tallyTable('When', totals.periods.map(t => tallyRow(t)));
 	}
 	if (totals.study.count) {
 		html += `<p><b>Study mode:</b> ${totals.study.right} of ${totals.study.count} right <small>(not counted above)</small></p>`;
@@ -479,19 +519,19 @@ function studyCard(color: string, title: string, html: string) {
 }
 function renderStudyMenu(userid: string) {
 	const choices = (fresh: boolean) => QuizHistory.STUDY_SOURCES.filter(source => !!source.fresh === fresh)
-		.map(source => ({ id: source.id, name: esc(source.name), count: studyItems(source, userid).length }))
+		.map(source => ({ id: source.id, name: esc(source.name), topic: source.topic, count: studyItems(source, userid).length }))
 		.filter(({ count }) => count);
 	const send = (id: string, html: string, style: string) =>
 		`<button class="button" name="send" value="/mystats study ${id}" style="${style}">${html}</button>`;
 
 	const missed = choices(false);
 	const all = missed.find(({ id }) => id === 'all');
-	const pills = missed.filter(choice => choice !== all).map(({ id, name, count }) => send(id, `${name} (${count})`,
-		'margin:2px 4px 2px 0;padding:3px 10px;border-radius:12px;text-shadow:none;' + STUDY_COLORS.missed.option));
+	const pills = (topic: boolean) => missed.filter(choice => choice !== all && !!choice.topic === topic).map(({ id, name, count }) => send(id, `${name} (${count})`,
+		'margin:2px 4px 2px 0;padding:3px 10px;border-radius:12px;text-shadow:none;' + STUDY_COLORS.missed.option)).join('');
 	const main = all && send('all', `Study ${all.count === 1 ? 'the 1 missed question' : `all ${all.count} missed questions`}`,
 		'display:block;width:100%;max-width:340px;box-sizing:border-box;margin:8px 0;padding:10px;border-radius:6px;' +
 		`text-shadow:none;font-size:12pt;font-weight:bold;${STUDY_COLORS.missed.main}`);
-	let html = `${main || `<p>You have no missed questions right now. Nice!</p>`}<div>${pills.join('')}</div>`;
+	let html = `${main || `<p>You have no missed questions right now. Nice!</p>`}<div>${pills(false)}</div>${pills(true) ? `<div style="margin-top:4px"><small><b>By topic</b></small><br />${pills(true)}</div>` : ''}`;
 	if (main) {
 		html += `<div style="margin-top:6px"><small>One at a time, with no clock, and your ratings don't change. ` +
 			`Get one right and it's off your Missed list.</small></div>`;

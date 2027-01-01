@@ -81,6 +81,9 @@ and diagrams survive. The short version:
 | `server/quiz-answers.ts` | New: saved answers, and the too-fast and guessing checks |
 | `server/onboarding.ts` | New: who is a new player, and the tip in their first battle |
 | `server/quiz-history.ts` | New: every question each player has answered, worked out from the saved answers |
+| `server/quiz-goals.ts` | New: the daily and weekly challenges, and the streaks. Saves `logs/battle-results.jsonl` and `logs/challenges.jsonl` |
+| `server/quiz-topics.ts`, `data/quiz-topics.json` | New: the topic of each problem |
+| `tools/topics/` | New: sorts problems into topics by their words |
 | `server/chat-plugins/amc-stats.ts` | New: the My stats tab with Study mode and the leaderboard (`/mystats`, `/missed`, `/study`, `/leaderboard`, `/setrating`) |
 | `server/roomlogs.ts` | Keeps the lobby's recent chat through a restart |
 | `server/battle-saves.ts`, `sim/battle-snapshot.ts` | New: saves the battles when the server stops, and brings them back when it starts |

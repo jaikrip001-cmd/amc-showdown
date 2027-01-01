@@ -11,6 +11,16 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.15.0: Challenges, streaks and topics
+- **A challenge every day and every week** on the setup card, like "Get 5 FAMAT Geometry problems right" or "Beat Mr. Commuting on Hard". Everyone
+  gets the same one. **Set it up** picks the mode, problems and bot for it. See [Challenges](docs/stats.md#challenges).
+- **Streaks:** days in a row with a right answer, and wins in a row, on the card and in **My stats**. Days go back to your first saved
+  answer. Wins count from this update on, because they weren't saved before.
+- **By topic** in **My stats**: how often you're right in Algebra, Geometry, Counting & probability, Number theory and so on, best first, with the one
+  to work on. **Study** can go over the ones you missed in one topic, like `/study geometry`.
+- FAMAT goes by its division. MATHCOUNTS and AIME problems were sorted by the words in them, so about 1 in 10 is in the wrong topic. AMC
+  problems aren't sorted yet.
+
 ### 2.14.33: Settings, and keep your move when you miss
 - The setup card has a **⚙️** in its top right corner for settings. **Time** and **Time warning** moved there, and the Time choices are in two rows:
   the multipliers, then the fixed times.

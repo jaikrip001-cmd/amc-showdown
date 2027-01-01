@@ -141,7 +141,7 @@ The card and its buttons do almost all of this too. **Commands** at the bottom o
 | `/quizbot hard` | A Random Battle against [Mr. Commuting](bots/mr-commuting.md) on Hard (or `auto`, `easy`, `normal`) |
 | `/quizbot hard, gen8randombattle` | The same in another format with random teams |
 | `/quizreview` | Every problem of this battle so far, even in the middle of it |
-| `/mystats`, `/missed`, `/study`, `/study aime` | [My stats](stats.md#my-stats), only the ones you missed, or Study mode |
+| `/mystats`, `/missed`, `/study`, `/study aime`, `/study geometry` | [My stats](stats.md#my-stats), only the ones you missed, or Study mode |
 | `/rating`, `/rating name` | Your [ratings](stats.md#ratings), or someone else's |
 | `/leaderboard`, `/leaderboard battle` | Everyone by math rating or battle rating |
 | `/feedback` | Sends a bug or an idea |

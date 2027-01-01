@@ -11,6 +11,7 @@
 import { FS } from '../lib';
 import * as QuizAnswers from './quiz-answers';
 import * as QuizGate from './quiz-gate';
+import { TOPICS, topicOf, type Topic } from './quiz-topics';
 import * as TeamRaid from './team-raid';
 import type { Grade } from './typed-answers';
 
@@ -112,7 +113,8 @@ export function reload() {
 	found.clear();
 }
 // before the log has been read, the answer is already in it
-QuizAnswers.onSaved.push(answer => {
+// first in the list, whichever file was loaded first: the streaks and challenges look here when they hear of an answer
+QuizAnswers.onSaved.unshift(answer => {
 	if (all) addTo(all, answer);
 });
 
@@ -215,11 +217,16 @@ export function totals(history: PlayerHistory, now = Date.now()) {
 		const parts = PART_ORDER.map(part => tally(part, answers.filter(a => partOf(a, set) === part))).filter(t => t.count);
 		return { ...tally(SET_NAMES[set], answers), ...(parts.length > 1 ? { parts } : {}) };
 	}).filter(t => t.count);
+	const topics = (Object.keys(TOPICS) as Topic[]).map(topic => ({
+		topic, ...tally(TOPICS[topic], played.filter(a => topicOf(a.qid) === topic)),
+	})).filter(t => t.count).sort((a, b) => b.right / b.count - a.right / a.count);
 	const since = (days: number) => played.filter(a => a.time >= now - days * DAY);
 	return {
 		all: tally('All time', played),
 		periods: [tally('Last 7 days', since(7)), tally('Last 30 days', since(30)), tally('All time', played)],
 		sets,
+		/** best first */
+		topics,
 		study: tally('Study mode', history.answers.filter(a => a.mode === 'study')),
 	};
 }
@@ -232,6 +239,8 @@ export interface StudySource {
 	name: string;
 	/** it asks questions the player may never have seen, rather than ones they missed */
 	fresh?: boolean;
+	/** it's one topic, from every set */
+	topic?: boolean;
 	items: (userid: string) => StudyItem[];
 }
 /** AIME problems by their number, first to last, that the player hasn't gotten right yet. */
@@ -243,11 +252,15 @@ function aimeItems(userid: string, first: number, last: number): StudyItem[] {
 	}).map(q => ({ qid: q.id, set: 'aime' }));
 }
 
-/** The choices in Study mode: the missed questions of each set, and of all of them, then every AIME problem. */
+/** The choices in Study mode: the missed questions of all sets, of each set and of each topic, then every AIME problem. */
 export const STUDY_SOURCES: StudySource[] = [
 	{ id: 'all', name: 'Everything', items: userid => historyOf(userid).list({ missed: true }) },
 	...SETS.map(set => ({
 		id: set, name: SET_NAMES[set], items: (userid: string) => historyOf(userid).list({ missed: true, set }),
+	})),
+	...(Object.keys(TOPICS) as Topic[]).map(topic => ({
+		id: topic, name: TOPICS[topic], topic: true,
+		items: (userid: string) => historyOf(userid).list({ missed: true }).filter(entry => topicOf(entry.qid) === topic),
 	})),
 	...([['aimeall', 'All AIME', 1, 15], ['aimeeasy', 'AIME #1-5', 1, 5], ['aimemedium', 'AIME #6-10', 6, 10],
 		['aimehard', 'AIME #11-15', 11, 15]] as const).map(([id, name, first, last]) => ({

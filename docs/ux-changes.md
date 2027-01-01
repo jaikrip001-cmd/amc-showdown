@@ -5,6 +5,10 @@
 How the game looks and works to use: the setup card, problem cards, buttons, menus and the Fullscreen tab. Newest first. Every other
 update is in the [update list](../CHANGELOG.md).
 
+### 2.15.0: Challenges and streaks on the card
+- The setup card starts with your streaks and the challenges for today and this week. New players get them after their 3 steps.
+- **My stats** has them in four boxes, and a **By topic** table. The **Study** page has a button for each topic you missed something in.
+
 ### 2.14.33: Settings behind a gear
 - The setup card has a **⚙️** in its top right corner. **Time** and **Time warning** moved there from under the problems, with the new
   [**If you miss**](playing.md#if-you-miss) setting.
