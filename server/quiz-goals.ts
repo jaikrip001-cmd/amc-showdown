@@ -99,6 +99,7 @@ function doneBy(userid: string): Map<string, string> {
 export function reload() {
 	results = null;
 	done = null;
+	badges.clear();
 }
 
 // ---- days and streaks -----------------------------------------------------------
@@ -145,6 +146,21 @@ export function winStreak(userid: string): Streak {
 		best = Math.max(best, current);
 	}
 	return { current, best };
+}
+/** userid -> their badge, and the day and number of answers that it's from */
+const badges = new Map<string, { day: number, answers: number, text: string }>();
+/**
+ * The solve streak for after a name in the user list, like " 🔥𝟯" ('' = no streak). The digits are the bold ones from Unicode's math
+ * letters: the client makes the ID from the whole name, and a plain 3 would be part of it.
+ */
+export function streakBadge(userid: string, now = Date.now()): string {
+	const [day, answers] = [dayOf(now), QuizHistory.historyOf(userid).answers.length];
+	const old = badges.get(userid);
+	if (old?.day === day && old.answers === answers) return old.text;
+	const { current } = solveStreak(userid, now);
+	const text = current ? ` \u{1F525}${[...`${current}`].map(d => String.fromCodePoint(0x1D7EC + Number(d))).join('')}` : '';
+	badges.set(userid, { day, answers, text });
+	return text;
 }
 function countsAsWin(r: BattleResult) {
 	return r.result === 'won' && r.right >= MIN_RIGHT;
@@ -299,7 +315,11 @@ export function challengesDone(userid: string, period: Period) {
  * A player got a problem right or a battle ended, so their progress may have changed. `news`: what to tell them, if they finished
  * a challenge or a streak got longer. `battle`: where it was ('' = Study mode).
  */
-export const events: { onNews: ((userid: ID, battle: string, news: string[]) => void) | null } = { onNews: null };
+export const events: {
+	onNews: ((userid: ID, battle: string, news: string[]) => void) | null,
+	/** draw the Quests tab again, if it's open */
+	redraw: ((userid: ID) => void) | null,
+} = { onNews: null, redraw: null };
 
 /** Saves the challenges this player has just finished, and returns what to tell them. */
 function finishChallenges(userid: string): string[] {

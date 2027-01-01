@@ -7,6 +7,8 @@
  *   kept per player in memory, and the tab is drawn again.
  * - Players only see their own, except for the leaderboard (/leaderboard), which has everyone's rank and rating.
  *
+ * /quests opens it on the streaks and the challenges for today and this week (see quiz-goals).
+ *
  * Study mode (/study) asks the questions a player missed again, one at a time and with no clock, until they get them right.
  * Answers there are saved like any other (mode 'study'), so a right one takes the question off the Missed list, but no
  * rating changes. It also has every AIME problem, seen before or not. What it can ask is in QuizHistory.STUDY_SOURCES.
@@ -23,6 +25,7 @@ import * as QuizGoals from '../quiz-goals';
 import * as QuizHistory from '../quiz-history';
 import * as QuizRanks from '../quiz-ranks';
 import * as QuizRatings from '../quiz-ratings';
+import { isSetUp } from './amc-home';
 import * as Feedback from './feedback';
 
 const PAGE_ID = 'amcstats';
@@ -32,11 +35,11 @@ const OPEN_AFTER_BATTLE = 4;
 /** After a battle, the tab waits this long: the client is still playing the last turn when the server is done. */
 export const autoOpen = { delay: 6000 };
 
-const VIEWS = { stats: 'Stats', battle: 'Last battle', questions: 'All questions', study: 'Study', ranks: 'Leaderboard' };
+const VIEWS = { stats: 'Stats', battle: 'Last battle', questions: 'All questions', study: 'Study', quests: 'Quests', ranks: 'Leaderboard' };
 type View = keyof typeof VIEWS;
 /** the client's (Font Awesome) icon on each tab */
 const VIEW_ICONS: Record<View, string> = {
-	stats: 'bar-chart', battle: 'history', questions: 'list-ul', study: 'book', ranks: 'trophy',
+	stats: 'bar-chart', battle: 'history', questions: 'list-ul', study: 'book', quests: 'bullseye', ranks: 'trophy',
 };
 /** the Pokemon next to each question set */
 const SET_POKEMON: Record<QuizHistory.QuestionSet, string> = {
@@ -302,23 +305,48 @@ function renderBoxes(boxes: StatBox[]) {
 function days(count: number) {
 	return `${count} day${count === 1 ? '' : 's'}`;
 }
-function goalBoxes(userid: string): StatBox[] {
+function streakBoxes(userid: string): StatBox[] {
 	const solve = QuizGoals.solveStreak(userid);
 	const wins = QuizGoals.winStreak(userid);
+	const done = QuizGoals.PERIODS.map(period => QuizGoals.challengesDone(userid, period));
 	return [
 		{
-			title: 'Solve streak', value: days(solve.current), detail: solve.current && !solve.today ? 'get one right today to keep it' : `best: ${days(solve.best)}`,
-			badge: `<b>Next: ${solve.next ? days(solve.next) : '&ndash;'}</b>`,
+			title: '&#128293; Solve streak', value: days(solve.current),
+			detail: solve.today ? 'today is in' : solve.current ? 'get one right today to keep it' : 'get one right today to start one',
+			badge: `<b>Best: ${days(solve.best)}</b>`,
 		},
-		{ title: 'Win streak', value: `${wins.current}`, detail: '1v1 battles in a row', badge: `<b>Best: ${wins.best}</b>` },
-		...QuizGoals.PERIODS.map(period => {
-			const { challenge, count, done } = QuizGoals.challengeFor(userid, period);
-			return {
-				title: period === 'day' ? 'Today' : 'This week', value: done ? '&#10003;' : `${count}/${challenge.goal}`, detail: esc(challenge.text),
-				badge: `<b>Done so far: ${QuizGoals.challengesDone(userid, period)}</b>`,
-			};
-		}),
+		{ title: '&#9876;&#65039; Win streak', value: `${wins.current}`, detail: '1v1 battles in a row', badge: `<b>Best: ${wins.best}</b>` },
+		{
+			title: '&#127937; Next milestone', value: solve.next ? days(solve.next) : '&ndash;',
+			detail: solve.next ? `${days(solve.next - solve.current)} to go` : 'you passed them all', badge: `<b>Solve streak</b>`,
+		},
+		{ title: '&#127919; Quests done', value: `${done[0] + done[1]}`, detail: 'all time', badge: `<b>${done[0]} daily, ${done[1]} weekly</b>` },
 	];
+}
+/** "Jan 3", from a date like 2027-01-03 */
+function shortDate(date: string) {
+	const [, month, day] = date.split('-').map(Number);
+	return `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1]} ${day}`;
+}
+/** The Quests view: streaks, and the challenges for today and this week. */
+function renderQuests(userid: string) {
+	const quests = QuizGoals.PERIODS.map(period => {
+		const { challenge, count, done, ends } = QuizGoals.challengeFor(userid, period);
+		const [color, when] = period === 'day' ? ['#2f6fd6', `Today (${shortDate(ends)})`] : ['#7445c4', `This week (to ${shortDate(ends)})`];
+		const bar = `<div style="max-width:340px;height:12px;margin:8px 0 4px;border:1px solid rgba(128,128,128,0.7);border-radius:7px;background:rgba(128,128,128,0.2)">` +
+			`<div style="width:${Math.round(100 * count / challenge.goal)}%;height:12px;border-radius:6px;background:${done ? '#2e9e4f' : color}"></div></div>`;
+		let action = '';
+		if (!done && challenge.setup) {
+			action = isSetUp(userid, challenge.setup) ? `<div><small>&#10003; Your setup card is ready for it. Start a battle there.</small></div>` :
+				`<div style="margin-top:6px"><button class="button" name="send" value="/amchome challenge ${period}">Set it up</button> ` +
+				`<small>changes your setup card to match</small></div>`;
+		}
+		return studyCard(color, when, `<div style="font-size:12pt;margin-top:4px"><b>${esc(challenge.text)}</b></div>${bar}` +
+			`<div><b>${done ? '&#10003; Done' : `${count} of ${challenge.goal}`}</b></div>${action}`);
+	});
+	return renderBoxes(streakBoxes(userid)) + quests.join('') +
+		`<p><small>Everyone gets the same quests, with a new one each midnight and each Monday. A win counts with at least ${QuizGoals.MIN_RIGHT} ` +
+		`right answers in the battle. Study mode counts for your solve streak, but not for quests.</small></p>`;
 }
 /** How often they're right in each topic, best first, and the one to work on. */
 function renderTopics(userid: string, totals: ReturnType<typeof QuizHistory.totals>) {
@@ -365,7 +393,6 @@ function renderStats(userid: string, history: QuizHistory.PlayerHistory) {
 	if (missed.length) {
 		html += `<p>${button('view study', `<i class="fa fa-${VIEW_ICONS.study}" aria-hidden="true"></i> Study the ${missed.length === 1 ? 'one' : missed.length} you missed`)}</p>`;
 	}
-	html += header('Streaks and challenges') + renderBoxes(goalBoxes(userid));
 	const ratings = book.mathHistory.get(userid) || [];
 	if (ratings.length >= CHART_MIN) html += header('Math rating') + ratingChart(ratings);
 	if (totals.all.count) {
@@ -619,6 +646,7 @@ export function renderPage(userid: string): string {
 	return `<div class="readable-bg" style="min-height:100%"><div class="pad" style="max-width:900px;margin:0 auto">${top}` +
 		// Study mode and the leaderboard can have something for someone who hasn't answered any yet
 		(state.view === 'study' ? renderStudy(userid, state) :
+		state.view === 'quests' ? renderQuests(userid) :
 		state.view === 'ranks' ? renderLeaderboard(userid, state) :
 		!history.answers.length ? `<p>Nothing here yet. Every question you answer in a battle or a Team Raid shows up here, right or wrong.</p>` :
 		state.view === 'stats' ? renderStats(userid, history) :
@@ -684,6 +712,14 @@ QuizHistory.events.onBattleEnd = (userid, roomid) => {
 	}, autoOpen.delay).unref();
 };
 
+QuizGoals.events.redraw = userid => {
+	const user = Users.get(userid);
+	if (!user || states.get(userid)?.view !== 'quests') return;
+	for (const connection of user.connections) {
+		if (connection.openPages?.has(PAGE_ID)) void Chat.resolvePage(`view-${PAGE_ID}`, user, connection);
+	}
+};
+
 export const pages: Chat.PageTable = {
 	amcstats(args, user) {
 		this.title = 'My stats';
@@ -715,6 +751,12 @@ export const commands: Chat.ChatCommands = {
 		`/study - Study mode: go over the questions you missed one at a time, with no clock. Ratings don't change.`,
 		`/study [${QuizHistory.STUDY_SOURCES.filter(s => !s.fresh).map(s => s.id).join(' | ')}] - Start with one set. AIME is every AIME problem you haven't gotten right yet; aimeeasy, aimemedium and aimehard are #1-5, #6-10 and #11-15.`,
 	],
+	quest: 'quests',
+	async quests(target, room, user, connection) {
+		getState(user.id).view = 'quests';
+		await openTab(user, connection);
+	},
+	questshelp: [`/quests - Opens the Quests tab, with your streaks and the challenges for today and this week.`],
 	ranks: 'leaderboard',
 	async leaderboard(target, room, user, connection) {
 		const kind = toID(target);

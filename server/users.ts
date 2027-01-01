@@ -336,6 +336,9 @@ export interface UserSettings {
 	allowLadderBots: boolean;
 }
 
+/** What goes after a name in a chat room's user list (amc-home sets it). IDs are made from names, so it can't have a-z or 0-9 in it. */
+export const badges: { of: ((user: User) => string) | null } = { of: null };
+
 // User
 export class User extends Chat.MessageContext {
 	/** In addition to needing it to implement MessageContext, this is also nice for compatibility with Connection. */
@@ -566,7 +569,9 @@ export class User extends Chat.MessageContext {
 	getIdentityWithStatus(room: BasicRoom | null = null) {
 		const identity = this.getIdentity(room);
 		const status = this.statusType === 'online' ? '' : '@!';
-		return `${identity}${status}`;
+		// only in chat rooms' user lists: battles go by the names
+		const badge = room?.type === 'chat' ? badges.of?.(this) || '' : '';
+		return `${identity}${badge}${status}`;
 	}
 	getStatus() {
 		const statusMessage = this.statusType === 'busy' ? '!(Busy) ' : this.statusType === 'idle' ? '!(Idle) ' : '';
@@ -1764,6 +1769,7 @@ export const Users = {
 	getExact: getExactUser,
 	findUsers,
 	Auth,
+	badges,
 	Avatars: null as typeof import('./chat-commands/avatars').Avatars | null,
 	globalAuth,
 	isUsernameKnown,

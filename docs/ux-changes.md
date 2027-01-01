@@ -5,6 +5,11 @@
 How the game looks and works to use: the setup card, problem cards, buttons, menus and the Fullscreen tab. Newest first. Every other
 update is in the [update list](../CHANGELOG.md).
 
+### 2.15.1: Quests tab, and streaks next to names
+- The streaks and challenges moved from the setup card, and from four boxes in **My stats**, to a **Quests** tab. Each challenge has a progress bar
+  there, and the tab updates while you play. Its button is next to **Study** on the card.
+- Names in a chat room's user list end with the solve streak, like 🔥𝟯.
+
 ### 2.15.0: Challenges and streaks on the card
 - The setup card starts with your streaks and the challenges for today and this week. New players get them after their 3 steps.
 - **My stats** has them in four boxes, and a **By topic** table. The **Study** page has a button for each topic you missed something in.

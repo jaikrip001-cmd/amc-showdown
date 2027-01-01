@@ -184,26 +184,72 @@ describe('Challenges, streaks and topics', () => {
 		assert(html.includes('1 of your 11 answers'));
 	});
 
-	it('is on the setup card, and sets the card up for a challenge', async () => {
+	it('is in the Quests tab, which sets up the card for a challenge', async () => {
+		const room = Rooms.createChatRoom('goalstest', 'Goals Test', {});
+		const user = makeUser('Goalie');
+		const config = global.Config;
+		global.Config = { ...config, amchomerooms: ['goalstest'] };
+		try {
+			const sent = [];
+			const connection = user.connections[0];
+			connection.send = msg => { sent.push(msg); };
+			connection.sendTo = (to, msg) => { sent.push(`>${to.roomid || to}\n${msg}`); };
+			await user.joinRoom(room.roomid);
+			goTo('day', 'famatgeometry');
+			await Chat.parse('/amchome', room, user, connection);
+			assert(sent.at(-1).includes('value="/quests"') && !sent.at(-1).includes('/amchome challenge'));
+
+			await Chat.parse('/quests', room, user, connection);
+			const last = () => sent.findLast(msg => msg.startsWith('>view-amcstats') && msg.includes('pagehtml'));
+			assert(last().includes('to start one') && last().includes('0 of 5'));
+			assert(last().includes('value="/amchome challenge day"'));
+			// its button is in a tab, so there's no room
+			await Chat.parse('/amchome challenge day', null, user, connection);
+			await new Promise(resolve => { setImmediate(resolve); });
+			assert(sent.some(msg => msg.startsWith('>goalstest\n|uhtml|amchome|')));
+			assert(!last().includes('value="/amchome challenge day"') && last().includes('ready for it'));
+			assert.deepEqual([QuizGate.getLevel(user.id), QuizGate.getFamat(user.id).division], ['famat', 'Geometry']);
+			// and it updates by itself
+			answer('famat-geometry-t1-01', 'right');
+			await new Promise(resolve => { setImmediate(resolve); });
+			assert(last().includes('1 day</div>') && last().includes('1 of 5'));
+		} finally {
+			global.Config = config;
+			user.disconnectAll();
+			user.destroy();
+			room.destroy();
+		}
+	});
+
+	it('shows the solve streak after the name in user lists, without changing the ID', async () => {
 		const room = Rooms.createChatRoom('goalstest', 'Goals Test', {});
 		const user = makeUser('Goalie');
 		try {
 			const sent = [];
-			user.connections[0].send = msg => { sent.push(msg); };
-			user.connections[0].sendTo = (_, msg) => { sent.push(msg); };
+			room.send = msg => { sent.push(msg); };
 			await user.joinRoom(room.roomid);
-			require('../../dist/server/onboarding').setStage(user.id, 'done');
-			goTo('day', 'famatgeometry');
-			const run = message => Chat.parse(message, room, user, user.connections[0]);
-			await run('/amchome');
-			const last = () => sent.findLast(msg => msg.includes('|amchome|'));
-			assert(last().includes('start a streak') && last().includes('<b style="white-space:nowrap">0/5</b>'));
-			assert(last().includes('value="/amchome challenge day"'));
-			await run('/amchome challenge day');
-			assert(!last().includes('value="/amchome challenge day"'));
-			assert.deepEqual([QuizGate.getLevel(user.id), QuizGate.getFamat(user.id).division], ['famat', 'Geometry']);
-			answer('famat-geometry-t1-01', 'right');
-			assert(last().includes('<b>1 day</b> in a row') && last().includes('1/5'));
+			sent.length = 0;
+			assert(room.getUserList().endsWith(',' + user.getIdentity(room)));
+			const day = Date.now();
+			for (let i = 0; i < 12; i++) {
+				setNow(day + i * DAY);
+				answer('famat-geometry-t1-01', 'right');
+			}
+			const badge = ' \u{1F525}\u{1D7ED}\u{1D7EE}'; // 12
+			assert(room.getUserList().endsWith(`Goalie${badge}`));
+			assert.equal(sent.filter(msg => msg.endsWith('|goalie') && msg.includes('\u{1F525}')).length, 12);
+			assert(sent.at(-1).includes(`Goalie${badge}|goalie`));
+			assert.equal(toID(`Goalie${badge}`), 'goalie');
+			assert(!user.getIdentityWithStatus().includes(badge), 'only in a room');
+			// a day later it can still be kept, and then it's gone
+			const { updateBadges } = require('../../dist/server/chat-plugins/amc-home');
+			setNow(day + 12 * DAY);
+			updateBadges();
+			assert.equal(sent.length, 12);
+			setNow(day + 13 * DAY);
+			updateBadges();
+			assert.equal(sent.length, 13);
+			assert(room.getUserList().endsWith('Goalie'));
 		} finally {
 			user.disconnectAll();
 			user.destroy();

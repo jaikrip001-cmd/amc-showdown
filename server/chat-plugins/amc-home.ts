@@ -330,40 +330,19 @@ function settingsGear(open: boolean) {
 		`style="float:right;width:32px;padding:1px 0;font-size:14px;line-height:18px;margin-left:6px${open ? `;${ACTIVE_STYLE}` : ''}">&#9881;&#65039;</button>`;
 }
 /** Does the card already have what a challenge needs? */
-function isSetUp(userid: string, setup: QuizGoals.ChallengeSetup) {
+export function isSetUp(userid: string, setup: QuizGoals.ChallengeSetup) {
 	return getState(userid).mode === setup.mode && (!setup.level || QuizGate.getLevel(userid) === setup.level) &&
 		(!setup.division || QuizGate.getFamat(userid).division === setup.division) && (!setup.bot || QuizBot.getDifficulty(userid) === setup.bot);
 }
 /** A challenge's "Set it up" button: the card changes to the mode, problems and bot that it's about. */
-function setUpChallenge(userid: string, setup: QuizGoals.ChallengeSetup) {
+function setUpChallenge(userid: ID, period: string) {
+	const { setup } = QuizGoals.challengeFor(userid, toID(period) === 'week' ? 'week' : 'day').challenge;
+	if (!setup) return;
 	getState(userid).mode = setup.mode;
 	if (setup.level) QuizGate.setLevel(userid, setup.level);
 	if (setup.division) QuizGate.setFamat(userid, { division: setup.division, test: '' });
 	if (setup.bot) QuizBot.setDifficulty(userid, setup.bot);
-}
-/** "Jan 3", from a date like 2027-01-03 */
-function shortDate(date: string) {
-	const [, month, day] = date.split('-').map(Number);
-	return `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1]} ${day}`;
-}
-/** Streaks, and the challenges for today and this week. The dates say if a card is from yesterday: it's only redrawn when something happens. */
-function goalsBox(userid: string) {
-	const { current, today } = QuizGoals.solveStreak(userid);
-	const wins = QuizGoals.winStreak(userid).current;
-	const days = `<b>${current} day${current === 1 ? '' : 's'}</b> in a row`;
-	const streaks = [!current ? `&#128293; Get a problem right today to start a streak` :
-		today ? `&#128293; ${days}` : `&#128293; ${days}. Get one right today to keep it!`];
-	if (wins > 1) streaks.push(`&#9876;&#65039; <b>${wins} wins</b> in a row`);
-	const rows = QuizGoals.PERIODS.map(period => {
-		const { challenge, count, done, ends } = QuizGoals.challengeFor(userid, period);
-		const when = period === 'day' ? `Today (${shortDate(ends)})` : `This week (to ${shortDate(ends)})`;
-		const setup = !done && challenge.setup && !isSetUp(userid, challenge.setup) ?
-			` ${button(`/amchome challenge ${period}`, 'Set it up', { small: true })}` : '';
-		return `<div style="margin-top:4px">&#127919; <b>${when}:</b> ${esc(challenge.text)} ` +
-			`<b style="white-space:nowrap">${done ? '&#10003; Done' : `${count}/${challenge.goal}`}</b>${setup}</div>`;
-	});
-	return `<div style="margin:6px 0;padding:6px 10px;border:1px solid rgba(128,128,128,0.35);border-radius:6px">` +
-		`<div>${streaks.join(' &nbsp;&middot;&nbsp; ')}</div>${rows.join('')}</div>`;
+	QuizGoals.events.redraw?.(userid);
 }
 function warning(note: string) {
 	return note ? `<div style="margin-top:4px"><small style="color:#c0392b">${esc(note)}</small></div>` : ``;
@@ -666,6 +645,7 @@ function inputForm(cmd: string, field: string, placeholder: string, label: strin
 }
 const STATS_COMMANDS = 'your stats and every question you\'ve answered, or only the ones you missed.';
 const LEADERBOARD_COMMANDS = 'everyone\'s rank, by math rating or battle rating.';
+const QUEST_COMMANDS = 'your streaks, and the challenges for today and this week.';
 const STUDY_COMMANDS = 'practice the questions you missed, or any AIME problem, with no clock.';
 const TIME_COMMANDS = [
 	commandRow(`<code>/quiztime 1.5x</code>, <code>/quiztime 90</code>, <code>/quiztime normal</code>`, 'same as Time in the &#9881;&#65039; settings, with any number.'),
@@ -693,6 +673,7 @@ function commandsView(mode: Mode) {
 				'shows how many Team questions each one has.'),
 			commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
 			commandRow(`<code>/study</code>`, STUDY_COMMANDS),
+			commandRow(`<code>/quests</code>`, QUEST_COMMANDS),
 			commandRow(`<code>/leaderboard</code>`, LEADERBOARD_COMMANDS),
 		];
 		return `<p style="margin:4px 0"><b>Team Raid commands</b></p>${rows.join('')}` +
@@ -711,6 +692,7 @@ function commandsView(mode: Mode) {
 			commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
 			commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
 			commandRow(`<code>/study</code>`, STUDY_COMMANDS),
+			commandRow(`<code>/quests</code>`, QUEST_COMMANDS),
 			commandRow(`<code>/leaderboard</code>`, LEADERBOARD_COMMANDS),
 			commandRow(`<code>/rating [user]</code>`, 'math rating (picks your questions) and battle rating (ranked).'),
 		];
@@ -728,6 +710,7 @@ function commandsView(mode: Mode) {
 		commandRow(`<code>/quizreview</code>`, 'in a battle room, shows the review again.'),
 		commandRow(`<code>/mystats</code>, <code>/missed</code>`, STATS_COMMANDS),
 		commandRow(`<code>/study</code>`, STUDY_COMMANDS),
+		commandRow(`<code>/quests</code>`, QUEST_COMMANDS),
 		commandRow(`<code>/leaderboard</code>`, LEADERBOARD_COMMANDS),
 		commandRow(`<code>/rating [user]</code>`, 'math rating (picks your questions) and battle rating (ranked).'),
 		commandRow(`&#128681; Report`, 'on any problem card or review row: flag missing answer choices, a wrong answer key, a cut-off picture...'),
@@ -753,13 +736,11 @@ export function renderHome(userid: string, note = '') {
 	// the buttons stay together: in a chat too narrow for the whole line, all three go under the title
 	const main = state.view === 'main';
 	const header = `<div>${main ? settingsGear(!!state.settingsOpen) : ''}<b>📐 AMC Showdown setup</b> <span style="white-space:nowrap">${button('/mystats', '📊 My stats', { small: true })} ` +
-		`${button('/study', '📖 Study', { small: true })} ${button('/leaderboard', '🏆 Ranks', { small: true })}</span></div>` +
+		`${button('/study', '📖 Study', { small: true })} ${button('/quests', '🎯 Quests', { small: true })} ${button('/leaderboard', '🏆 Ranks', { small: true })}</span></div>` +
 		`${main && state.settingsOpen ? settingsBox(userid, state.mode) : ''}${THIN_LINE}`;
 	let body: string;
 	if (state.view === 'main') {
-		// guests have nothing saved, and a new player has 3 steps to read first
-		const goals = Users.get(userid)?.named !== false && Onboarding.getStage(userid) !== 'welcome';
-		body = `${goals ? goalsBox(userid) : ''}<div style="margin:6px 0">${step(userid, 1)}${toggle} ${helpIcon('rules', modeRules)}</div>`;
+		body = `<div style="margin:6px 0">${step(userid, 1)}${toggle} ${helpIcon('rules', modeRules)}</div>`;
 		if (state.mode === 'raid') body += raidSettings(userid as ID);
 		else body += state.mode === 'blitz' ? blitzSettings(userid) : battleSettings(userid, state.mode);
 	} else {
@@ -819,15 +800,52 @@ TeamRaid.lobbyEvents.onChange = userid => {
 	if (room) Users.get(userid)?.sendTo(room, `|uhtmlchange|${UHTML_ID}|${renderHome(userid)}`);
 };
 
-/** A right answer or the end of a battle: redraw the card, and say in the battle if a challenge is done or a streak got longer. */
+/** A right answer or the end of a battle: say in the battle if a challenge is done or a streak got longer, and show it in the Quests tab. */
 QuizGoals.events.onNews = (userid, battle, news) => {
 	const user = Users.get(userid);
 	if (!user) return;
 	const roomid = battle && [...user.inRooms].find(id => QuizAnswers.battleId(id) === battle);
 	if (roomid && news.length) user.sendTo(roomid, `|html|<div class="infobox">${news.map(line => `<div><b>${line}</b></div>`).join('')}</div>`);
-	const state = states.get(userid);
-	if (state?.roomid && state.view === 'main') user.sendTo(state.roomid, `|uhtmlchange|${UHTML_ID}|${renderHome(userid)}`);
+	updateBadge(user);
+	QuizGoals.events.redraw?.(userid);
 };
+
+// ---- the streak after each name in the user list ----
+
+/** userid -> the badge that the user lists were last told about */
+const shownBadges = new Map<string, string>();
+Users.badges.of = user => {
+	if (!user.named || user.id.startsWith('guest')) return '';
+	const badge = QuizGoals.streakBadge(user.id);
+	shownBadges.set(user.id, badge);
+	return badge;
+};
+/** Shows a streak that changed in the user lists of the chat rooms they're in. */
+function updateBadge(user: User) {
+	if (!user.named || (shownBadges.get(user.id) || '') === QuizGoals.streakBadge(user.id)) return;
+	for (const roomid of user.inRooms) {
+		const room = Rooms.get(roomid);
+		if (room?.type === 'chat') room.onUpdateIdentity(user);
+	}
+}
+/** Streaks that weren't kept up end at midnight. */
+export function updateBadges() {
+	for (const user of Users.users.values()) updateBadge(user);
+}
+let midnight: NodeJS.Timeout;
+function waitForMidnight() {
+	const next = new Date();
+	next.setHours(24, 0, 1, 0);
+	midnight = setTimeout(() => {
+		updateBadges();
+		waitForMidnight();
+	}, next.getTime() - Date.now());
+	midnight.unref();
+}
+waitForMidnight();
+export function destroy() {
+	clearTimeout(midnight);
+}
 
 /** The rooms that show the card to everyone who joins. */
 function homeRooms(): string[] {
@@ -891,6 +909,9 @@ export const commands: Chat.ChatCommands = {
 	async amchome(target, room, user, connection) {
 		// typed in a PM or the console: show the card in the lobby (joining it if needed)
 		if (!room) {
+			// the Quests tab's "Set it up"
+			const [action, period] = target.trim().split(' ');
+			if (toID(action) === 'challenge') setUpChallenge(user.id, period);
 			const roomid = homeRooms()[0] || 'lobby';
 			const home = Rooms.get(roomid);
 			if (!home) throw new Chat.ErrorMessage(`Use /amchome in a chat room, like the lobby.`);
@@ -1026,8 +1047,7 @@ export const commands: Chat.ChatCommands = {
 				break;
 			}
 			case 'challenge': {
-				const { challenge } = QuizGoals.challengeFor(user.id, toID(arg) === 'week' ? 'week' : 'day');
-				if (challenge.setup) setUpChallenge(user.id, challenge.setup);
+				setUpChallenge(user.id, arg);
 				state.view = 'main';
 				break;
 			}

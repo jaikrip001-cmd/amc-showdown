@@ -11,6 +11,12 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.15.1: Quests tab, and streaks next to names
+- New **Quests** tab (**🎯 Quests** on the setup card, or `/quests`): your streaks, and the challenges for today and this week with how far along you
+  are. They're off the setup card, so it's shorter, and out of the **Stats** page.
+- **Your solve streak is next to your name** in a chat room's user list, like 🔥𝟯, for everyone to see. It's there from day 1 and goes away when
+  the streak ends.
+
 ### 2.15.0: Challenges, streaks and topics
 - **A challenge every day and every week** on the setup card, like "Get 5 FAMAT Geometry problems right" or "Beat Mr. Commuting on Hard". Everyone
   gets the same one. **Set it up** picks the mode, problems and bot for it. See [Challenges](docs/stats.md#challenges).

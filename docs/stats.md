@@ -36,13 +36,13 @@ you've answered in a battle or a Team Raid, right or wrong. Only you can see you
 
 ## Challenges
 
-The `/amchome` card has a challenge for today and one for this week, and so does **My stats**. Everyone gets the same ones. **Set it up** changes
-the card to the mode, problems and bot that the challenge is about.
+The **Quests** tab has a challenge for today and one for this week, next to your streaks. Open it with **🎯 Quests** on the `/amchome` card or `/quests`.
+Everyone gets the same ones. **Set it up** changes your setup card to the mode, problems and bot that the challenge is about.
 
 - A new one comes up at midnight, and on Monday for the week, by the server's clock.
 - What you've already done that day or week counts. Study mode doesn't.
 - A win only counts with at least 3 right answers in the battle, so a friend who forfeits right away doesn't help.
-- New players see them after their first battle starts, and guests don't get them.
+- Guests don't get them.
 
 To change the challenges, edit `DAILY` and `WEEKLY` in `server/quiz-goals.ts` and rebuild. Ones that need problems the server doesn't have are
 left out.
@@ -53,6 +53,7 @@ left out.
   are 3, 7, 14, 30, 60, 100, 200 and 365 days.
 - **Win streak:** 1v1 battles won in a row, against people or the bot, in any mode but Team Raid. A loss ends it. A tie, or a win with fewer than 3
   right answers, doesn't change it. Battles from before Update 2.15.0 weren't saved, so they don't count.
+- **Next to names:** the user list of a chat room, like the Lobby, shows everyone's solve streak after their name (🔥𝟯). No streak, no flame.
 
 ## Ratings
 

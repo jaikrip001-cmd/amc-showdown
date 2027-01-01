@@ -10,7 +10,7 @@ boost. It started as a dumb idea and turned into a surprisingly good way to prac
 
 > Unofficial fan project. Not affiliated with Nintendo, The Pokémon Company, Smogon, the MAA, or AoPS.
 
-**Current version: 2.15.0** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
+**Current version: 2.15.1** (Team Raid is still in beta; see [Updates](CHANGELOG.md))
 
 ## Contents
 - [Battles](#battles)
@@ -127,7 +127,7 @@ problems get more time (see [Timer](docs/playing.md#timer)). A countdown bar und
   questions together (or MATHCOUNTS Team questions), with **Team Meteor** damage boosts for the final answer (see [Team Raid](docs/modes.md#team-raid)).
 - **My stats**: `/mystats` opens a tab with your ratings, how often you're right, and every question you got right or wrong with
   its solution. It opens by itself after a battle (see [My stats](docs/stats.md#my-stats)).
-- **Challenges and streaks**: a new challenge every day and every week, and streaks for days with a right answer and for wins (see
+- **Quests and streaks**: `/quests` has a new challenge every day and every week, and streaks for days with a right answer and for wins (see
   [Challenges](docs/stats.md#challenges) and [Streaks](docs/stats.md#streaks)).
 - **Your best and worst topics**: My stats shows how often you're right in Algebra, Geometry and so on, and Study mode can go over one topic.
 - **Your own team or a random one**: 1v1 Battle, Skills, Blitz and Team Raid all have a menu for it on the `/amchome` card,

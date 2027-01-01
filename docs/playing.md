@@ -31,7 +31,7 @@ teams. That includes Skills and Blitz: Skills in Ubers, or Blitz in VGC.
 - **Invite from active**, under the green button, lists everyone online, labeled Free, In a battle, Away and so on. **Invite** challenges
   them to what your card is set to, or invites them to your raid.
 - **Showdown's own Battle! button** brings up this card first. Press it again within 2 minutes to search anyway.
-- **My stats**, **Study** and **Ranks** are at the top, and **Tutorial**, **Commands**, **Feedback** and the server's version at the bottom.
+- **My stats**, **Study**, **Quests** and **Ranks** are at the top, and **Tutorial**, **Commands**, **Feedback** and the server's version at the bottom.
 - **New here?** The card shows these 3 steps with numbers until your first battle. They change with the mode you pick. **Tutorial** brings them back.
 
 ## Timer
