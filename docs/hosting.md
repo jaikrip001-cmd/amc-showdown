@@ -3,6 +3,8 @@
 [Back to the README](../README.md)
 
 - [About the problem data](#about-the-problem-data)
+- [Settings](#settings)
+- [Known gaps](#known-gaps)
 - [How the PDF cropper works](#how-the-pdf-cropper-works)
 - [What the mod changes](#what-the-mod-changes)
 
@@ -30,6 +32,62 @@ files land where the server looks:
 PowerShell, from the repo folder: `Expand-Archive $HOME\Downloads\famat-team-data.zip -DestinationPath data -Force`
 (same for the others). Then copy `data\famat` to the server and restart it. Missing data never breaks a battle: moves
 just go through without a problem, and a missing solution just shows the answer.
+
+## Settings
+All optional, in `config/config.js`:
+
+| Setting         | What it does                                                                  |
+|-----------------|-------------------------------------------------------------------------------|
+| `quizgate`      | Set to `false` to turn the whole mod off                                       |
+| `quizlevel`     | Default difficulty: `'8'`, `'10'`, `'12'`, `'mix'`, `'famat'`, `'target'` or `'aime'` |
+| `quizseconds`   | Optional flat time limit per problem (omit it for the scaled timer)            |
+| `quiztimescale` | Optional multiplier for the scaled timer                                       |
+| `quizmatching`  | Set to `false` to pick questions at random instead of near each player's math rating |
+| `quizdata`      | Optional path to the problem data folder (defaults to `data/amc`)              |
+| `famatdivision` | Optional default FAMAT division, for example `'Algebra II'`                    |
+| `famattest`     | Optional default FAMAT test, for example `'February Regional'`                 |
+| `famatdata`     | Optional path to the FAMAT data folder (defaults to `data/famat`)              |
+| `mathcountsdata` | Optional path to the MATHCOUNTS data folder (defaults to `data/mathcounts`)   |
+| `aimedata`      | Optional path to the AIME data folder (defaults to `data/aime`)                |
+| `amchomerooms`  | Rooms where everyone who joins gets the setup card (defaults to `['lobby']`)   |
+| `raidnometeor`  | Set to `true` to turn Team Meteor off in Team Raid                             |
+
+After updating a server (`git am`, `git pull`), restart it and check `/amcversion`: it reads the update from git when
+the server starts, so it names the code that's actually running, and says **Restart needed** if the checkout has moved on
+since. It needs `git` on the server and a git checkout (not a zip download).
+
+## Known gaps
+Not every problem is right, and FAMAT is the shakiest. Scripts cut the problems and answer keys out of PDFs, and nobody has checked all of them
+by eye. If a picture or an answer looks wrong, press **🚩 Report** on it.
+
+**FAMAT Individual** (about 20,300 problems)
+- Around 700 pictures look cut off or show part of the next question. That's an estimate from an automatic check and a look at 80 of them,
+  and they aren't fixed yet.
+- Many tests from the 1990s are left out, because the scans or handwritten keys can't be read. About half the tests before 2010 are scans, so
+  mistakes are likelier there.
+
+**FAMAT Team**, in Team Raid (about 2,170 questions)
+- Some answers may still be wrong. 13 had lost a fraction line or an exponent, like 256/3 saved as 2563. Those are fixed, but only typed
+  answer keys could be checked for it, not scanned ones.
+- Most of the Team questions in the source, about 14,000 of 16,000, are left out, mainly because their answer keys can't be read.
+
+**MATHCOUNTS** (about 7,870 problems)
+- The pictures were only looked over at a small size, so a bad cut could have slipped through.
+- 84 problems are left out, because they have no answer key or are missing a figure or formula.
+
+**AMC**
+- **AMC 10 for 2015, 2016 and 2019 is missing**, and 2014A, 2017A and 2017B are only partly there. Those pages are scans that my cropper
+  can't read. That's roughly 170 problems.
+- There's no AMC 8 for 2021, and AMC 12 starts at 2008, because that's what the source has.
+- AMC 12 2025A #25 is left out, because the official key says none of its choices was correct.
+- Every complete exam has exactly 25 problems in order, but I only solved 20 of them by hand to check the keys.
+
+**AIME** has every problem from 1983 to 2026, and no known gaps.
+
+**Topics** of MATHCOUNTS and AIME problems come from the words in them. Of 100 I checked, about 10 were in the wrong one. AMC and FAMAT Theta
+problems aren't sorted by topic.
+
+**Difficulty** starts as an estimate for many problems, so some feel easier or harder than they're rated until enough people have answered them.
 
 ## How the PDF cropper works
 The PDFs are web printouts and old booklets where the math is embedded as pictures, so plain text extraction loses

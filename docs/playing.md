@@ -2,6 +2,8 @@
 
 [Back to the README](../README.md)
 
+- [How a turn works](#how-a-turn-works)
+- [Problem sets](#problem-sets)
 - [Your setup card](#your-setup-card)
 - [Timer](#timer)
 - [If you miss](#if-you-miss)
@@ -9,9 +11,52 @@
 - [Feedback](#feedback)
 - [Commands](#commands)
 
+## How a turn works
+
+| You...                                          | What happens                                                                              |
+|-------------------------------------------------|-------------------------------------------------------------------------------------------|
+| Answer right (`/answer C`, or `/answer 3/4` when you type it) | Your move goes through                                                                    |
+| Answer wrong                                    | A random legal move is used, and **your opponent** gets +1 to a random Atk / Def / SpA / SpD |
+| `/skip`, an empty `/answer`, or time runs out   | Random legal move, no boost                                                               |
+
+To keep the move you picked after a miss, at half damage, set **If you miss** behind the ⚙️ on your setup card (see [If you miss](#if-you-miss)).
+
+These are the 1v1 rules. [Skills](modes.md#skills) and [Team Raid](modes.md#team-raid) change what a right or wrong answer does.
+
+Switching (outside Team Raid) takes an **easy problem**, one of the easiest fifth of your level or FAMAT setting. Get it
+right and you switch; miss it, skip it or run out of time and you stay in and use a random move, with no boost for your
+opponent. Replacing a fainted Pokémon and switches from moves like U-turn are free. The time you get depends on the exam and the problem number: harder
+problems get more time (see [Timer](#timer)). A countdown bar under each problem shows what is left.
+
+### Answering
+- Each problem card has buttons for **A** to **E**, or a box to type in for MATHCOUNTS and AIME, and a **Skip** button. Typing `/answer C` works too.
+  Once you've answered, the card folds into one line.
+- The **⚙️** on the card changes where your next problems come from.
+- **Fullscreen** opens the problem in a wide tab, much bigger and with large answer buttons.
+- The countdown bar goes green, yellow, then red.
+- No problem comes up twice in a battle.
+
+### After the battle
+You get a review of every problem: your answer, the right one, and a link to the worked solutions on the AoPS Wiki for AMC and AIME problems.
+FAMAT ones you missed show their worked solution right there if the test has one, with a **Solution** button for the rest. `/quizreview` shows the review in the middle of
+a battle too. Then [My stats](stats.md#my-stats) opens.
+
+## Problem sets
+Each player picks their own, with the **Problems** button on the card or `/quizlevel`.
+
+| Set | What's in it | You answer |
+|---|---|---|
+| AMC 8, 10, 12 or a mix | About 3,100 problems: AMC 8 (1985-2026), AMC 10 (2000-2025, with gaps) and AMC 12 (2008-2025) | A to E |
+| FAMAT (beta) | About 20,300 Individual problems. Pick a division and a test, on the card or before your first move | A to E |
+| MATHCOUNTS Target | 688 problems, 2000 to 2025 | Typed |
+| AIME | #1 to #5 of every AIME, 1983 to 2026. [Study mode](stats.md#my-stats) has all 15 | Typed |
+
+[Blitz](modes.md#blitz) and [Team Raid](modes.md#team-raid) have their own problems. What's missing or might be wrong is in
+[Known gaps](hosting.md#known-gaps).
+
 ## Your setup card
 
-Everything starts from one card in the lobby. `/amchome` (or `/amc`) brings it back, and clicks redraw it instead of posting chat lines.
+Everything starts from one card in the lobby, which everyone who joins gets. `/amchome` (or `/amc`) brings it back, and clicks redraw it instead of posting chat lines.
 From top to bottom:
 
 1. **Pick a mode:** **1v1 Battle**, **[Skills](modes.md#skills)**, **[Blitz](modes.md#blitz)** or **[Team Raid](modes.md#team-raid)**. The `?` next to them has the rules.
@@ -101,6 +146,8 @@ Some battles can't come back. Their players get a message, and it doesn't count 
 - All of them, if the server was down for more than 30 minutes.
 
 A crash or a power cut saves nothing, so those battles are gone without a message. A Team Raid party that hasn't started yet isn't saved either.
+
+The lobby's last 100 or so chat messages are still there after a restart too.
 
 ## Feedback
 

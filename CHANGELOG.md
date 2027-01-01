@@ -11,6 +11,13 @@ If an update is x.y.z:
 ### Update list
 Newest first.
 
+### 2.15.2: A shorter README
+- The [README](README.md) starts with one battle, the link and how a turn goes. The list of 27 features is now a few paragraphs about what you
+  get.
+- Nothing was thrown out. [Playing](docs/playing.md) has the full rules of a turn and the problem sets, [Game modes](docs/modes.md) has the other three
+  battle GIFs, and [Problem data and code](docs/hosting.md) has the settings and every known gap.
+- Nothing in the game changed.
+
 ### 2.15.1: Quests tab, and streaks next to names
 - New **Quests** tab (**🎯 Quests** on the setup card, or `/quests`): your streaks, and the challenges for today and this week with how far along you
   are. They're off the setup card, so it's shorter, and out of the **Stats** page.
@@ -361,7 +368,7 @@ Newest first.
 
 ### 2.12.17: README catch-up
 - New [Your setup card](docs/playing.md#your-setup-card) section: every mode, menu and start button on the card in one place.
-- [Play it](README.md#play-it) and [Team Raid](docs/modes.md#team-raid) say how to start from the card, and that the first press of **Battle!** brings the card up.
+- [Play it](README.md) and [Team Raid](docs/modes.md#team-raid) say how to start from the card, and that the first press of **Battle!** brings the card up.
 - Filled in what was missing: 2 settings in [Quick start](README.md#quick-start), and 6 files in [What the mod changes](docs/hosting.md#what-the-mod-changes).
 
 ### 2.12.16: Cancel a search from the card

@@ -70,7 +70,7 @@ each one comes with a ± for how sure it is, and a `?` while it's still settling
   Speed never changes it, and guesses, too-fast answers, repeats and answers from players with fewer than 30 don't count.
 - Team Raid and Study mode don't change any rating, and guests don't get one, since guest names are reused.
 
-To pick questions at random instead, set `quizmatching` to `false` (see [Quick start](../README.md#quick-start)). The details are in
+To pick questions at random instead, set `quizmatching` to `false` (see [Settings](hosting.md#settings)). The details are in
 [AMC-QUIZ.md](../AMC-QUIZ.md#ratings).
 
 ## Ranks

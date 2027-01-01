@@ -15,6 +15,10 @@ A 1v1 format where the question matters more than the move. Every question is Ea
 likely you are to get it right, from your math rating and the question's own rating. The card shows which one it is, and
 what it's worth, before you answer.
 
+![Raichu knocks out Kyogre with a 9.75x Thunderbolt](images/skills.gif)
+
+A very hard question for 2.5x damage, so Raichu knocks out Kyogre in one hit. (The teams and questions in these GIFs were picked for the recordings.)
+
 | For you (chance you're right) | Right | Wrong: your random move | Wrong: your opponent's Pokémon |
 |---|---|---|---|
 | Easy (75% or more)     | 1.25x damage | 0.5x damage  | heals 25% of its HP and gets +2 in a random stat |
@@ -37,6 +41,10 @@ All the numbers are at the top of `server/quiz-skills.ts`; change them there and
 ## Blitz
 
 A fast 1v1 format with only MATHCOUNTS Sprint and Countdown problems, about 6,350 of them from 2000 to 2025.
+
+![Torkoal moves first with +157 priority and knocks out Regieleki](images/blitz.gif)
+
+A hard problem and a fast answer, so Torkoal moves before Regieleki.
 
 - You have 45 seconds for every problem, whatever your level setting is, and about 30 to pick a move.
 - You type the answer. Any finished form of the exact value counts: `3/4` or `0.75`, `1 1/4`, `2sqrt3`, `3pi`. Units are optional, and a stray `%`, `$` or `°` is ignored.
@@ -86,6 +94,10 @@ You can also throw it: Fling has 30 power with it. Mr. Commuting has a Contrary 
 ## Team Raid
 
 > **Beta** since 1.3.0. Team Raid works end to end, but expect balance changes and the odd rough crop.
+
+![A 48.1x Mach Punch finishes the raid boss Arceus](images/team-raid.gif)
+
+All three get Team Meteor right for 3x damage, and Crackers finishes Arceus.
 
 Three players team up against one raid boss run by the server. Two formats, both under **Find a battle**:
 **[Gen 9] AMC Team Raid** (your own team: Doubles Ubers rules with at most 2 restricted legendaries; bring
